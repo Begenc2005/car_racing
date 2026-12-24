@@ -38,13 +38,27 @@ func _process(dt: float) -> void:
 	var a := (shake * 0.05 + pow(spd, 3.0) * 0.007 + (0.008 if v.nitro_on > 0 else 0.0)) * shake_mul
 	if a > 0.0001: rotate_object_local(Vector3.RIGHT, noise.get_noise_2d(t * 26.0, 0.0) * a); rotate_object_local(Vector3.UP, noise.get_noise_2d(0.0, t * 26.0) * a)
 	fov = clampf(fv, 40.0, 105.0)
-func start_special(nm: String, target: Node3D = null) -> void: special = nm; sp_t = 0.0; sp_target = target; pos = global_position
+var wdir := Vector3.ZERO
+func _ray(a: Vector3, b: Vector3) -> Dictionary: return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 3))
+## crash camera: a fixed world direction beside the car, on the side with more open space
+func _pick_side(tp: Vector3) -> void:
+	var h := global_position - tp; h.y = 0.0; h = h.normalized() if h.length() > 0.5 else Vector3.BACK; var best := -1.0
+	for an in [0.75, -0.75, 0.2, -0.2]:
+		var q := h.rotated(Vector3.UP, an); var r := _ray(tp + Vector3.UP * 0.5, tp + q * 7.5 + Vector3.UP * 0.9); var l := 7.5 if r.is_empty() else tp.distance_to(r.position)
+		if l > best + 0.4: best = l; wdir = q
+func start_special(nm: String, target: Node3D = null) -> void: wdir = Vector3.ZERO; special = nm; sp_t = 0.0; sp_target = target; pos = global_position
 func end_special() -> void: special = ""; snap()
 func _special(dt: float, x: Transform3D, L: float) -> void:
 	sp_t += dt; var c := x.origin + Vector3.UP * 0.7
 	match special:
 		"wreck", "takedown":
-			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = tg.get_global_transform_interpolated().origin + Vector3.UP * 0.6; var side := x.basis.x * (4.4 if special == "takedown" else 5.0); var fl := v.cpoint[0].y; side.y = 0.0; var w := tp + side.normalized() * 5.0 - x.basis.z * -1.0; w.y = clampf(tp.y + 0.9, fl + 0.7, fl + 2.1); pos = pos.lerp(w, 1.0 - exp(-dt * 7.0)); global_position = pos; look_at(tp, Vector3.UP); fov = lerpf(fov, 52.0, dt * 5.0)
+			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = tg.get_global_transform_interpolated().origin + Vector3.UP * 0.6; var fl := v.cpoint[0].y
+			if wdir == Vector3.ZERO: _pick_side(tp)
+			var w := tp + wdir * 6.4; w.y = clampf(tp.y + 1.1, fl + 0.8, fl + 2.6); var r := _ray(tp + Vector3.UP * 0.5, w)
+			if not r.is_empty(): w = r.position - (w - tp).normalized() * 0.5
+			pos = pos.lerp(w, 1.0 - exp(-dt * 7.0)); var h := pos - tp; var room: float = minf(4.6, w.distance_to(tp))
+			if h.length() < room: pos = tp + (h.normalized() if h.length() > 0.5 else wdir) * room   # never inside the tumbling car
+			global_position = pos; look_at(tp, Vector3.UP); fov = lerpf(fov, 52.0, dt * 5.0)
 		"orbit": orbit.x += dt * 0.22; _orb(c)
 		"finish": orbit.x += dt * 0.35; orbit_d = 6.4; _orb(c)
 		"photo": _orb(c)

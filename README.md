@@ -4,6 +4,11 @@
 
 **Türkçe** · [English](#english) · [Русский](#русский) · [Türkmençe](#türkmençe)
 
+| | |
+|---|---|
+| ![](docs/bridge.jpg) | ![](docs/ramp.jpg) |
+| ![](docs/night.jpg) | ![](docs/dusk.jpg) |
+
 Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje için yapıldı. Godot 4.7 ile çalışır.
 
 - 8 detaylı araba, renk / kaplama / jant seçimi, 4 yükseltme

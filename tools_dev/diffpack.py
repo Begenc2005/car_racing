@@ -13,6 +13,6 @@ for f in sorted(glob.glob('/home/claude/out/shipped/*.pck')):
     for x in rd(f)[1]: base[x[0]]=x[3]
 d,F,(ver,ma,mi,pa,fl)=rd('/home/claude/out/MeridianRush.exe'); new=[x for x in F if base.get(x[0])!=x[3]]; print('changed',len(new),sum(x[2] for x in new)/1e6,'MB'); 
 for x in sorted(new,key=lambda x:-x[2])[:14]: print('  ',round(x[2]/1e6,1),x[0])
-i=code.index('def write('); j=code.index('os.makedirs(out'); exec(code[i:j]); BIG=('world/city.scn','world/grass_h.res','groundmap.png','instances.json')
+i=code.index('def write('); j=code.index('os.makedirs(out'); exec(code[i:j]); BIG=('world/city.scn','world/grass_h.res','groundmap.png')
 big=[x for x in new if any(b in x[0] for b in BIG)]; small=[x for x in new if x not in big]
 write('/home/claude/out/data5.pck',big); write('/mnt/user-data/outputs/MeridianRush_update.pck',small); print('big',os.path.getsize('/home/claude/out/data5.pck')/1e6,'small',os.path.getsize('/mnt/user-data/outputs/MeridianRush_update.pck')/1e6)
