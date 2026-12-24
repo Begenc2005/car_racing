@@ -42,6 +42,19 @@ func _run(cmds: String) -> void:
 			"dbgdof": var A = main.attrs; print("far ", A.dof_blur_far_enabled, " ", A.dof_blur_far_distance, " ", A.dof_blur_far_transition, " near ", A.dof_blur_near_enabled, " ", A.dof_blur_near_distance, " ", A.dof_blur_near_transition, " amt ", A.dof_blur_amount, " mb ", main.mb.strength, " ", main.mb.enabled, " camd ", main.cam.global_position.distance_to(main.mcar.global_position) if main.mcar else 0)
 			"noproc": main.set_process(v != "1")
 			"mem": print("MEM ", OS.get_static_memory_usage() / 1048576, " objs ", Performance.get_monitor(Performance.OBJECT_COUNT), " res ", Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), " nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " orph ", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+			"prof":
+				var R: Race = main.race; var res := {}; Engine.max_fps = 0
+				var tests := {"all": [], "hud": [main.hud], "fx": R.fxs, "audio": [], "race": [R], "world": [main.world], "traffic": [main.world.traffic], "props": [main.world.props], "vehicles": [], "main": [main], "cam": [main.cam], "ui": [main.ui]}
+				for v2 in R.racers: tests.vehicles.append(v2); for ch in v2.get_children(): if ch is CarAudio: tests.audio.append(ch)
+				for k2 in tests:
+					for n in tests[k2]: n.set_process(false)
+					if k2 == "hud": main.hud.visible = false
+					var t0 := Time.get_ticks_usec(); var acc := 0.0; var n2 := 0
+					while Time.get_ticks_usec() - t0 < 2500000: await get_tree().process_frame; acc += Performance.get_monitor(Performance.TIME_PROCESS); n2 += 1
+					res[k2] = snappedf(acc / n2 * 1000.0, 0.001)
+					for n in tests[k2]: n.set_process(true)
+					if k2 == "hud": main.hud.visible = true
+				print("PROF ", res)
 			"still": Kit.still = v == "1"
 			"ph": # orbit yaw,pitch,dist,fov,blur
 				var q := v.split_floats(","); main.get_tree().paused = true; main.hud.visible = false; main.cam.process_mode = Node.PROCESS_MODE_ALWAYS; main.cam.special = "photo"; main.cam.orbit = Vector2(main.race.player.global_rotation.y + q[0], q[1]); main.cam.orbit_d = q[2]; main.ph.fov = q[3]; main.ph.blur = q[4]; main.ui.close(); main.ui.name_ = "photo"; for i in 3: await get_tree().process_frame

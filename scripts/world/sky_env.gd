@@ -5,7 +5,7 @@ const P := {
 	"day": {"sky": "day", "az": 214.3, "el": 48.0, "sun": Color(1.0, 0.955, 0.88), "e": 3.1, "sky_e": 1.0, "amb": 1.0, "fog": Color(0.60, 0.70, 0.82), "fd": 0.00020, "exp": 1.0, "night": 0.0, "rot": 0.0},
 	"golden": {"sky": "golden", "az": 218.5, "el": 11.0, "sun": Color(1.0, 0.74, 0.50), "e": 2.7, "sky_e": 0.78, "amb": 1.15, "fog": Color(0.80, 0.64, 0.52), "fd": 0.0005, "exp": 0.98, "night": 0.0, "rot": 0.0},
 	"overcast": {"sky": "overcast", "az": 212.5, "el": 42.0, "sun": Color(0.9, 0.95, 1.0), "e": 0.55, "sky_e": 0.8, "amb": 1.0, "fog": Color(0.55, 0.60, 0.66), "fd": 0.0013, "exp": 1.05, "night": 0.12, "rot": 0.0},
-	"dusk": {"sky": "dusk", "az": 217.4, "el": 9.0, "sun": Color(1.0, 0.55, 0.5), "e": 0.5, "sky_e": 0.42, "amb": 0.9, "fog": Color(0.34, 0.30, 0.42), "fd": 0.0006, "exp": 1.35, "night": 0.75, "rot": 0.0},
+	"dusk": {"sky": "dusk", "az": 217.4, "el": 9.0, "sun": Color(1.0, 0.66, 0.56), "e": 0.5, "sky_e": 0.42, "amb": 0.9, "fog": Color(0.34, 0.30, 0.42), "fd": 0.0006, "exp": 1.35, "night": 0.75, "rot": 0.0},
 	"night": {"sky": "night", "az": 130.0, "el": 42.0, "sun": Color(0.55, 0.68, 1.0), "e": 0.16, "sky_e": 1.5, "amb": 2.6, "fog": Color(0.040, 0.050, 0.080), "fd": 0.0009, "exp": 1.75, "night": 1.0, "rot": 0.0},
 }
 var env := Environment.new()
@@ -29,7 +29,7 @@ func apply(name: String, wet := false) -> void:
 	env.sky_rotation = Vector3(0, deg_to_rad(p.rot), 0)
 	var az := deg_to_rad(p.az - p.rot); var el := deg_to_rad(p.el); var d := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	sun.look_at_from_position(d, Vector3.ZERO, Vector3.UP); sun.light_color = p.sun; sun.light_energy = p.e * (0.35 if wet and p.e > 0.3 else 1.0)
-	env.ambient_light_energy = p.amb; env.tonemap_exposure = p.exp * 0.80
+	env.ambient_light_energy = p.amb; env.adjustment_saturation = 0.84 if name == "dusk" else 1.06; env.tonemap_exposure = p.exp * 0.80
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_light_color = p.fog; env.fog_density = p.fd * (2.0 if wet else 1.0); env.fog_sun_scatter = 0.12 if p.night < 0.5 else 0.0; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = 0.75; env.fog_light_energy = 1.0
 	RenderingServer.global_shader_parameter_set("night", p.night); RenderingServer.global_shader_parameter_set("wetness", 1.0 if wet else 0.0); RenderingServer.global_shader_parameter_set("rain_amount", 1.0 if wet else 0.0)
 	RenderingServer.global_shader_parameter_set("sun_color", p.sun * sun.light_energy); RenderingServer.global_shader_parameter_set("sun_dir", d); RenderingServer.global_shader_parameter_set("haze_color", p.fog)

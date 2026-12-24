@@ -235,11 +235,25 @@ func _s_settings() -> void:
 func _gset(k: String, val, cus: bool) -> void:
 	Game.s.g[k] = val
 	if cus: Game.s.preset = 4
-	Game.save(); main.apply_quality()
+	Game.save()
+	if k in HEAVY: _apply_heavy(false)
+	else: main.apply_quality()
+## Settings that make the driver build a new set of pipelines: say so before the stall.
+const HEAVY := ["aa", "up", "shadows", "ssr", "ssao", "gi", "vfog", "probe", "lights"]
+var applying := false; var again := false
+func _apply_heavy(re: bool) -> void:
+	if applying: again = true; return
+	applying = true; var s := S(); var o := ColorRect.new(); o.color = Color(0.01, 0.014, 0.022, 0.86); o.set_anchors_preset(Control.PRESET_FULL_RECT); o.mouse_filter = Control.MOUSE_FILTER_STOP; root.add_child(o)
+	for a in [[Loc.t("applying"), 40, Kit.TX, -46.0, Kit.font(800, true)], [Loc.t("applying2"), 22, Kit.DIM, 18.0, Kit.font(500)]]: var l := Kit.label(a[0], a[1], a[2], a[4], HORIZONTAL_ALIGNMENT_CENTER); l.position = Vector2(0, s.y * 0.5 + float(a[3])); l.size = Vector2(s.x, 50); o.add_child(l)
+	for i in 3: await get_tree().process_frame
+	main.apply_quality()
+	for i in 4: await get_tree().process_frame
+	while again: again = false; main.apply_quality(); await get_tree().process_frame
+	o.queue_free(); applying = false
+	if re and name_ == "settings": rebuild(true)
 func _preset(q: int) -> void:
-	if q < 4: Game.set_preset(q); main.apply_quality()
-	else: Game.s.preset = 4
-	rebuild(true)
+	if q < 4: Game.set_preset(q); _apply_heavy(true)
+	else: Game.s.preset = 4; rebuild(true)
 func _reset() -> void:
 	if confirm > 0.0: Game.reset_progress(); say("OK"); main.menu_car()
 	else: confirm = 3.0; say(Loc.t("sure"), Kit.ACC2)

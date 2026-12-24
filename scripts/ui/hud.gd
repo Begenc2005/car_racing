@@ -17,8 +17,17 @@ func setup(r: Race) -> void:
 		var mn := Vector2(1e9, 1e9); var mx := -mn
 		for i in range(0, r.track.n, 3): var p := Vector2(r.track.c[i].x, r.track.c[i].z); map_pts.append(p); mn = mn.min(p); mx = mx.max(p)
 		map_pts.append(map_pts[0]); map_c = (mn + mx) * 0.5; map_s = 200.0 / maxf(mx.x - mn.x, mx.y - mn.y)
+	if int(Game.d.get("races", 0)) < 4: _hints()
+	Game.d.races = int(Game.d.get("races", 0)) + 1
 	r.event.connect(_ev); r.player.hit.connect(func(s, _p, _o): if s > 4.0: hitf = 1.0)
+## key reminders during the first few races
+func _hints() -> void:
+	var pad := not Input.get_connected_joypads().is_empty(); hint = HBoxContainer.new(); hint.add_theme_constant_override("separation", 10); hint.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hint)
+	for k in [["RT" if pad else "W", "k_acc"], ["LT" if pad else "S", "k_brk"], ["LS" if pad else "A  D", "k_steer"], ["X" if pad else "Space", "k_drift"], ["A" if pad else "Shift", "k_nitro"], ["Y" if pad else "C", "k_cam"], ["Back" if pad else "R", "k_reset"]]:
+		var p := PanelContainer.new(); var b := StyleBoxFlat.new(); b.bg_color = Color(0.9, 0.92, 0.95, 0.92); b.set_corner_radius_all(4); b.content_margin_left = 9; b.content_margin_right = 9; b.content_margin_top = 2; b.content_margin_bottom = 3; p.add_theme_stylebox_override("panel", b); p.add_child(Kit.label(k[0], 17, Color(0.05, 0.06, 0.08), Kit.font(800))); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint.add_child(p); var l := Kit.shadow(Kit.label(Loc.t(k[1]), 18, Kit.TX, Kit.font(600))); hint.add_child(l); var g := Control.new(); g.custom_minimum_size.x = 10; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint.add_child(g)
+	var tw := hint.create_tween(); tw.tween_interval(15.0); tw.tween_property(hint, "modulate:a", 0.0, 1.2); tw.tween_callback(hint.queue_free)
 func _layout() -> void:
+	if hint and is_instance_valid(hint): hint.position = Vector2((size.x - hint.size.x) * 0.5, size.y - 148.0)
 	var s := size; l_pos.position = Vector2(48, 26); l_of.position = Vector2(48 + l_pos.size.x + 4, 78); l_lap.position = Vector2(s.x - 330, 34); l_time.position = Vector2(s.x - 330, 62); l_best.position = Vector2(s.x - 330, 104); l_info.position = Vector2(s.x - 330, 132)
 	l_mid.size = Vector2(s.x, 220); l_mid.position = Vector2(0, s.y * 0.20); l_mid.pivot_offset = l_mid.size * 0.5; l_sub.size = Vector2(s.x, 44); l_sub.position = Vector2(0, s.y * 0.15); l_wrong.size = Vector2(s.x, 70); l_wrong.position = Vector2(0, s.y * 0.30); feed.position = Vector2(s.x * 0.5 - 200, s.y * 0.62); feed.custom_minimum_size.x = 400; table.position = Vector2(48, 150); l_fps.position = Vector2(12, 4); l_ds.size = Vector2(s.x, 50); l_ds.position = Vector2(0, s.y * 0.56)
 func pop(t: String, col := Kit.TX, sz := 170) -> void:

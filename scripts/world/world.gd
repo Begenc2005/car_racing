@@ -86,8 +86,8 @@ func _debris(mesh: Mesh, x: Transform3D, vel: Vector3, m: float) -> void:
 ## light shafts and haze density for the current time of day
 func _vfog() -> void:
 	var e := env.env; if not e.volumetric_fog_enabled or env.cur == "": return
-	var d: Array = {"day": [0.0010, Color(0.95, 0.97, 1.0), 0.55], "golden": [0.0042, Color(1.0, 0.93, 0.84), 0.72], "overcast": [0.0060, Color(0.95, 0.97, 1.0), 0.3], "dusk": [0.0055, Color(0.92, 0.90, 1.0), 0.6], "night": [0.0065, Color(0.90, 0.94, 1.0), 0.45]}[env.cur]
-	e.volumetric_fog_density = d[0] * (1.7 if env.rain else 1.0); e.volumetric_fog_albedo = d[1]; e.volumetric_fog_anisotropy = d[2]; e.volumetric_fog_length = 190.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_ambient_inject = 0.12; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_gi_inject = 0.0; env.sun.light_volumetric_fog_energy = 1.6; e.volumetric_fog_temporal_reprojection_enabled = true
+	var d: Array = {"day": [0.0007, Color(0.95, 0.97, 1.0), 0.55], "golden": [0.0020, Color(1.0, 0.93, 0.84), 0.72], "overcast": [0.0034, Color(0.95, 0.97, 1.0), 0.3], "dusk": [0.0026, Color(0.92, 0.90, 1.0), 0.6], "night": [0.0050, Color(0.90, 0.94, 1.0), 0.45]}[env.cur]
+	e.volumetric_fog_density = d[0] * (1.7 if env.rain else 1.0); e.volumetric_fog_albedo = d[1]; e.volumetric_fog_anisotropy = d[2]; e.volumetric_fog_length = 190.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_ambient_inject = 0.05; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_gi_inject = 0.0; env.sun.light_volumetric_fog_energy = 1.6; e.volumetric_fog_temporal_reprojection_enabled = true
 func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
 func set_time(t: String, wet: bool) -> void: env.apply(t, wet); _vfog(); lights_env()

@@ -44,7 +44,7 @@ func _special(dt: float, x: Transform3D, L: float) -> void:
 	sp_t += dt; var c := x.origin + Vector3.UP * 0.7
 	match special:
 		"wreck", "takedown":
-			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = tg.get_global_transform_interpolated().origin + Vector3.UP * 0.6; var side := x.basis.x * (4.4 if special == "takedown" else 5.0); var w := tp + side + Vector3.UP * 1.5 - x.basis.z * -1.0; pos = pos.lerp(w, 1.0 - exp(-dt * 7.0)); global_position = pos; look_at(tp, Vector3.UP); fov = lerpf(fov, 52.0, dt * 5.0)
+			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = tg.get_global_transform_interpolated().origin + Vector3.UP * 0.6; var side := x.basis.x * (4.4 if special == "takedown" else 5.0); var fl := v.cpoint[0].y; side.y = 0.0; var w := tp + side.normalized() * 5.0 - x.basis.z * -1.0; w.y = clampf(tp.y + 0.9, fl + 0.7, fl + 2.1); pos = pos.lerp(w, 1.0 - exp(-dt * 7.0)); global_position = pos; look_at(tp, Vector3.UP); fov = lerpf(fov, 52.0, dt * 5.0)
 		"orbit": orbit.x += dt * 0.22; _orb(c)
 		"finish": orbit.x += dt * 0.35; orbit_d = 6.4; _orb(c)
 		"photo": _orb(c)

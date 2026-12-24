@@ -10,9 +10,9 @@ static func smoke_res() -> void:
 	var c := CurveTexture.new(); var cv := Curve.new(); cv.add_point(Vector2(0, 0.25)); cv.add_point(Vector2(0.3, 0.62)); cv.add_point(Vector2(1, 1)); c.curve = cv; _sm.scale_curve = c
 	var g := GradientTexture1D.new(); var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 0.0)); gr.set_color(1, Color(1, 1, 1, 0.0)); gr.add_point(0.08, Color(1, 1, 1, 0.42)); gr.add_point(0.45, Color(1, 1, 1, 0.2)); g.gradient = gr; _sm.color_ramp = g
 	_smm = QuadMesh.new(); _smm.size = Vector2(2.6, 2.6); var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.particles_anim_h_frames = 2; m.particles_anim_v_frames = 2; m.vertex_color_use_as_albedo = true; m.albedo_texture = load("res://assets/fx/smoke.png"); m.disable_receive_shadows = true; _smm.material = m
-	_sp = ParticleProcessMaterial.new(); _sp.direction = Vector3(0, 1, 0); _sp.spread = 70.0; _sp.initial_velocity_min = 3.0; _sp.initial_velocity_max = 12.0; _sp.gravity = Vector3(0, -12, 0); _sp.scale_min = 0.5; _sp.scale_max = 1.2; _sp.particle_flag_align_y = true; _sp.inherit_velocity_ratio = 0.6
+	_sp = ParticleProcessMaterial.new(); _sp.direction = Vector3(0, 1, 0); _sp.spread = 70.0; _sp.initial_velocity_min = 3.0; _sp.initial_velocity_max = 12.0; _sp.gravity = Vector3(0, -12, 0); _sp.scale_min = 0.4; _sp.scale_max = 1.3; _sp.particle_flag_align_y = true; _sp.inherit_velocity_ratio = 0.6
 	var gs := GradientTexture1D.new(); var g2 := Gradient.new(); g2.set_color(0, Color(1, 0.95, 0.7, 1)); g2.set_color(1, Color(1, 0.2, 0.0, 0)); gs.gradient = g2; _sp.color_ramp = gs
-	var qm := QuadMesh.new(); qm.size = Vector2(0.018, 0.34); var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.vertex_color_use_as_albedo = true; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.albedo_color = Color(4, 3, 2); qm.material = sm; _spm = qm
+	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spark.gdshader"); qm.material = sm; _spm = qm
 func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
 	v = car; skids = sk; player = is_player; key = k * 8; smoke_res()
 	for i in 2:
@@ -20,10 +20,10 @@ func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
 	fmat = ShaderMaterial.new(); fmat.shader = load("res://shaders/flame.gdshader"); fmat.set_shader_parameter("noise_tex", load("res://assets/tex/noise.png")); var L: float = v.vis.meta.size[1] * 0.5
 	for i in 2:
 		var cm := CylinderMesh.new(); cm.top_radius = 0.055; cm.bottom_radius = 0.085; cm.height = 1.0; cm.radial_segments = 16; cm.rings = 8; cm.cap_top = false; cm.cap_bottom = false; var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = fmat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var h := Node3D.new(); v.vis.body.add_child(h); h.position = Vector3(-0.42 + 0.84 * i, 0.36, L - 0.06); h.rotation.x = deg_to_rad(90); mi.position.y = 0.5; h.add_child(mi); mi.visible = false; flames.append(mi)
-	spark = GPUParticles3D.new(); spark.process_material = _sp; spark.draw_pass_1 = _spm; spark.amount = 46 if player else 18; spark.lifetime = 0.6; spark.one_shot = true; spark.explosiveness = 0.75; spark.emitting = false; spark.local_coords = false; spark.interpolate = false; spark.visibility_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 15, 40)); v.add_child(spark)
+	spark = GPUParticles3D.new(); spark.process_material = _sp; spark.draw_pass_1 = _spm; spark.amount = 70 if player else 24; spark.lifetime = 0.7; spark.one_shot = true; spark.explosiveness = 0.75; spark.emitting = false; spark.local_coords = false; spark.interpolate = false; spark.visibility_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 15, 40)); v.add_child(spark)
 	if player:
 		spot = SpotLight3D.new(); spot.spot_range = 75.0; spot.spot_angle = 34.0; spot.spot_attenuation = 0.8; spot.spot_angle_attenuation = 0.9; spot.light_color = Color(0.92, 0.96, 1.0); spot.light_energy = 0.0; spot.light_specular = 0.6; spot.shadow_enabled = int(Game.g("lights")) > 2; spot.light_volumetric_fog_energy = 1.8; v.add_child(spot); spot.position = Vector3(0, 0.72, -L + 0.1); spot.rotation.x = deg_to_rad(-4.5)
-		flight = OmniLight3D.new(); flight.omni_range = 9.0; flight.light_energy = 0.0; v.add_child(flight); flight.position = Vector3(0, 0.6, L + 0.8)
+		flight = OmniLight3D.new(); flight.omni_range = 7.0; flight.light_specular = 0.4; flight.light_energy = 0.0; v.add_child(flight); flight.position = Vector3(0, 0.6, L + 0.8)
 	pool = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9, 17); pool.mesh = pm; pool.material_override = pool_mat(); pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.add_child(pool); pool.position = Vector3(0, 0.06, -L - 8.0); pool.visible = false
 	lampl = OmniLight3D.new(); lampl.omni_range = 7.5; lampl.omni_attenuation = 0.6; lampl.light_color = Color(1.0, 0.70, 0.42); lampl.light_cull_mask = 2; lampl.light_energy = 0.0; lampl.light_size = 0.25; add_child(lampl); lampl.visible = false
 	if _gm == null: _gm = (load("res://assets/tex/groundmap.png") as Texture2D).get_image(); if _gm and _gm.is_compressed(): _gm.decompress()
@@ -62,6 +62,6 @@ func _process(dt: float) -> void:
 	if on:
 		var c: Array = NCOL[maxi(v.nitro_on, 1)]; fmat.set_shader_parameter("power", fpow); fmat.set_shader_parameter("core", c[0]); fmat.set_shader_parameter("edge", c[1])
 		for f in flames: var L: float = [1.0, 1.1, 1.6, 2.3][v.nitro_on]; f.scale = Vector3(1.0 + 0.4 * fpow, L, 1.0 + 0.4 * fpow); f.position.y = 0.5 * L
-		if flight: flight.light_color = c[1].lerp(Color.WHITE, 0.3); flight.light_energy = fpow * 3.0
+		if flight: flight.light_color = c[1].lerp(Color.WHITE, 0.3); flight.light_energy = fpow * 1.5
 	elif flight: flight.light_energy = 0.0
 	v.vis.set_lights(night > 0.2, 1.0 if (v.in_brake > 0.1 and not v.rev and v.enabled) else 0.0, v.rev and v.in_brake > 0.1, 0)

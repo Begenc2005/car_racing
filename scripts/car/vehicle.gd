@@ -132,6 +132,9 @@ func _physics_process(dt: float) -> void:
 			if need > 0.0: apply_impulse(h.normal * need * mass * 0.30, rp)
 		comp[i] = x; vcomp[i] = vx; contact[i] = true; cpoint[i] = h.position; cnormal[i] = h.normal; grounded += 1; nx[i] = x
 		surface[i] = h.collider.get_meta("surface", "road") if h.collider else "road"
+	if grounded == 0 and up.y > 0.2:   # safety net: a chassis that got below the road surface is put back on it
+		var qs := PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 2.4, xf.origin + Vector3.UP * 0.05, MASK, [get_rid()]); qs.hit_back_faces = false; var hs := space.intersect_ray(qs)
+		if not hs.is_empty() and hs.normal.y > 0.5: global_position.y = hs.position.y + 0.06; linear_velocity.y = maxf(linear_velocity.y, 0.0)
 	var FZ := [0.0, 0.0, 0.0, 0.0]
 	for i in 4:
 		if not contact[i]: continue

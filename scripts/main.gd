@@ -141,9 +141,9 @@ func _dynres(rd: float) -> void:
 	if dyn_wait > 0.0: dyn_wait -= rd; dyn_t = 0.0; dyn_n = 0; return
 	dyn_t += rd; dyn_n += 1
 	if dyn_t < 2.5: return
-	var fps := dyn_n / dyn_t; dyn_t = 0.0; dyn_n = 0; var top := float(Game.g("scale")); var cur := dyn_scale if dyn_scale > 0.0 else top; var nw := cur
-	if fps < 41.0: nw = maxf(cur - (0.10 if fps < 32.0 else 0.06), 0.42)
-	elif fps > 57.0 and cur < top - 0.01 and dyn_up < 3: nw = minf(cur + 0.05, top); dyn_up += 1
+	var fps := dyn_n / dyn_t; dyn_t = 0.0; dyn_n = 0; var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()); var top := float(Game.g("scale")); var cur := dyn_scale if dyn_scale > 0.0 else top; var nw := cur
+	if fps < 48.0 and gpu > 17.0: nw = maxf(cur - (0.10 if gpu > 26.0 else 0.05), 0.42)
+	elif gpu < 11.5 and gpu > 0.1 and cur < top - 0.01 and dyn_up < 5: nw = minf(cur + 0.05, top); dyn_up += 1
 	if absf(nw - cur) > 0.005: dyn_scale = nw; get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if int(Game.g("up")) < 2 else Viewport.SCALING_3D_MODE_FSR2; get_viewport().scaling_3d_scale = nw; dyn_wait = 1.5
 func _dof(d: float, tr: float, amt: float, far: float) -> void: attrs.dof_blur_far_enabled = true; attrs.dof_blur_far_distance = d + 1.8; attrs.dof_blur_far_transition = far; attrs.dof_blur_near_enabled = d > 3.0; attrs.dof_blur_near_distance = maxf(d - 2.8, 0.2); attrs.dof_blur_near_transition = tr; attrs.dof_blur_amount = amt
 func _nodof() -> void: attrs.dof_blur_far_enabled = false; attrs.dof_blur_near_enabled = false
