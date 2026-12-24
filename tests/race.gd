@@ -1,0 +1,23 @@
+extends Node3D
+## headless race simulation: every car driven by AI
+var w: World; var r: Race; var t := 0.0; var us := 0; var nf := 0; var wrecks := 0; var evs := {}; var where := []; var hits := []; var resp := []
+func _ready():
+	w = World.new(); add_child(w); await w.load_all()
+	var cam := ChaseCam.new(); add_child(cam); r = Race.new(); add_child(r)
+	r.event.connect(func(k, d): if k == "respawn": resp.append([int(r.info[r.player].f), snappedf(r.info[r.player].off, 0.1), snappedf(r.auto_player.stuck if r.auto_player else 0.0, 0.1), snappedf(r.player.global_transform.basis.y.y, 0.1)]))
+	r.event.connect(func(k, d): evs[k] = evs.get(k, 0) + 1; if k in ["lap", "eliminated"]: print("  ", k, " ", d))
+	r.finished.connect(func(d): await get_tree().process_frame; print("FINISH ", d.place, " t=", snappedf(d.time, 0.1), " best=", snappedf(d.best, 0.1), " knock=", d.knock, " score=", d.score, " resp=", resp, " wrecks=", wrecks, " at ", where, "\n   hits ", hits); for x in d.table: print("   ", x.name, " ", x.id, " ", snappedf(x.time, 0.1)); OS.kill(OS.get_process_id()))
+	var cfg := {"mode": "race", "track": OS.get_environment("TRACK"), "laps": 2, "opponents": 7, "car": {"id": OS.get_environment("CAR") if OS.get_environment("CAR") else "vesper", "up": [0, 0, 0, 0]}, "pool": ["vesper", "falcone", "basilisk", "nocturne", "sovereign", "vulcan", "kestrel"], "skill": 0.6, "traffic": 14, "time": "day", "intro": 0.1}
+	if OS.get_environment("EV") != "": var e: Dictionary = Game.career[int(OS.get_environment("EV"))]; cfg = e.duplicate(); var c: int = e.chapter; cfg.car = {"id": ["kestrel", "vulcan", "nocturne", "falcone", "vesper"][c], "up": [c, c, c, c]}; cfg.intro = 0.1; print("EVENT ", e.id, " ", e.mode, " ", e.track, " ", e.time, " limit ", e.get("limit", 0), " target ", e.get("target", 0)); r.finished.connect(func(d): print("GRADE ", Game.grade(e, d)))
+	r.setup(w, cfg, cam)
+	r.auto_player = AIDriver.new(r.player, r.track, 0.75, 3)
+	for v in r.racers: v.wrecked.connect(func(): wrecks += 1; where.append(int(r.info[v].f)))
+	for v in r.racers: v.hit.connect(func(s, p, o): if s > 12.0: hits.append([int(r.info[v].f), int(s), String(o.name).left(10) if o else "-"]))
+func _physics_process(dt):
+	if r == null or r.player == null: return
+	t += dt; nf += 1; us += int(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1e6)
+	if nf % 1200 == 0 and OS.get_environment("VERB"):
+		var s := ""
+		for v in r.racers: s += "%d%s " % [int(v.speed * 3.6), "!" if v.wreck_t > 0 else ""]
+		print("%.0f phys %.2fms  %s prog %s" % [t, us / float(nf) / 1000.0, s, r.racers.map(func(v): return int(r.info[v].prog))])
+	if t > 330.0: print("TIMEOUT ", evs, resp); OS.kill(OS.get_process_id())

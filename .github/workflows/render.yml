@@ -1,0 +1,33 @@
+name: render
+# Software-rendered screenshots at any quality preset, used for visual checks.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs: {description: 'JSON list of command strings', required: true}
+      size: {description: 'WxH', default: '1280x720'}
+permissions: {contents: read}
+jobs:
+  shot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {cmd: '${{ fromJSON(inputs.jobs) }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 vulkan-tools > /dev/null
+          curl -sL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o g.zip && unzip -q g.zip && mv Godot_v4* /tmp/godot && chmod +x /tmp/godot
+      - uses: actions/cache@v4
+        with: {path: .godot, key: "import-${{ hashFiles('assets/**') }}"}
+      - name: import
+        run: timeout 2400 /tmp/godot --headless --path . --import 2>&1 | tail -3
+      - name: render
+        env: {MR_TEST: '${{ matrix.cmd }}', SIZE: '${{ inputs.size }}'}
+        run: |
+          printf '[display]\nwindow/size/mode=0\n' > override.cfg
+          xvfb-run -a -s "-screen 0 1920x1080x24" timeout 4500 /tmp/godot --path . --audio-driver Dummy --windowed --resolution $SIZE res://scenes/main.tscn 2>&1 | grep -E "SHOT|ERROR|sim|^t " || true
+          ls -la /tmp/ui_*
+      - uses: actions/upload-artifact@v4
+        with: {name: 'shots-${{ strategy.job-index }}', path: '/tmp/ui_*.jpg'}

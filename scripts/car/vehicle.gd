@@ -1,0 +1,322 @@
+class_name Vehicle
+extends RigidBody3D
+## Full vehicle dynamics: ray-cast double-rate suspension, combined-slip Magic Formula tyres with load
+## sensitivity, limited-slip differentials, engine with turbo lag, gearbox, ABS / TCS / ESC, aero, plus an
+## arcade layer (drift control, nitro, air control) that can be switched off for simulation handling.
+signal hit(strength: float, point: Vector3, other: Node)
+signal shifted(up: bool)
+signal landed(strength: float, air: float)
+signal wrecked
+signal nitro_level(l: int)
+
+const SUBS := 3
+const MASK := 1
+const SOLID := 2 | 4 | 8 | 16      # drivable surfaces (1) are handled by the suspension only
+var spec: Dictionary
+var vis: CarVisual
+var arcade := true
+var ai := false
+var auto_gear := true
+var abs_on := true; var tcs_on := true; var esc_on := true
+# inputs
+var in_throttle := 0.0; var in_brake := 0.0; var in_steer := 0.0; var in_hand := false; var in_nitro := false
+var enabled := true
+# state
+var speed := 0.0            # m/s along the car
+var rpm := 0.0; var gear := 1; var shift_t := 0.0; var throttle := 0.0; var boost := 0.0
+var steer := 0.0
+var omega := [0.0, 0.0, 0.0, 0.0]; var comp := [0.0, 0.0, 0.0, 0.0]; var vcomp := [0.0, 0.0, 0.0, 0.0]
+var load_n := [0.0, 0.0, 0.0, 0.0]; var slip := [0.0, 0.0, 0.0, 0.0]; var slip_long := [0.0, 0.0, 0.0, 0.0]; var temp := [70.0, 70.0, 70.0, 70.0]
+var contact := [false, false, false, false]; var cpoint: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var cnormal: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
+var surface := ["road", "road", "road", "road"]
+var grounded := 4; var air_t := 0.0
+var drift := false; var drift_dir := 0.0; var drift_t := 0.0; var beta := 0.0
+var nitro := 0.35; var nitro_on := 0; var nitro_cool := 0.0; var nitro_prev := false; var nitro_t := 0.0
+var spin_t := 0.0; var odo := 0.0
+var g_lat := 0.0; var g_long := 0.0; var _pv := Vector3.ZERO
+var wreck_t := 0.0; var ghost_t := 0.0
+var grip_mul := 1.0; var power_mul := 1.0
+var rev := false
+var _k := [0.0, 0.0]; var _c := [0.0, 0.0]; var _fs := [0.0, 0.0]; var _wp: Array[Vector3] = []; var _r := [0.34, 0.34, 0.34, 0.34]
+var _q: Array[PhysicsRayQueryParameters3D] = []
+var _tqx: PackedFloat32Array; var _tqy: PackedFloat32Array
+var _iw := 1.3; var abs_active := false; var tcs_active := false; var esc_active := false
+var wheel_base := 2.6
+var _spin_dir := 1.0
+var last_dir := 1.0
+
+func setup(id: String, opts := {}) -> Vehicle:
+	spec = CarLibrary.tuned(id, opts.get("up", []))
+	vis = CarVisual.new(); vis.setup(id, {"paint": opts.get("paint", spec.paint), "finish": opts.get("finish", spec.finish), "rims": opts.get("rims", Color(0.62, 0.63, 0.65))})
+	add_child(vis)
+	mass = spec.mass; var s: Array = vis.meta.size
+	_wp = vis.wheel_pos; for i in 4: _r[i] = vis.radii[i]
+	var zf := (_wp[0].z + _wp[1].z) * 0.5; var zr := (_wp[2].z + _wp[3].z) * 0.5; wheel_base = zr - zf
+	var cgz := lerpf(zr, zf, spec.wd)
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, spec.cg, cgz)
+	var L: float = s[1]; var W := minf(s[0], 2.05); var Hh: float = s[2]
+	inertia = Vector3(mass * (L * L + Hh * Hh) / 12.0 * 1.05, mass * (L * L + W * W) / 12.0 * 1.05, mass * (W * W + Hh * Hh) / 12.0 * 1.25)
+	var pm := PhysicsMaterial.new(); pm.friction = 0.12; pm.bounce = 0.12; physics_material_override = pm
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.05; can_sleep = false; continuous_cd = true; contact_monitor = true; max_contacts_reported = 4; collision_layer = 4; collision_mask = SOLID
+	var c1 := CollisionShape3D.new(); var hull := ConvexPolygonShape3D.new(); var y0 := 0.20; var y1 := Hh * 0.56; var hw := W * 0.5; var hl := L * 0.5; var b := 0.22
+	hull.points = PackedVector3Array([Vector3(-hw + b, y0, -hl), Vector3(hw - b, y0, -hl), Vector3(-hw, y0, -hl + b * 2), Vector3(hw, y0, -hl + b * 2), Vector3(-hw, y0, hl - b), Vector3(hw, y0, hl - b), Vector3(-hw + b, y0, hl), Vector3(hw - b, y0, hl), Vector3(-hw + b, y1 * 0.8, -hl + 0.1), Vector3(hw - b, y1 * 0.8, -hl + 0.1), Vector3(-hw, y1, -hl * 0.4), Vector3(hw, y1, -hl * 0.4), Vector3(-hw, y1, hl - b), Vector3(hw, y1, hl - b)])
+	c1.shape = hull; add_child(c1)
+	var c2 := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(W * 0.66, Hh * 0.42, L * 0.42); c2.shape = bx; c2.position = Vector3(0, Hh * 0.77, L * 0.04); add_child(c2)
+	var ff: float = spec.wd * mass * 9.81 * 0.5; var fr: float = (1.0 - spec.wd) * mass * 9.81 * 0.5; _fs = [ff, fr]
+	for a in 2:
+		var ms: float = _fs[a] / 9.81; var f := 2.15 if a == 0 else 2.3; _k[a] = ms * pow(TAU * f, 2.0); _c[a] = 2.0 * sqrt(_k[a] * ms)
+	for i in 4:
+		var q := PhysicsRayQueryParameters3D.new(); q.collision_mask = MASK; q.exclude = [get_rid()]; q.hit_back_faces = false; _q.append(q)
+	_tqx = PackedFloat32Array(); _tqy = PackedFloat32Array()
+	for p in spec.tq: _tqx.append(p[0]); _tqy.append(p[1])
+	body_entered.connect(_on_body)
+	return self
+
+func torque_at(r: float) -> float:
+	var n := _tqx.size()
+	if r <= _tqx[0]: return _tqy[0]
+	for i in range(1, n):
+		if r <= _tqx[i]: return lerpf(_tqy[i - 1], _tqy[i], (r - _tqx[i - 1]) / (_tqx[i] - _tqx[i - 1]))
+	return _tqy[n - 1] * maxf(0.0, 1.0 - (r - _tqx[n - 1]) / 400.0)
+
+func ratio() -> float:
+	if rev: return -spec.gears[0] * spec.final
+	return spec.gears[gear - 1] * spec.final
+
+func place(t: Transform3D, v := 0.0) -> void:
+	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; reset_physics_interpolation()
+	for i in 4: omega[i] = v / _r[i]; comp[i] = 0.0; vcomp[i] = 0.0
+	drift = false; spin_t = 0.0; wreck_t = 0.0; air_t = 0.0; _pv = linear_velocity; rev = false; gear = 1
+	if auto_gear or ai:
+		while gear < spec.gears.size() and v / _r[2] * spec.gears[gear - 1] * spec.final * 9.549 > spec.red * 0.8: gear += 1
+
+func _physics_process(dt: float) -> void:
+	if spec.is_empty(): return
+	if linear_velocity.y > 12.0: linear_velocity.y = 12.0
+	if angular_velocity.length_squared() > 196.0: angular_velocity = angular_velocity.normalized() * 14.0
+	var xf := global_transform; var bs := xf.basis; var up := bs.y; var fwd := -bs.z; var right := bs.x
+	var com := xf * center_of_mass; var lv := linear_velocity; var av := angular_velocity
+	speed = lv.dot(fwd); var vabs := lv.length(); var vlat := lv.dot(right)
+	var acc := (lv - _pv) / dt; _pv = lv; g_lat = lerpf(g_lat, acc.dot(right) / 9.81, 0.15); g_long = lerpf(g_long, acc.dot(fwd) / 9.81, 0.15)
+	ghost_t = maxf(ghost_t - dt, 0.0); odo += speed * dt
+	if wreck_t > 0.0:
+		wreck_t -= dt
+	var ctl := enabled and wreck_t <= 0.0
+	var thr := in_throttle if ctl else 0.0; var brk := in_brake if ctl else (0.6 if wreck_t <= 0.0 else 0.0); var st := clampf(in_steer, -1.0, 1.0) if ctl else 0.0; var hand := in_hand and ctl
+	# --- reverse logic for automatic gearbox
+	if not ctl and rev: rev = false; gear = 1
+	if (auto_gear or ai) and ctl:
+		if rev:
+			if thr > 0.1 and speed > -1.5: rev = false; gear = 1
+			else: var t := thr; thr = brk; brk = t
+		elif brk > 0.1 and speed < 1.2 and thr < 0.1: rev = true; thr = brk; brk = 0.0
+	# --- steering
+	var lock := deg_to_rad(spec.lock); var sp := absf(speed)
+	var ay: float = 17.0 * spec.mu if arcade else 11.0 * spec.mu
+	var lim := minf(lock, atan(wheel_base * ay / maxf(sp * sp, 1.0)) + deg_to_rad(5.0 if arcade else 7.5))
+	var target := -st * lim
+	if not arcade and sp > 6.0: target += clampf(atan2(vlat, sp), -0.5, 0.5) * -0.35   # caster self-alignment / counter steer help
+	if drift: target = clampf(atan2(vlat, maxf(sp, 1.0)) * -0.9 + target * 0.35, -lock, lock)
+	steer = move_toward(steer, target, dt * (lerpf(5.5, 2.6, clampf(sp / 70.0, 0.0, 1.0)) if arcade else 3.6))
+	# --- suspension rays
+	var space := get_world_3d().direct_space_state; grounded = 0; var nx := [0.0, 0.0, 0.0, 0.0]
+	for i in 4:
+		var a := 0 if i < 2 else 1; var hp := xf * (_wp[i] + Vector3(0, 0.42, 0)); var q := _q[i]; q.from = hp; q.to = hp - up * (0.42 + _r[i] + 0.13)
+		var h := space.intersect_ray(q)
+		if h.is_empty():
+			contact[i] = false; comp[i] = move_toward(comp[i], -0.13, dt * 1.6); vcomp[i] = 0.0; load_n[i] = 0.0; continue
+		var d: float = (hp - h.position).length(); var x := clampf(0.42 + _r[i] - d, -0.13, 0.22); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
+		var over: float = 0.42 + _r[i] - d - 0.19
+		if over > 0.0 and wreck_t <= 0.0: # hard bump stop: never let the chassis sink through steep ramps
+			var rp: Vector3 = h.position - xf.origin; var pv: float = (lv + av.cross(rp - xf.basis * center_of_mass)).dot(h.normal); var need := minf(over * 34.0, 13.0) - pv
+			if need > 0.0: apply_impulse(h.normal * need * mass * 0.30, rp)
+		comp[i] = x; vcomp[i] = vx; contact[i] = true; cpoint[i] = h.position; cnormal[i] = h.normal; grounded += 1; nx[i] = x
+		surface[i] = h.collider.get_meta("surface", "road") if h.collider else "road"
+	var FZ := [0.0, 0.0, 0.0, 0.0]
+	for i in 4:
+		if not contact[i]: continue
+		var a := 0 if i < 2 else 1; var o := i ^ 1; var F: float = _fs[a] + _k[a] * comp[i] + _c[a] * vcomp[i] * (0.34 if vcomp[i] > 0.0 else 0.62)
+		F += _k[a] * (0.55 if a == 0 else 0.40) * (comp[i] - comp[o]) * 0.5
+		if comp[i] > 0.07: F += _k[a] * 0.42 * pow((comp[i] - 0.07) / 0.09, 2.0) + (_c[a] * 1.1 * vcomp[i] if vcomp[i] > 0.0 else 0.0)
+		FZ[i] = clampf(F, 0.0, _fs[a] * 9.0); load_n[i] = FZ[i]
+		apply_force(cnormal[i] * FZ[i], cpoint[i] + up * 0.1 - xf.origin)
+	# --- aero
+	var q2 := 0.6 * vabs * vabs
+	if vabs > 1.0: apply_central_force(-lv / vabs * q2 * spec.cda)
+	if grounded > 0: apply_force(-up * q2 * (spec.df * 1.1 + (0.9 if arcade else 0.0)), com + bs.z * (spec.wd - 0.5) * wheel_base * -0.3 - xf.origin)
+	# --- drivetrain
+	var rt := ratio(); var r2: float = _r[2]; var fshare: float = spec.front
+	var wd: float = (omega[0] + omega[1]) * 0.5 * fshare + (omega[2] + omega[3]) * 0.5 * (1.0 - fshare)
+	var tr := absf(wd * rt) * 9.549; var clutch_rpm := maxf(tr, minf(spec.idle + thr * (2600.0 if spec.idle > 0.0 else 0.0), spec.red * 0.55))
+	throttle = move_toward(throttle, thr, dt * 9.0)
+	var Tm := 0.0; var red: float = spec.red
+	if shift_t > 0.0:
+		shift_t -= dt; rpm = lerpf(rpm, clutch_rpm, 1.0 - exp(-dt * 16.0))
+	else:
+		rpm = lerpf(rpm, clutch_rpm, 1.0 - exp(-dt * 26.0)); boost = move_toward(boost, throttle, dt * (3.2 if boost < throttle else 5.0) * clampf(rpm / 4000.0, 0.3, 1.0))
+		var tb: float = 1.0 - spec.turbo * (1.0 - boost) * 0.75
+		Tm = torque_at(clutch_rpm) * throttle * tb * power_mul * (1.22 if arcade else 1.0) - (0.055 * _tqy[1] * tr / red * (1.0 - throttle) * 2.0 if grounded > 0 else 0.0) * signf(wd * rt)
+		if tr > red: Tm = -0.1 * _tqy[1]
+	if speed * 3.6 > spec.vmax * (1.02 if nitro_on == 0 else 1.3): Tm = minf(Tm, 0.0)
+	tcs_active = false
+	if tcs_on and thr > 0.0:
+		var ms := 0.0
+		for i in 4:
+			if (i < 2 and fshare > 0.05) or (i >= 2 and fshare < 0.95): ms = maxf(ms, slip_long[i])
+		if ms > 1.25: Tm *= clampf(1.0 - (ms - 1.25) * (0.9 if arcade else 0.75), 0.12, 1.0); tcs_active = true
+	var Tax := Tm * rt * 0.92
+	if auto_gear or ai: _auto_shift(tr, thr)
+	# --- tyres, sub-stepped wheel dynamics with implicit spin integration
+	var bt: float = spec.brake * mass * 9.81 * r2 * (0.62 if arcade else 0.52); var h := dt / SUBS; abs_active = false
+	var ie: float = 0.16 * pow(rt, 2.0) * 0.25 if spec.idle > 0.0 else 0.4
+	for i in 4:
+		var a := 0 if i < 2 else 1; var r: float = _r[i]; var share := fshare * 0.5 if a == 0 else (1.0 - fshare) * 0.5; var T := Tax * share
+		if share > 0.0:
+			var dw: float = omega[i] - omega[i ^ 1]; T -= clampf(dw * 45.0, -1.0, 1.0) * (60.0 + absf(Tax * share) * 0.55)
+		var B := bt * brk * (0.62 if a == 0 else 0.38) * 0.5 * 2.0
+		if a == 1 and hand: B += mass * 9.81 * r * (0.35 if arcade else 0.8)
+		var I: float = _iw + (ie * share * 2.0)
+		if not contact[i]:
+			omega[i] += T / I * dt; omega[i] = move_toward(omega[i], 0.0, (B / I + 0.4) * dt); slip[i] = 0.0; slip_long[i] = 0.0; continue
+		var n := cnormal[i]; var wf := fwd
+		if i < 2: wf = fwd.rotated(up, steer)
+		wf = (wf - n * wf.dot(n)).normalized(); var ws := wf.cross(n)      # right
+		var pv := lv + av.cross(cpoint[i] - com); var vx := pv.dot(wf); var vy := pv.dot(ws)
+		var mu: float = spec.mu * grip_mul * (1.32 if arcade else 1.0) * _surf(i); var fz: float = FZ[i]; mu *= 1.0 - 0.10 * clampf(fz / _fs[a] - 1.0, -0.6, 1.6)
+		mu *= 1.0 - 0.10 * clampf(absf(temp[i] - 88.0) / 60.0, 0.0, 1.0)
+		var fy_scale := 1.0
+		if drift and arcade: fy_scale = 0.42 if a == 1 else 0.55
+		var kp := 0.105; var ap := 0.145 if a == 0 else 0.132; var vr := maxf(absf(vx), 3.0); var Fx := 0.0; var Fy := 0.0; var FD := mu * fz; var w: float = omega[i]; var sfx := 0.0; var sfy := 0.0; var ss := 0.0; var lk := 0.0
+		for k in SUBS:
+			lk = (w * r - vx) / vr; var sx := lk / kp; var sy := -vy / vr / ap; ss = sqrt(sx * sx + sy * sy) + 1e-6
+			var m := sin(1.5 * atan(1.732 * ss)); Fx = FD * m * sx / ss; Fy = FD * m * sy / ss * fy_scale
+			var stiff := FD * 2.6 / (kp * vr) * r * minf(1.0, 1.0 / ss)
+			var bb := B
+			if abs_on and brk > 0.0 and lk < -0.10 and absf(vx) > 3.0 and not (hand and a == 1): bb *= clampf(1.0 + (lk + 0.10) * 7.0, 0.15, 1.0); abs_active = true
+			w += h * (T - Fx * r - 0.012 * fz * r * signf(w)) / (I + h * stiff * r)
+			var db := h * bb / (I + h * stiff * r); w = move_toward(w, 0.0, db)
+			sfx += Fx; sfy += Fy
+		omega[i] = w; Fx = sfx / SUBS; Fy = sfy / SUBS; slip_long[i] = absf(lk) / kp; slip[i] = ss
+		temp[i] = clampf(temp[i] + (absf(lk * vr) * absf(Fx) + absf(vy * Fy)) * 0.000022 * dt * 6.0 - (temp[i] - 55.0) * (0.010 + vabs * 0.0006) * dt, 25.0, 170.0)
+		apply_force(wf * Fx + ws * Fy, cpoint[i] + up * (spec.cg * (0.62 if arcade else 0.25)) - xf.origin)
+	# --- electronic / arcade yaw control
+	beta = atan2(vlat, maxf(sp, 0.5)) if sp > 3.0 else 0.0
+	if grounded >= 3 and wreck_t <= 0.0:
+		air_landing()
+		if arcade: _arcade_yaw(dt, st, hand, brk, thr, up, right, fwd, lv, av, sp, vlat)
+		elif esc_on and sp > 8.0:
+			var yt := speed / wheel_base * tan(steer); yt = clampf(yt, -mu_lim() / sp, mu_lim() / sp); var yr := av.dot(up); esc_active = absf(yt - yr) > 0.18
+			apply_torque(up * (yt - yr) * inertia.y * 2.2)
+	else:
+		drift = false
+		if air_t == 0.0 and grounded == 0 and arcade and lv.y > 7.0: linear_velocity.y = lerpf(7.0, minf(lv.y, 12.0), 0.35)   # keep jumps long but believable
+		air_t += dt
+		if wreck_t <= 0.0 and grounded == 0: _air(dt, st, up, fwd, lv, av)
+	_nitro(dt, fwd, sp, ctl)
+	var flip := up.y < 0.55 or wreck_t > 0.0
+	if flip != _flip and ghost_t <= 0.0: _flip = flip; collision_mask = (SOLID | 1) if flip else SOLID
+	# keep the cars from tumbling forever
+	if arcade and wreck_t <= 0.0 and up.y < 0.5: apply_torque(up.cross(Vector3.UP) * inertia.z * 9.0 - av * inertia.z * 1.5)
+
+func mu_lim() -> float: return 9.81 * spec.mu * grip_mul
+func _surf(i: int) -> float:
+	match surface[i]:
+		"road": return 1.0 - 0.22 * _wet
+		"walk": return 0.95 - 0.2 * _wet
+		"grass": return 0.62 - 0.12 * _wet
+	return 1.0
+var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0
+func set_wet(v: float) -> void: _wet = v
+
+func _auto_shift(tr: float, thr: float) -> void:
+	_since += get_physics_process_delta_time()
+	if rev or shift_t > 0.0 or grounded < 2 or _since < 0.35: return
+	var g: Array = spec.gears; var red: float = spec.red
+	var upr := red * lerpf(0.62, 0.955, throttle); var ds := red * lerpf(0.26, 0.56, throttle)
+	if tr > upr and gear < g.size() and slip_long[2] < 2.5: _shift(gear + 1)
+	elif gear > 1 and tr < ds and tr * g[gear - 2] / g[gear - 1] < red * lerpf(0.62, 0.80, throttle): _shift(gear - 1)
+func shift(d: int) -> void:
+	if shift_t > 0.0: return
+	if d > 0:
+		if rev: rev = false; gear = 1; shifted.emit(true); return
+		if gear < spec.gears.size(): _shift(gear + 1)
+	elif gear > 1: _shift(gear - 1)
+	elif speed < 2.0: rev = true; shifted.emit(false)
+func _shift(n: int) -> void:
+	var u := n > gear; gear = n; _since = 0.0; shift_t = spec.shift; shifted.emit(u)
+
+func _arcade_yaw(dt: float, st: float, hand: bool, brk: float, thr: float, up: Vector3, right: Vector3, fwd: Vector3, lv: Vector3, av: Vector3, sp: float, vlat: float) -> void:
+	var yr := av.dot(up); var b := beta      # b > 0 : nose points left of the velocity
+	if not drift:
+		if sp > 13.0 and (hand or (brk > 0.4 and thr < 0.2)) and absf(st) > 0.25: drift = true; drift_dir = -signf(st); drift_t = 0.0; _dh = 1.0
+		elif sp > 16.0 and absf(b) > 0.30 and not ai: drift = true; drift_dir = signf(b); drift_t = 0.0; _dh = 1.0
+	if drift:
+		drift_t += dt
+		var into := -st * drift_dir       # +1 steering into the drift, -1 counter steering
+		var hold := 1.0 if absf(st) > 0.18 or hand else 0.0; _dh = move_toward(_dh, hold, dt * (6.0 if hold > 0.5 else 2.4))
+		var bt := drift_dir * clampf(deg_to_rad(25.0 + 17.0 * into + (6.0 if hand else 0.0)), 0.0, deg_to_rad(48.0)) * smoothstep(0.0, 0.35, drift_t + 0.1) * _dh
+		var turn := drift_dir * clampf(0.60 + 0.52 * into, 0.0, 1.12) * maxf(_dh, 0.25) * minf(17.5 * spec.mu * grip_mul, sp * 1.5)     # path acceleration
+		var wv := turn / maxf(sp, 6.0); var yt := wv + (bt - b) * 4.2
+		apply_torque(up * (yt - yr) * inertia.y * 10.0)
+		var vd := lv - up * lv.dot(up); var vl := vd.length()
+		if vl > 2.0: apply_central_force(up.cross(vd / vl) * turn * mass * 0.80); apply_central_force(vd / vl * mass * (thr * 4.4 - 1.0 - brk * 3.5))
+		var gain := absf(b) * 0.20 * dt * float(spec.get("nitro", 1.0))
+		if nitro_on == 0: nitro = minf(nitro + gain, 1.0)
+		if sp < 9.0 or (drift_t > 0.35 and absf(b) < 0.12 and (into < 0.15 or _dh < 0.5)) or (nitro_on > 0 and drift_t > 0.3 and into < 0.3): drift = false
+	else:
+		var ymax: float = 17.0 * spec.mu * grip_mul / maxf(sp, 5.0); var yt := clampf(speed / wheel_base * tan(steer), -ymax, ymax)
+		apply_torque(up * (yt - yr) * inertia.y * 7.0)
+		if sp > 5.0: apply_central_force(-right * vlat * mass * 3.2)
+
+func air_landing() -> void:
+	if air_t > 0.25:
+		var s := 0.0
+		for i in 4: s = maxf(s, load_n[i] / _fs[0 if i < 2 else 1])
+		landed.emit(s, air_t)
+	air_t = 0.0; spin_t = 0.0
+
+func _air(dt: float, st: float, up: Vector3, fwd: Vector3, lv: Vector3, av: Vector3) -> void:
+	var I := inertia.y
+	if not arcade:
+		apply_torque(-av * I * 0.4); return
+	if in_hand and spin_t <= 0.0 and air_t < 0.35 and lv.length() > 15.0: spin_t = 0.95; _spin_dir = -signf(st) if absf(st) > 0.1 else 1.0
+	var want := Vector3.ZERO; var flat := lv; flat.y *= 0.45
+	if flat.length() > 4.0 and spin_t <= 0.0: want += fwd.cross(flat.normalized()) * 3.0
+	want += up.cross(Vector3.UP) * 4.0
+	var t := (want - av) * 5.0
+	if spin_t > 0.0:
+		spin_t -= dt; t = (up.cross(Vector3.UP) * 5.0 - (av - up * av.dot(up))) * 5.0 + up * (_spin_dir * TAU / 0.92 - av.dot(up)) * 14.0; nitro = minf(nitro + 0.20 * dt, 1.0)
+	apply_torque(t * I)
+
+## Nitro levels: 1 normal, 2 perfect (second press in the sweet spot), 3 overdrive (full bar, double press)
+func _nitro(dt: float, fwd: Vector3, sp: float, ctl: bool) -> void:
+	var p := in_nitro and ctl; var edge := p and not nitro_prev; nitro_prev = p; nitro_cool = maxf(nitro_cool - dt, 0.0)
+	if edge and nitro > 0.08:
+		if nitro_on == 0: nitro_on = 1; nitro_t = 0.0; nitro_level.emit(1); drift = false
+		elif nitro_on == 1:
+			if nitro_t < 0.45 and nitro > 0.93: nitro_on = 3; nitro_level.emit(3)
+			elif nitro_t > 0.55 and nitro_t < 1.15: nitro_on = 2; nitro_level.emit(2)
+			else: nitro_on = 0; nitro_level.emit(0)
+		elif nitro_on == 2: nitro_on = 0; nitro_level.emit(0)
+	if nitro_on > 0:
+		nitro_t += dt; nitro -= dt * ([0.0, 0.17, 0.14, 0.30][nitro_on]) / float(spec.get("nitro", 1.0))
+		if nitro <= 0.0 or not ctl: nitro = maxf(nitro, 0.0); nitro_on = 0; nitro_level.emit(0); return
+		var vm: float = spec.vmax / 3.6 * ([1.0, 1.10, 1.17, 1.27][nitro_on]); var a: float = [0.0, 6.5, 9.0, 13.0][nitro_on]
+		if grounded > 0: apply_central_force(fwd * mass * a * clampf((vm - sp) / 8.0, 0.0, 1.0))
+
+func wreck(impulse := Vector3.ZERO) -> void:
+	if wreck_t > 0.0 or ghost_t > 0.0: return
+	wreck_t = 2.4; nitro_on = 0; drift = false; nitro_level.emit(0)
+	apply_central_impulse(impulse + Vector3.UP * mass * 3.2); apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1.5, 1.5), randf_range(-1, 1)).normalized() * inertia.y * 3.4); wrecked.emit()
+
+func _on_body(o: Node) -> void:
+	var st := PhysicsServer3D.body_get_direct_state(get_rid())
+	if st == null: return
+	for i in st.get_contact_count():
+		if st.get_contact_collider_object(i) == o:
+			var imp := st.get_contact_impulse(i).length() / mass; var rel := (linear_velocity - st.get_contact_collider_velocity_at_position(i)).dot(st.get_contact_local_normal(i))
+			hit.emit(maxf(imp, absf(rel)), st.get_contact_collider_position(i), o); return
+
+func _process(dt: float) -> void:
+	if vis == null: return
+	vis.animate(dt, steer, omega, [comp[0], comp[1], comp[2], comp[3]])

@@ -1,0 +1,52 @@
+class_name ChaseCam
+extends Camera3D
+## Race camera: chase (near / far), bonnet, bumper, cockpit, look-back, takedown and orbit shots.
+enum M { CHASE, FAR, HOOD, BUMPER, COCKPIT }
+var v: Vehicle; var mode := M.CHASE; var look_back := false; var shake := 0.0; var fv := 62.0; var base_fov := 62.0; var d := Vector3(0, 0, -1); var pos := Vector3.ZERO; var ready_pos := false; var t := 0.0; var special := ""; var sp_t := 0.0; var sp_target: Node3D; var shake_mul := 1.0; var noise := FastNoiseLite.new(); var up_s := Vector3.UP; var orbit := Vector2(0.6, 0.18); var orbit_d := 6.0; var lag := 0.0; var y_s := 0.0
+func _ready() -> void: near = 0.08; far = 4200.0; noise.frequency = 1.3; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 10
+func snap() -> void: ready_pos = false
+func cycle() -> void:
+	mode = (mode + 1) % 5 as M
+	if mode == M.COCKPIT and not v.vis.has_interior: mode = M.CHASE
+	snap()
+func punch(a: float) -> void: shake = maxf(shake, a)
+func _process(dt: float) -> void:
+	if v == null or not v.is_inside_tree(): return
+	t += dt; var x := v.get_global_transform_interpolated(); var vel := v.linear_velocity; var s := vel.length(); shake = move_toward(shake, 0.0, dt * 2.2); var L: float = v.vis.meta.size[1]; var Hh: float = v.vis.meta.size[2]; var fwd := -x.basis.z
+	if special != "": _special(dt, x, L); return
+	v.vis.body.get_node("body").visible = true
+	var spd := clampf(s / 95.0, 0.0, 1.0); var nit := float(v.nitro_on) * 3.5
+	if mode <= M.FAR:
+		var dir := fwd
+		if s > 4.0 and v.wreck_t <= 0.0: dir = fwd.lerp(vel / s, 0.55 if v.drift else 0.30).normalized() if vel.dot(fwd) > 0.0 else fwd
+		dir.y *= 0.55; dir = dir.normalized()
+		if not ready_pos: d = dir; ready_pos = true; lag = 0.0; y_s = x.origin.y
+		d = d.lerp(dir, 1.0 - exp(-dt * (4.6 if v.drift else 6.8))).normalized(); lag = lerpf(lag, clampf(v.g_long * 0.32, -0.55, 0.65) + nit * 0.05, 1.0 - exp(-dt * 3.0)); y_s = lerpf(y_s, x.origin.y, 1.0 - exp(-dt * 14.0))
+		var dist := (L * 0.5 + (3.15 if mode == M.CHASE else 5.2)) + lag + spd * 0.35; var h := Hh + (0.42 if mode == M.CHASE else 1.0); var dd := -d if look_back else d
+		var c := Vector3(x.origin.x, y_s, x.origin.z); var p := c - dd * dist + Vector3.UP * h; var o := c + Vector3.UP * (Hh * 0.85)
+		var q := PhysicsRayQueryParameters3D.create(o, p + (p - o).normalized() * 0.35, 3); var r := get_world_3d().direct_space_state.intersect_ray(q) if Engine.is_in_physics_frame() or true else {}
+		if not r.is_empty(): p = r.position - (p - o).normalized() * 0.35
+		var look := c + dd * (6.0 + spd * 5.0) + Vector3.UP * (Hh * 0.62); global_position = p; look_at(look, Vector3.UP); rotate_object_local(Vector3.BACK, clampf(v.g_lat * -0.012, -0.03, 0.03))
+		fv = lerpf(fv, base_fov + spd * 20.0 + nit * 1.6, 1.0 - exp(-dt * 4.0))
+	else:
+		var p := Vector3(0, Hh * 0.80, -L * 0.16)
+		if mode == M.BUMPER: p = Vector3(0, 0.55, -L * 0.5 - 0.05)
+		if mode == M.COCKPIT:
+			var st: Array = v.vis.meta.steer.pos; p = Vector3(st[0], st[2] + 0.36, -st[1] + 0.62)
+		var b := x.basis.orthonormalized(); if look_back: b = b.rotated(b.y, PI)
+		global_transform = Transform3D(b, x * p); fv = lerpf(fv, base_fov + 4.0 + spd * 16.0 + nit * 1.5, 1.0 - exp(-dt * 4.0))
+	var a := (shake * 0.05 + pow(spd, 3.0) * 0.007 + (0.008 if v.nitro_on > 0 else 0.0)) * shake_mul
+	if a > 0.0001: rotate_object_local(Vector3.RIGHT, noise.get_noise_2d(t * 26.0, 0.0) * a); rotate_object_local(Vector3.UP, noise.get_noise_2d(0.0, t * 26.0) * a)
+	fov = clampf(fv, 40.0, 105.0)
+func start_special(nm: String, target: Node3D = null) -> void: special = nm; sp_t = 0.0; sp_target = target; pos = global_position
+func end_special() -> void: special = ""; snap()
+func _special(dt: float, x: Transform3D, L: float) -> void:
+	sp_t += dt; var c := x.origin + Vector3.UP * 0.7
+	match special:
+		"wreck", "takedown":
+			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = tg.get_global_transform_interpolated().origin + Vector3.UP * 0.6; var side := x.basis.x * (4.4 if special == "takedown" else 5.0); var w := tp + side + Vector3.UP * 1.5 - x.basis.z * -1.0; pos = pos.lerp(w, 1.0 - exp(-dt * 7.0)); global_position = pos; look_at(tp, Vector3.UP); fov = lerpf(fov, 52.0, dt * 5.0)
+		"orbit": orbit.x += dt * 0.22; _orb(c)
+		"finish": orbit.x += dt * 0.35; orbit_d = 6.4; _orb(c)
+		"photo": _orb(c)
+		"intro": pass
+func _orb(c: Vector3) -> void: global_position = c + Vector3(sin(orbit.x) * cos(orbit.y), sin(orbit.y), cos(orbit.x) * cos(orbit.y)) * orbit_d; look_at(c, Vector3.UP); fov = lerpf(fov, 46.0, 0.1)

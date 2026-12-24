@@ -1,0 +1,97 @@
+class_name Hud
+extends Control
+## In-race display: rpm arc, digital speed, gear, nitro bar with sweet spot, minimap, positions, score feed.
+var race: Race; var l_pos: Label; var l_of: Label; var l_lap: Label; var l_time: Label; var l_best: Label; var l_mid: Label; var l_sub: Label; var l_wrong: Label; var l_info: Label; var l_fps: Label; var feed: VBoxContainer; var overlay: ColorRect; var om: ShaderMaterial; var table: Control; var sp := 0.0; var rp := 0.0; var nit := 0.0; var nglow := 0.0; var hitf := 0.0; var hint: Control; var map_pts := PackedVector2Array(); var map_c := Vector2.ZERO; var map_s := 1.0; var flash := 0.0; var fcol := Color.WHITE; var pulse := 0.0; var l_ds: Label; var lastn := 0; var roads: Array = []
+func _init() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+func setup(r: Race) -> void:
+	race = r; overlay = ColorRect.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; om = ShaderMaterial.new(); om.shader = load("res://shaders/ui_speed.gdshader"); overlay.material = om; add_child(overlay); overlay.show_behind_parent = true; om.set_shader_parameter("rain", 1.0 if r.cfg.get("wet", false) else 0.0)
+	var free: bool = r.cfg.mode == "free"
+	l_pos = Kit.shadow(Kit.label("8", 92, Kit.TX, Kit.title())); add_child(l_pos); l_of = Kit.shadow(Kit.label("", 30, Kit.DIM, Kit.title())); add_child(l_of); l_lap = Kit.shadow(Kit.label("", 24, Kit.TX, Kit.font(700, true))); add_child(l_lap); l_time = Kit.shadow(Kit.label("", 34, Kit.TX, Kit.num())); add_child(l_time); l_best = Kit.shadow(Kit.label("", 18, Kit.DIM, Kit.font(600))); add_child(l_best); l_info = Kit.shadow(Kit.label("", 26, Kit.ACC2, Kit.font(800, true))); add_child(l_info)
+	l_mid = Kit.shadow(Kit.label("", 170, Kit.TX, Kit.title(), HORIZONTAL_ALIGNMENT_CENTER), 0.8, 14); l_mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); add_child(l_mid); l_sub = Kit.shadow(Kit.label("", 34, Kit.CY, Kit.font(800, true), HORIZONTAL_ALIGNMENT_CENTER)); add_child(l_sub); l_wrong = Kit.shadow(Kit.label(Loc.t("wrong"), 54, Color(1, 0.2, 0.15), Kit.title(), HORIZONTAL_ALIGNMENT_CENTER)); add_child(l_wrong); l_wrong.visible = false; l_fps = Kit.shadow(Kit.label("", 16, Kit.DIM)); add_child(l_fps); l_ds = Kit.shadow(Kit.label("", 40, Kit.ACC2, Kit.num(), HORIZONTAL_ALIGNMENT_CENTER)); add_child(l_ds)
+	feed = VBoxContainer.new(); feed.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(feed); table = Control.new(); table.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(table); table.draw.connect(_draw_table); table.visible = not free and int(r.cfg.get("opponents", 0)) > 0
+	l_pos.visible = table.visible; l_of.visible = table.visible; l_lap.visible = not free; l_time.visible = not free; l_best.visible = not free
+	if free:
+		for l in r.world.traffic.lanes.size():
+			if int(r.world.traffic.lanes[l].t) == 0: var a := PackedVector2Array(); var pl: PackedVector3Array = r.world.traffic.L[l]; for i in range(0, pl.size(), 3): a.append(Vector2(pl[i].x, pl[i].z)); a.append(Vector2(pl[pl.size() - 1].x, pl[pl.size() - 1].z)); roads.append(a)
+	else:
+		var mn := Vector2(1e9, 1e9); var mx := -mn
+		for i in range(0, r.track.n, 3): var p := Vector2(r.track.c[i].x, r.track.c[i].z); map_pts.append(p); mn = mn.min(p); mx = mx.max(p)
+		map_pts.append(map_pts[0]); map_c = (mn + mx) * 0.5; map_s = 200.0 / maxf(mx.x - mn.x, mx.y - mn.y)
+	r.event.connect(_ev); r.player.hit.connect(func(s, _p, _o): if s > 4.0: hitf = 1.0)
+func _layout() -> void:
+	var s := size; l_pos.position = Vector2(48, 26); l_of.position = Vector2(48 + l_pos.size.x + 4, 78); l_lap.position = Vector2(s.x - 330, 34); l_time.position = Vector2(s.x - 330, 62); l_best.position = Vector2(s.x - 330, 104); l_info.position = Vector2(s.x - 330, 132)
+	l_mid.size = Vector2(s.x, 220); l_mid.position = Vector2(0, s.y * 0.20); l_mid.pivot_offset = l_mid.size * 0.5; l_sub.size = Vector2(s.x, 44); l_sub.position = Vector2(0, s.y * 0.15); l_wrong.size = Vector2(s.x, 70); l_wrong.position = Vector2(0, s.y * 0.30); feed.position = Vector2(s.x * 0.5 - 200, s.y * 0.62); feed.custom_minimum_size.x = 400; table.position = Vector2(48, 150); l_fps.position = Vector2(12, 4); l_ds.size = Vector2(s.x, 50); l_ds.position = Vector2(0, s.y * 0.56)
+func pop(t: String, col := Kit.TX, sz := 170) -> void:
+	l_mid.text = t; l_mid.add_theme_font_size_override("font_size", sz); l_mid.add_theme_color_override("font_color", col); l_mid.scale = Vector2.ONE * 1.7; l_mid.modulate.a = 0.0; var tw := l_mid.create_tween().set_parallel(); tw.tween_property(l_mid, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK); tw.tween_property(l_mid, "modulate:a", 1.0, 0.12); tw.chain().tween_interval(0.35); tw.chain().tween_property(l_mid, "modulate:a", 0.0, 0.3)
+func note(t: String, col := Kit.CY) -> void: l_sub.text = t; l_sub.add_theme_color_override("font_color", col); l_sub.modulate.a = 1.0; var tw := l_sub.create_tween(); tw.tween_interval(1.4); tw.tween_property(l_sub, "modulate:a", 0.0, 0.5)
+func _ev(k: String, d: Dictionary) -> void:
+	match k:
+		"count": pop(str(d.n), Kit.TX); Snd.ui("count", -3.0)
+		"go": if race.cfg.mode != "free": pop(Loc.t("go"), Kit.ACC2, 150); Snd.ui("go", -1.0)
+		"lap": if d.lap <= d.of: note((Loc.t("lastlap") if d.lap == d.of and d.of > 1 else "%s %d / %d" % [Loc.up("lap"), d.lap, d.of]) + "   " + Kit.ftime(d.time), Kit.TX); Snd.ui("whoosh", -6.0)
+		"score":
+			var c := {"drift": Kit.ACC2, "near": Kit.CY, "air": Color(0.7, 0.85, 1.0), "knock": Kit.ACC}; var l := Kit.shadow(Kit.label("%s  +%s" % [Loc.up("p_" + d.kind), Kit.money(d.pts)], 27, c.get(d.kind, Kit.TX), Kit.font(800, true), HORIZONTAL_ALIGNMENT_CENTER)); l.custom_minimum_size.x = 400; feed.add_child(l); feed.move_child(l, 0); l.scale = Vector2(1.25, 1.25); var tw := l.create_tween(); tw.tween_property(l, "scale", Vector2.ONE, 0.2); tw.tween_interval(1.1); tw.tween_property(l, "modulate:a", 0.0, 0.4); tw.tween_callback(l.queue_free); if feed.get_child_count() > 4: feed.get_child(4).queue_free()
+		"nitro": if d.level > 0: nglow = 1.0; note(Loc.up("n%d" % d.level), [Kit.CY, Color(0.4, 0.65, 1.0), Kit.CY, Color(0.85, 0.35, 1.0)][d.level]); flash = 0.10 * d.level; fcol = [Kit.TX, Color(0.4, 0.6, 1.0), Color(0.5, 1.0, 1.0), Color(0.9, 0.5, 1.0)][d.level]; Snd.play("sfx/nitro.wav", -4.0, [1.0, 1.0, 1.12, 0.9][d.level])
+		"pickup": Snd.ui("pickup", -4.0); flash = 0.08; fcol = Kit.CY
+		"knockout": pop(Loc.up("m_takedown"), Kit.ACC, 96); note(d.name, Kit.TX); Snd.play("sfx/boom.wav", -1.0); Snd.play("sfx/crash1.wav", -2.0)
+		"eliminated": note("%s %s" % [d.name if not d.player else Loc.t("you"), Loc.t("eliminated")], Kit.ACC); Snd.play("sfx/boom.wav", -3.0)
+		"wreck": flash = 0.35; fcol = Color.WHITE; Snd.play("sfx/crash1.wav", 2.0); Snd.play("sfx/glass.wav", -2.0); Snd.play("sfx/boom.wav", 0.0)
+		"hit": var v := linear_to_db(clampf(d.s / 14.0, 0.05, 1.0)); if d.s > 2.5: Snd.play("sfx/%s.wav" % ["crash3", "crash4", "crash2"][randi() % 3], v, randf_range(0.85, 1.15))
+		"prop": Snd.play("sfx/crash4.wav", -9.0, randf_range(1.0, 1.4))
+		"land": if d.air > 0.3: Snd.play("sfx/crash3.wav", linear_to_db(clampf(d.air * 0.4, 0.05, 0.8)), 0.6)
+func _process(dt: float) -> void:
+	if race == null or race.player == null: return
+	_layout(); var v := race.player; var ms := absf(v.speed) if v.wreck_t <= 0.0 else v.linear_velocity.length(); sp = lerpf(sp, ms * (3.6 if int(Game.s.units) == 0 else 2.237), 1.0 - exp(-dt * 18.0)); rp = v.rpm / v.spec.red; nit = lerpf(nit, v.nitro, 1.0 - exp(-dt * 14.0)); nglow = move_toward(nglow, 0.0, dt * 1.5); hitf = move_toward(hitf, 0.0, dt * 3.0); flash = move_toward(flash, 0.0, dt * 1.2); pulse += dt
+	var i: Dictionary = race.info[v]; om.set_shader_parameter("amount", (0.35 * v.nitro_on if v.nitro_on > 0 else 0.0) + clampf((ms - 62.0) / 40.0, 0.0, 0.5)); om.set_shader_parameter("flash", flash); om.set_shader_parameter("fcol", fcol); om.set_shader_parameter("col", CarFX.NCOL[v.nitro_on][1].lerp(Color.WHITE, 0.6) if v.nitro_on > 0 else Color(0.9, 0.95, 1.0))
+	if race.cfg.mode != "free":
+		if table.visible: l_pos.text = str(race.place_of(v)); l_of.text = "/ %d" % race.racers.size(); if Engine.get_process_frames() % 6 == 0: table.queue_redraw()
+		if race.cfg.mode in ["race", "time"]: l_lap.text = "%s %d / %d" % [Loc.up("lap"), clampi(i.lap + 1, 1, race.laps), race.laps]; l_time.text = Kit.ftime(race.t_race) if race.t_race > 0 else "0:00.00"; l_best.text = "%s  %s" % [Loc.t("best"), Kit.ftime(i.best)]
+		else: l_lap.text = Loc.up("m_" + race.cfg.mode); l_best.text = ""
+		match race.cfg.mode:
+			"elim": l_time.text = "%s %d" % [Loc.t("nextelim"), ceili(race.elim_t)]; l_info.text = ""
+			"time": l_info.text = "%s  %s" % [Loc.t("target"), Kit.ftime(race.time_limit)]
+			"drift", "takedown": l_time.text = Kit.ftime(maxf(race.time_limit - race.t_race, 0.01)); l_info.text = "%s %s / %s" % [Loc.t("score") if race.cfg.mode == "drift" else Loc.t("knocks"), Kit.money(int(race.score)) if race.cfg.mode == "drift" else str(race.knock), Kit.money(int(race.cfg.get("target", 0)))]
+	l_wrong.visible = race.wrong_t > 1.0 and fmod(pulse, 0.8) < 0.55; var ds := race.drift_live(); l_ds.text = Kit.money(ds) if ds > 60 else ""; l_fps.visible = int(Game.s.showfps) == 1; if l_fps.visible and Engine.get_process_frames() % 15 == 0: l_fps.text = _perf()
+	queue_redraw()
+func _perf() -> String:
+	var vr := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vr, true)
+	return "%d FPS   CPU %.1f+%.1f ms   GPU %.1f ms   PHY %.1f ms   %d%%   %d draws   %d MB" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vr), Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(get_viewport().scaling_3d_scale * 100.0), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576]
+func _draw_table() -> void:
+	var y := 0.0; var n := 0; var lead = race.order[0] if race.order.size() else null
+	for r in race.order:
+		n += 1; var i: Dictionary = race.info[r]; var me: bool = i.player; var a := 0.35 if i.out else 1.0; table.draw_colored_polygon(PackedVector2Array([Vector2(8, y), Vector2(228, y), Vector2(220, y + 25), Vector2(0, y + 25)]), Color(Kit.ACC, 0.85) if me else Color(0.02, 0.025, 0.04, 0.55)); table.draw_string(Kit.font(800, true), Vector2(14, y + 18), str(n), HORIZONTAL_ALIGNMENT_LEFT, 24, 16, Color(1, 1, 1, a)); table.draw_string(Kit.font(600), Vector2(40, y + 18), Loc.t("you") if me else i.name, HORIZONTAL_ALIGNMENT_LEFT, 110, 15, Color(1, 1, 1, a))
+		var g: float = (race.info[lead].prog - i.prog) * race.track.step; table.draw_string(Kit.font(600), Vector2(150, y + 18), "" if n == 1 else ("KO" if i.out else "+%d m" % int(g)), HORIZONTAL_ALIGNMENT_RIGHT, 64, 13, Color(1, 1, 1, 0.75 * a)); y += 28.0
+func _draw() -> void:
+	if race == null or race.player == null: return
+	var v := race.player; var c := Vector2(size.x - 210, size.y - 190) + Vector2(randf_range(-4, 4), randf_range(-4, 4)) * hitf; var R := 132.0; var a0 := deg_to_rad(140.0); var a1 := deg_to_rad(400.0); draw_circle(c, R + 16, Color(0.01, 0.014, 0.022, 0.50), true, -1.0, true); draw_arc(c, R, a0, a1, 72, Color(1, 1, 1, 0.13), 13.0, true)
+	var u := clampf(rp, 0.0, 1.02); var col := Kit.TX.lerp(Kit.ACC, smoothstep(0.72, 0.95, u)); draw_arc(c, R, a0, lerpf(a0, a1, u), 72, col, 13.0, true); draw_arc(c, R, lerpf(a0, a1, 0.92), a1, 16, Color(1, 0.12, 0.08, 0.55), 13.0, true)
+	if v.spec.idle > 0.0:
+		var n := int(ceil(v.spec.red / 1000.0)); for i in n + 1: var a := lerpf(a0, a1, minf(i * 1000.0 / v.spec.red, 1.0)); var d := Vector2(cos(a), sin(a)); draw_line(c + d * (R - 15), c + d * (R - 9), Color(1, 1, 1, 0.7), 2.0, true); draw_string(Kit.font(600), c + d * (R - 28) + Vector2(-5, 5), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
+	var s := str(int(round(sp))); draw_string(Kit.num(), c + Vector2(-110, 26), s, HORIZONTAL_ALIGNMENT_CENTER, 210, 78, Color.WHITE); draw_string(Kit.font(600), c + Vector2(-110, 50), Loc.t("km") if int(Game.s.units) == 0 else Loc.t("mph"), HORIZONTAL_ALIGNMENT_CENTER, 220, 17, Kit.DIM); var g := "R" if v.rev else ("N" if race.state == Race.S.COUNT or race.state == Race.S.INTRO else ("D" if v.spec.gears.size() == 1 else str(v.gear))); draw_string(Kit.title(), c + Vector2(-40, 100), g, HORIZONTAL_ALIGNMENT_CENTER, 80, 38, Kit.ACC2)
+	if int(Game.s.arcade) == 0:
+		var x := c.x - R - 90.0; var lb := ["ABS", "TCS", "ESC"]; var on := [v.abs_active, v.tcs_active, v.esc_active]; for i in 3: draw_string(Kit.font(700), Vector2(x - 40, c.y - 60 + i * 22), lb[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.ACC2 if on[i] else Color(1, 1, 1, 0.25))
+		for i in 4: var p := Vector2(x + (i % 2) * 26, c.y + 20 + (i / 2) * 36); var h := clampf((v.temp[i] - 60.0) / 80.0, 0.0, 1.0); draw_rect(Rect2(p, Vector2(16, 28)), Color(0.2, 0.55, 1.0).lerp(Color(1.0, 0.2, 0.1), h).lerp(Color.WHITE, clampf(v.slip[i] - 1.0, 0.0, 0.8))) 
+	# nitro bar
+	var bw := 420.0; var bx := size.x * 0.5 - bw * 0.5; var by := size.y - 62.0; var sk := 10.0; var para := func(x0: float, x1: float, y0: float, h: float) -> PackedVector2Array: return PackedVector2Array([Vector2(x0 + sk, y0), Vector2(x1 + sk, y0), Vector2(x1, y0 + h), Vector2(x0, y0 + h)])
+	draw_colored_polygon(para.call(bx - 4, bx + bw + 4, by - 4, 26.0), Color(0.01, 0.014, 0.022, 0.6)); var nc: Color = [Kit.CY, Color(0.25, 0.5, 1.0), Color(0.2, 0.95, 1.0), Color(0.8, 0.25, 1.0)][v.nitro_on]; var full := v.nitro > 0.93
+	if full and v.nitro_on == 0: nc = Color(0.8, 0.25, 1.0).lerp(Kit.CY, 0.5 + 0.5 * sin(pulse * 7.0))
+	if nit > 0.01: draw_polygon(para.call(bx, bx + bw * nit, by, 18.0), PackedColorArray([nc.darkened(0.35), nc.lightened(0.25 + nglow * 0.4), nc.lightened(0.1 + nglow * 0.4), nc.darkened(0.45)]))
+	for i in [1, 2]: draw_line(Vector2(bx + bw * i / 3.0 + sk, by - 2), Vector2(bx + bw * i / 3.0, by + 20), Color(0, 0, 0, 0.55), 3.0)
+	if v.nitro_on == 1:
+		var q := clampf(v.nitro_t / 1.6, 0.0, 1.0); draw_colored_polygon(para.call(bx + bw * 0.344, bx + bw * 0.719, by - 13.0, 5.0), Color(0.2, 1.0, 0.75, 0.9)); draw_colored_polygon(para.call(bx + bw * q - 3, bx + bw * q + 3, by - 17.0, 13.0), Color.WHITE)
+	draw_string(Kit.font(800, true), Vector2(bx, by - 20), Loc.t("hud_nitro"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, nc.lightened(0.4))
+	_map()
+func _map() -> void:
+	var c := Vector2(160, size.y - 160); var v := race.player; draw_circle(c, 118, Color(0.01, 0.014, 0.022, 0.50), true, -1.0, true); draw_arc(c, 118, 0, TAU, 64, Color(1, 1, 1, 0.16), 2.0, true); var xf := v.get_global_transform_interpolated(); var p0 := Vector2(xf.origin.x, xf.origin.z); var f := -xf.basis.z; var rot := -atan2(f.x, -f.z); var sc := 0.42; var T := func(p: Vector2) -> Vector2: return c + ((p - p0) * sc).rotated(rot)
+	if race.cfg.mode == "free":
+		for r in roads: _clip(r, T, c, Color(1, 1, 1, 0.5), 3.0)
+	else: _clip(map_pts, T, c, Color(1, 1, 1, 0.9), 6.0)
+	for c2 in race.world.traffic.cars: if c2.active and c2.dead <= 0.0: var q: Vector2 = T.call(Vector2(c2.body.global_position.x, c2.body.global_position.z)); if q.distance_to(c) < 112: draw_circle(q, 2.5, Color(1, 1, 1, 0.45), true, -1.0, true)
+	for r in race.racers: if r != v and not race.info[r].out: var q: Vector2 = T.call(Vector2(r.global_position.x, r.global_position.z)); var d := q - c; if d.length() > 110: q = c + d.normalized() * 110; draw_circle(q, 5.0, Kit.ACC, true, -1.0, true)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -10), c + Vector2(7, 8), c + Vector2(0, 4), c + Vector2(-7, 8)]), Kit.CY)
+func _clip(pts: PackedVector2Array, T: Callable, c: Vector2, col: Color, w: float) -> void:
+	var run := PackedVector2Array()
+	for p in pts:
+		var q: Vector2 = T.call(p); if q.distance_to(c) < 113.0: run.append(q)
+		else: if run.size() > 1: draw_polyline(run, col, w, true); run = PackedVector2Array()
+	if run.size() > 1: draw_polyline(run, col, w, true)

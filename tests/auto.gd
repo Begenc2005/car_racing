@@ -1,0 +1,62 @@
+extends Node
+## Scripted walkthrough for tests: MR_TEST="menu;shot:a;screen:career;..." 
+var main
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS; await get_tree().process_frame; await _run(OS.get_environment("MR_TEST"))
+	if OS.get_environment("MR_LIVE") == "": OS.kill(OS.get_process_id())
+	while true:
+		if FileAccess.file_exists("/tmp/mr_cmd"):
+			var t := FileAccess.get_file_as_string("/tmp/mr_cmd").strip_edges(); DirAccess.remove_absolute("/tmp/mr_cmd"); await _run(t); print("READY")
+		await get_tree().process_frame
+func _run(cmds: String) -> void:
+	for c in cmds.split(";"):
+		var k := c.get_slice(":", 0).strip_edges(); var v := c.substr(c.find(":") + 1) if c.contains(":") else ""
+		match k:
+			"menu": Game.d.seen = true; main.to_menu(); await get_tree().create_timer(0.6).timeout; while main.busy: await get_tree().process_frame
+			"splash": main._menu_scene(); main.ui.open("splash", [], false)
+			"open": main.ui.open(v); main.on_screen(v)
+			"event": main.ui.open("event", [Game.career[int(v)]])
+			"lang": Loc.lang = v
+			"tab": main.ui.set(v.split("=")[0], v.split("=")[1]); main.ui.rebuild(true)
+			"set": Game.s[v.split("=")[0]] = v.split("=")[1].to_float(); main.apply_quality(); main.apply_input()
+			"preset": Game.set_preset(int(v)); main.apply_quality()
+			"car": Game.d.car = v; Game.d.cars[v] = {"up": [2, 1, 3, 0]}
+			"race": main.start_race(Game.career[int(v)]); await get_tree().create_timer(2.5).timeout; while main.busy: await get_tree().process_frame
+			"quick": main.start_race(main.ui._quick_cfg()); await get_tree().create_timer(2.5).timeout; while main.busy: await get_tree().process_frame
+			"free": main.free_drive(); await get_tree().create_timer(2.5).timeout; while main.busy: await get_tree().process_frame
+			"qk": main.ui.qk[v.split("=")[0]] = int(v.split("=")[1])
+			"go": main.race.start_now()
+			"auto": var r: Race = main.race; r.auto_player = AIDriver.new(r.player, r.track, 0.7, 3); r.player.ai = true; r.auto_player.f = r.info[r.player].f
+			"sim": await _sim(float(v))
+			"wait": await get_tree().create_timer(float(v), true, false, true).timeout
+			"frames": for i in int(v): await get_tree().process_frame
+			"call": main.call(v)
+			"cam": main.cam.mode = int(v); main.cam.snap()
+			"finish": main.race._finish()
+			"info":
+				if main.race == null: print("no race, ui ", main.ui.name_); continue
+				var P: Vehicle = main.race.player; print("t ", snappedf(main.race.t_race, 0.1), " speed ", snappedf(P.speed * 3.6, 1), " place ", main.race.place_of(P), " lap ", main.race.info[P].lap, " prog ", int(main.race.info[P].f), " wreck ", P.wreck_t, " ui ", main.ui.name_, " mode ", main.mode)
+			"eval":
+				var x := Expression.new(); if x.parse(v, ["cam", "env", "RS", "race", "world", "Game"]) != OK: print("parse ", x.get_error_text())
+				else: print("= ", x.execute([main.cam, main.world.env, RenderingServer, main.race, main.world, Game], main))
+			"dbgdof": var A = main.attrs; print("far ", A.dof_blur_far_enabled, " ", A.dof_blur_far_distance, " ", A.dof_blur_far_transition, " near ", A.dof_blur_near_enabled, " ", A.dof_blur_near_distance, " ", A.dof_blur_near_transition, " amt ", A.dof_blur_amount, " mb ", main.mb.strength, " ", main.mb.enabled, " camd ", main.cam.global_position.distance_to(main.mcar.global_position) if main.mcar else 0)
+			"noproc": main.set_process(v != "1")
+			"mem": print("MEM ", OS.get_static_memory_usage() / 1048576, " objs ", Performance.get_monitor(Performance.OBJECT_COUNT), " res ", Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), " nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " orph ", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+			"still": Kit.still = v == "1"
+			"ph": # orbit yaw,pitch,dist,fov,blur
+				var q := v.split_floats(","); main.get_tree().paused = true; main.hud.visible = false; main.cam.process_mode = Node.PROCESS_MODE_ALWAYS; main.cam.special = "photo"; main.cam.orbit = Vector2(main.race.player.global_rotation.y + q[0], q[1]); main.cam.orbit_d = q[2]; main.ph.fov = q[3]; main.ph.blur = q[4]; main.ui.close(); main.ui.name_ = "photo"; for i in 3: await get_tree().process_frame
+			"unph": main.cam.process_mode = Node.PROCESS_MODE_PAUSABLE; main.cam.end_special(); main.ui.name_ = ""; main.hud.visible = true; get_tree().paused = false
+			"mshot": main.shot = int(v.split(",")[0]); main.shot_t = float(v.split(",")[1]); for i in 3: await get_tree().process_frame
+			"spot": OS.set_environment("SPOT", v); main._menu_scene(); for i in 3: await get_tree().process_frame
+			"look": # x,y,z,lx,ly,lz free camera
+				var q := v.split_floats(","); main.mode = "x"; main.cam.v = null; main.cam.look_at_from_position(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5])); main.cam.fov = 62; main._nodof(); main.world.follow = main.cam; for i in 3: await get_tree().process_frame
+			"nitro": main.race.player.nitro = 1.0; main.race.player.nitro_on = int(v)
+			"ev": main.race.event.emit(v, {"name": "M. Volkov", "level": 2, "kind": "near", "pts": 150, "s": 5.0, "n": 2})
+			"shot":
+				await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/ui_%s.jpg" % v, 0.9); print("SHOT ", v, " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " vram ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
+## advance the game without drawing the 3D view
+func _sim(t: float) -> void:
+	var vp := get_viewport(); if DisplayServer.get_name() != "headless": vp.disable_3d = true
+	var a := Engine.get_physics_frames(); while Engine.get_physics_frames() - a < int(t * 120.0): await get_tree().process_frame
+	print("sim ", t, " mem ", OS.get_static_memory_usage() / 1048576, " objs ", Performance.get_monitor(Performance.OBJECT_COUNT), " nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " res ", Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), " orphans ", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)); vp.disable_3d = false; await get_tree().process_frame; await get_tree().process_frame
+

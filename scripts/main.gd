@@ -1,0 +1,149 @@
+extends Node
+## Game flow: boot, menu backdrop, garage, races, pause, photo mode and results.
+var ui: UIRoot; var world: World; var race: Race; var cam: ChaseCam; var show_room: Showroom; var hud: Hud; var pin: PlayerInput; var mb: MotionBlur; var comp: Compositor; var rain: Rain; var attrs := CameraAttributesPractical.new()
+var mode := "boot"; var ph := {"blur": 0.45, "exp": 1.0, "fov": 46.0}; var last_menu := "career"; var last_e := {}; var busy := false; var stage: Node3D; var mcar: CarVisual; var shot := 0; var shot_t := 0.0; var spot := 0; var amb: AudioStreamPlayer; var amb2: AudioStreamPlayer; var under := 0.0; var utick := 0; var paud: CarAudio; var base_exp := 1.0; var fin := false; var tun_t := 0.0; var dofk := 0.0; var dyn_scale := 0.0; var dyn_t := 0.0; var dyn_n := 0; var dyn_up := 0; var dyn_wait := 4.0
+## track, sample index, lateral offset, heading offset, time of day, rain
+const SPOTS := [["marina", 0.115, 0.0, 0.35, "golden", false], ["marina", 0.30, 0.0, -0.3, "dusk", true], ["skybridge", 0.42, 0.0, 0.3, "golden", false], ["downtown", 0.35, 0.0, 0.3, "night", true]]
+const SHOTS := [[Vector3(-3.2, 0.75, -5.4), Vector3(-1.6, 0.62, -5.9), Vector3(-1.1, 0.62, 0.0), 34.0, 9.0], [Vector3(4.6, 1.1, 5.2), Vector3(3.4, 0.8, 6.2), Vector3(-1.0, 0.62, 0.0), 32.0, 9.0], [Vector3(-3.0, 0.42, -2.9), Vector3(-3.3, 0.46, -1.6), Vector3(-1.0, 0.48, 0.2), 30.0, 8.0], [Vector3(-7.5, 2.7, 8.5), Vector3(-6.0, 3.6, 9.5), Vector3(-1.5, 1.8, -6.0), 46.0, 10.0]]
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 20; ui = UIRoot.new(); add_child(ui); ui.setup(self); ui.open("loading", ["res://assets/ui/poster0.jpg"]); await get_tree().process_frame; await get_tree().process_frame
+	world = World.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world); world.loading.connect(func(p): if ui.bar: ui.bar.v = p * 0.96); await world.load_all()
+	cam = ChaseCam.new(); add_child(cam); cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.attributes = attrs; cam.current = true; comp = Compositor.new(); mb = MotionBlur.new(); comp.compositor_effects = [mb]; cam.compositor = comp; rain = Rain.new(); rain.cam = cam; rain.emitting = false; add_child(rain)
+	show_room = Showroom.new(); add_child(show_room); show_room.visible = false; amb = AudioStreamPlayer.new(); amb.stream = Snd.loop("sfx/city.wav"); amb.bus = "SFX"; amb.volume_db = -60.0; add_child(amb); amb.play(); amb2 = AudioStreamPlayer.new(); amb2.stream = Snd.loop("sfx/rain.wav"); amb2.bus = "SFX"; amb2.volume_db = -80.0; add_child(amb2); amb2.play()
+	apply_quality(); if ui.bar: ui.bar.v = 1.0
+	if OS.get_environment("MR_TEST") != "" and ResourceLoader.exists("res://tests/auto.gd"): var t = load("res://tests/auto.gd").new(); t.main = self; add_child(t); return
+	await ui.fade.to(1.0, 0.35); _menu_scene(); ui.open("splash", [], false); Snd.music("menu"); ui.fade.to(0.0, 0.8)
+func apply_quality() -> void:
+	dyn_scale = 0.0; dyn_up = 0; var q := Game.quality(); world.apply_quality(q); Game.apply_view(get_viewport()); mb.strength = float(Game.s.mb_amt) if int(q.mblur) else 0.0; mb.enabled = int(q.mblur) == 1; mb.samples = 7 if int(Game.s.preset) == 0 else (9 if int(Game.s.preset) == 1 else 14); RenderingServer.camera_attributes_set_dof_blur_quality([RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_MEDIUM, RenderingServer.DOF_BLUR_QUALITY_HIGH, RenderingServer.DOF_BLUR_QUALITY_MEDIUM][int(Game.s.preset)], false); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON); rain.amount_ratio = 0.6 if int(q.detail) == 0 else 1.0; _studio_env()
+func _studio_env() -> void: if cam and show_room: cam.environment = show_room.env if show_room.visible else null
+func apply_input() -> void:
+	if pin: pin.apply()
+	if race and race.player and not race.player.ai: race.player.arcade = bool(Game.s.arcade)
+# ------------------------------------------------------------------ menu
+func after_splash() -> void:
+	if not Game.d.seen: ui.open("lang", [], false)
+	else: to_menu()
+func to_menu(target := "main") -> void:
+	if busy: return
+	busy = true; await ui.fade.to(1.0, 0.22); get_tree().paused = false; if race: _clear_race()
+	_studio(false); if stage == null: _menu_scene()
+	mode = "menu"; Snd.music("menu"); ui.close(); ui.open("main"); if target == "garage": ui.gsel = Game.d.car; ui.open("garage"); _studio(true)
+	busy = false; ui.fade.to(0.0, 0.4)
+func on_screen(n: String) -> void:
+	var g := n == "garage"; if show_room.visible == g: return
+	ui.fade.color.a = 1.0; _studio(g); await get_tree().process_frame; await get_tree().process_frame; ui.fade.to(0.0, 0.45)
+func _studio(on: bool) -> void:
+	show_room.visible = on; world.visible = not on; if stage: stage.visible = not on
+	if on: show_room.view(""); show_room.cyaw = show_room.yaw - 0.9
+	if on: show_room.probe.update_mode = ReflectionProbe.UPDATE_ALWAYS; get_tree().create_timer(1.2).timeout.connect(func(): show_room.probe.update_mode = ReflectionProbe.UPDATE_ONCE)
+	_studio_env()
+func _menu_scene() -> void:
+	mode = "menu"; _studio(false); if stage: stage.queue_free()
+	stage = Node3D.new(); add_child(stage); stage.process_mode = Node.PROCESS_MODE_PAUSABLE; spot = randi() % SPOTS.size() if OS.get_environment("SPOT") == "" else int(OS.get_environment("SPOT")); var s: Array = SPOTS[spot]; var t := Track.make(s[0]); var f: float = t.n * s[1]; var x := t.xf(f, s[2], 0.0); x.basis = x.basis.rotated(Vector3.UP, s[3]); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; world.set_time(s[4], s[5]); base_exp = world.env.env.tonemap_exposure; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); world.follow = mcar; world._pp = Vector3(1e9, 0, 0); world.traffic.focus = mcar; world.traffic.racers = []; var ed := {}; for j in t.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
+	world.traffic.set_route(ed); world.traffic.near = 60.0; world.traffic.populate(10); world.traffic.reset(); rain.emitting = s[5]; rain.visible = s[5]; shot = 0; shot_t = 0.0; cam.v = null
+func _menu_lamp() -> void:
+	var n: float = SkyEnv.P[SPOTS[spot][4]].night; if n < 0.3: return
+	var l := OmniLight3D.new(); l.omni_range = 9.0; l.omni_attenuation = 0.6; l.light_color = Color(1.0, 0.74, 0.48); l.light_cull_mask = 2; l.light_energy = 1.3 * n; mcar.add_child(l); l.position = Vector3(-2.4, 4.4, -2.2)
+func menu_car() -> void:
+	if stage == null: return
+	var x := mcar.global_transform; mcar.queue_free(); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); world.follow = mcar; world.traffic.focus = mcar
+func quit() -> void: await ui.fade.to(1.0, 0.3); get_tree().quit()
+# ------------------------------------------------------------------ race
+func _clear_race() -> void:
+	_rp.clear()
+	for n in [hud, pin, race]: if n and is_instance_valid(n): n.queue_free()
+	hud = null; pin = null; race = null; paud = null; cam.v = null; cam.special = ""; Engine.time_scale = 1.0; cam.process_mode = Node.PROCESS_MODE_PAUSABLE
+func free_drive() -> void: start_race({"mode": "free", "track": "marina", "time": ["day", "golden", "dusk", "night"][randi() % 4], "wet": randf() < 0.25, "opponents": 0, "traffic": 26, "laps": 1, "reward": 0})
+func restart() -> void: start_race(last_e)
+func start_race(e: Dictionary) -> void:
+	if busy: return
+	busy = true; last_e = e; fin = false; await ui.fade.to(1.0, 0.22); get_tree().paused = false; if race: _clear_race()
+	if stage: stage.queue_free(); stage = null; mcar = null
+	_studio(false); mode = "load"; var tid := String(e.track).trim_suffix("_r"); var free: bool = e.mode == "free"; ui.close(); ui.open("loading", ["res://assets/ui/tr_%s.jpg" % tid if not free else "res://assets/ui/poster0.jpg", Loc.t("t_" + tid) if not free else "Meridian City", "%s   ·   %s   ·   %s" % [Loc.t("m_" + e.mode) if not free else Loc.t("free"), Loc.t(e.time), Loc.t("rain" if e.get("wet", false) else "dry")]], false); ui.fade.to(0.0, 0.25); var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.35).timeout; if ui.bar: ui.bar.v = 0.5
+	await get_tree().process_frame
+	var c := e.duplicate(); c.car = Game.car_opts(Game.d.car); c.arcade = bool(Game.s.arcade); c.cinematic = bool(Game.s.kocam); c.intro = 5.2
+	race = Race.new(); race.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(race); hud = Hud.new(); ui.hudbox.add_child(hud); race.setup(world, c, cam); base_exp = world.env.env.tonemap_exposure; hud.setup(race); hud.modulate.a = 1.0 if free else 0.0; pin = PlayerInput.new(); pin.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(pin); pin.setup(race, cam); paud = CarAudio.new(); paud.setup(race.player, true); paud.wet = 1.0 if e.get("wet", false) else 0.0
+	for r in race.racers: if r != race.player: CarAudio.new().setup(r, false)
+	race.event.connect(_rev); race.finished.connect(_finished); rain.emitting = e.get("wet", false); rain.visible = rain.emitting; mb.reset = true; mb.car_ext = Vector3(race.player.vis.meta.size[0] * 0.5 + 0.15, race.player.vis.meta.size[2] * 0.5 + 0.1, race.player.vis.meta.size[1] * 0.5 + 0.2); mb.car_ctr = Vector3(0, race.player.vis.meta.size[2] * 0.5, 0); if ui.bar: ui.bar.v = 1.0
+	while Time.get_ticks_msec() - t0 < 1900: await get_tree().process_frame
+	await ui.fade.to(1.0, 0.2); race.t_state = 0.0; ui.close(); mode = "race"; busy = false; Snd.music("race"); ui.fade.to(0.0, 0.5)
+func _rev(k: String, d: Dictionary) -> void:
+	match k:
+		"count_start": var t := hud.create_tween(); t.tween_property(hud, "modulate:a", 1.0, 0.4); mb.reset = true
+		"respawn": mb.reset = true
+		"hit": if paud and d.s < 6.0: paud.scr = 1.0
+func _finished(r: Dictionary) -> void:
+	fin = true; var e := last_e; var st := Game.grade(e, r) if e.has("id") else _qgrade(e, r); var old := int(Game.d.stars.get(e.get("id", ""), 0)); var pay := int(float(e.reward) * [0.2, 0.45, 0.7, 1.0][st] + maxi(st - old, 0) * float(e.reward) * (0.4 if e.has("id") else 0.0) + r.knock * 250 + r.score * 0.04); pay = int(pay / 10.0) * 10
+	if e.has("id") and st > old: Game.d.stars[e.id] = st
+	Game.d.money = int(Game.d.money) + pay; if float(r.best) > 0.0: var b := float(Game.d.best.get(e.track, 0.0)); if b == 0.0 or r.best < b: Game.d.best[e.track] = r.best
+	Game.save(); Snd.ui("go", -4.0, 0.8); var me := race; var tw := hud.create_tween(); tw.tween_property(hud, "modulate:a", 0.0, 0.6); await get_tree().create_timer(2.6, true, false, true).timeout
+	if race == me and me != null: ui.open("results", [r, {"stars": st, "money": pay}], false)
+func _qgrade(e: Dictionary, r: Dictionary) -> int: return Game.grade(e, r)
+func next() -> void: to_menu(); last_menu = "career" if last_e.has("id") else "quick"
+func pause() -> void:
+	if mode != "race" or busy or fin or get_tree().paused: return
+	get_tree().paused = true; ui.hist.clear(); ui.open("pause", [], false); hud.visible = false; _mute(true)
+func resume() -> void: ui.close(); hud.visible = true; get_tree().paused = false; _mute(false); mb.reset = true
+func _mute(on: bool) -> void: for b in ["Engine", "SFX"]: AudioServer.set_bus_mute(AudioServer.get_bus_index(b), on)
+func reset_car() -> void:
+	resume()
+	if race.cfg.mode == "free": race.respawn_free(race.player)
+	else: race.respawn(race.player)
+func photo() -> void:
+	get_tree().paused = true; hud.visible = false; _mute(true); cam.process_mode = Node.PROCESS_MODE_ALWAYS; cam.start_special("photo"); cam.orbit = Vector2(race.player.global_rotation.y + 2.6, 0.12); cam.orbit_d = 6.2; ph.exp = 1.0; ph.fov = 46.0; ui.open("photo", [], false)
+func photo_end() -> void: cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.end_special(); world.env.env.tonemap_exposure = base_exp; ui.open("pause", [], false)
+func photo_take() -> void:
+	ui.visible = false; await get_tree().process_frame; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); ui.visible = true; var d := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) + "/Meridian Rush"; DirAccess.make_dir_recursive_absolute(d); var p := d + "/MR_%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); im.save_png(p); ui.fade.color = Color(1, 1, 1, 0.8); await ui.fade.to(0.0, 0.35); ui.fade.color = Color(0.01, 0.012, 0.018, 0.0); ui.say("%s %s" % [Loc.t("saved"), p])
+func _notification(w: int) -> void: if w == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "race" and OS.has_feature("template"): pause()
+func _unhandled_input(e: InputEvent) -> void:
+	if mode != "race" or busy or race == null or get_tree().paused: return
+	if e.is_action_pressed("pause"): get_viewport().set_input_as_handled(); pause()
+	elif e.is_action_pressed("photo") and not fin: pause(); photo()
+	elif race.state == Race.S.INTRO and (e.is_action_pressed("ui_accept") or e.is_action_pressed("acc")): race.start_now()
+# ------------------------------------------------------------------ per frame
+func _process(dt: float) -> void:
+	if world == null or cam == null: return
+	var rd := dt / maxf(Engine.time_scale, 0.01); var dof := int(Game.g("dof")) == 1; attrs.dof_blur_near_enabled = false
+	if show_room.visible:
+		mb.strength = 0.0; show_room.side = 0.0; show_room.camera(cam); _dof(cam.global_position.distance_to(show_room.cfocus) + 1.6, 1.0, 0.07, 6.0); attrs.dof_blur_near_enabled = false; rain.visible = false; amb.volume_db = -80; amb2.volume_db = -80; return
+	rain.visible = rain.emitting; amb.volume_db = linear_to_db(maxf(0.0001, 0.16 if mode == "menu" else 0.10))
+	if mode == "menu" and mcar:
+		var s: Array = SHOTS[shot]; shot_t += rd; if shot_t > s[4]: shot = (shot + 1) % SHOTS.size(); shot_t = 0.0; s = SHOTS[shot]
+		var u := shot_t / float(s[4]); var x := mcar.global_transform; var b := x.basis; cam.global_position = x.origin + b * (s[0] as Vector3).lerp(s[1], u) + Vector3.UP * 0.0; var tgt := x.origin + b * (s[2] as Vector3); cam.look_at(tgt, Vector3.UP); cam.fov = s[3]; cam.h_offset = 0.0; var side: float = [-1.35, 0.9, -0.8, -0.6][shot] * (1.0 if ui.name_ != "splash" else 0.0); cam.h_offset = -absf(side) * (1.0 if shot != 3 else 1.6); _dof(cam.global_position.distance_to(x.origin), 1.4, 0.07, 6.0); amb2.volume_db = -14.0 if rain.emitting else -80.0; mb.car = null; mb.strength = 0.0; return
+	amb2.volume_db = -80.0
+	if mode == "race" and not get_tree().paused: _dynres(rd)
+	if race and race.player:
+		cam.h_offset = 0.0; var p := race.player; mb.car = p.vis; mb.car_xf = p.get_global_transform_interpolated(); mb.strength = float(Game.s.mb_amt) * (0.4 if cam.special != "" else 1.0) if not get_tree().paused else 0.0; mb.fps_scale = clampf((1.0 / 60.0) / maxf(rd, 0.001), 0.02, 1.2); _mb_rivals()
+		if get_tree().paused:
+			if ui.name_ == "photo": cam.fov = ph.fov; cam.near = 0.05; world.env.env.tonemap_exposure = base_exp * ph.exp; _dof(cam.global_position.distance_to(p.global_position), 1.5, ph.blur * 0.2, 5.0) if ph.blur > 0.01 else _nodof()
+			return
+		if cam.special in ["finish", "takedown", "wreck", "orbit"] or race.state == Race.S.INTRO: _dof(cam.global_position.distance_to((cam.sp_target if cam.special == "takedown" and is_instance_valid(cam.sp_target) else p).global_position), 3.0, 0.05, 14.0) if dof else _nodof()
+		elif dof: attrs.dof_blur_far_enabled = true; attrs.dof_blur_far_distance = 110.0; attrs.dof_blur_far_transition = 420.0; attrs.dof_blur_amount = 0.035
+		else: _nodof()
+		utick += 1
+		if utick % 10 == 0:
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + Vector3.UP * 14.0, 2 | 16); q.hit_back_faces = true; under = 1.0 if not world.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 0.0; if rain.emitting: rain.speed_scale = 1.0
+		rain.visible = rain.emitting and under < 0.5; tun_t = lerpf(tun_t, under, dt * 3.0); if paud: paud.tun = tun_t
+		if hud and hud.om: hud.om.set_shader_parameter("rain", 0.85 if rain.visible and cam.mode != ChaseCam.M.COCKPIT else 0.0)
+var _rp := {}
+func _mb_rivals() -> void:
+	var L := []; var c := cam.global_position
+	for r in race.racers:
+		if r == race.player: continue
+		var x: Transform3D = r.get_global_transform_interpolated(); var d := x.origin.distance_squared_to(c); var pv: Vector3 = _rp.get(r, x.origin); _rp[r] = x.origin
+		if d < 6400.0: var m := x.origin + x.basis.y * 0.65; var q := x.origin - pv; L.append([d, Vector4(m.x, m.y, m.z, r.vis.meta.size[1] * 0.5 + 0.15), Vector4(x.basis.x.x, x.basis.x.y, x.basis.x.z, 0), Vector4(x.basis.z.x, x.basis.z.y, x.basis.z.z, 0), Vector4(q.x, q.y, q.z, 0)])
+	L.sort_custom(func(a, b): return a[0] < b[0]); var o := []
+	for i in mini(L.size(), 6): o.append(L[i].slice(1))
+	mb.rivals = o
+## keep the frame rate up by trading internal resolution, in small, rare steps
+func _dynres(rd: float) -> void:
+	if int(Game.s.dyn) == 0 or OS.get_environment("MR_TEST") != "": return
+	if dyn_wait > 0.0: dyn_wait -= rd; dyn_t = 0.0; dyn_n = 0; return
+	dyn_t += rd; dyn_n += 1
+	if dyn_t < 2.5: return
+	var fps := dyn_n / dyn_t; dyn_t = 0.0; dyn_n = 0; var top := float(Game.g("scale")); var cur := dyn_scale if dyn_scale > 0.0 else top; var nw := cur
+	if fps < 41.0: nw = maxf(cur - (0.10 if fps < 32.0 else 0.06), 0.42)
+	elif fps > 57.0 and cur < top - 0.01 and dyn_up < 3: nw = minf(cur + 0.05, top); dyn_up += 1
+	if absf(nw - cur) > 0.005: dyn_scale = nw; get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if int(Game.g("up")) < 2 else Viewport.SCALING_3D_MODE_FSR2; get_viewport().scaling_3d_scale = nw; dyn_wait = 1.5
+func _dof(d: float, tr: float, amt: float, far: float) -> void: attrs.dof_blur_far_enabled = true; attrs.dof_blur_far_distance = d + 1.8; attrs.dof_blur_far_transition = far; attrs.dof_blur_near_enabled = d > 3.0; attrs.dof_blur_near_distance = maxf(d - 2.8, 0.2); attrs.dof_blur_near_transition = tr; attrs.dof_blur_amount = amt
+func _nodof() -> void: attrs.dof_blur_far_enabled = false; attrs.dof_blur_near_enabled = false

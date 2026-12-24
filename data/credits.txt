@@ -1,0 +1,34 @@
+[b]3D CARS[/b]
+Falcone V10 — "Prototipo Speciale '95", Vulcan 71 — "American Muscle '71", Kestrel RS — "'07 Generic Coupe" by [b]DanielZhabotinsky[/b] (CC BY 4.0)
+Vesper GT — "Car Concept" by [b]Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets[/b], from an original by Unity Fan (CC BY 4.0)
+Solaris X — "Concept Car 039", Nocturne E — "Concept Car 040" by [b]unityfan777[/b] (CC BY 4.0)
+Sovereign — "Gourami – Luxury Saloon" by [b]ministephen[/b] (CC BY 4.0)
+Basilisk V12 — "Fictional supercar – V12 Goblin" by [b]ollitei[/b] (CC BY 4.0)
+
+[b]CITY TRAFFIC[/b]
+Generic sedan 2010, Modern Hatchback, Generic SUV, City Compact '95, 80s midsize sedan, Old Taxicab, 80s police car, Light Commercial Truck '07, Light Box Truck, 90s light pickup, Generic sedan 1983 by [b]DanielZhabotinsky[/b] (CC BY 4.0)
+Generic Town Bus by [b]own.guest[/b] (CC BY 4.0)
+
+Car models were found through the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.
+
+[b]MATERIALS, HDR SKIES AND SCANNED PROPS[/b]
+Poly Haven (CC0) · ambientCG (CC0)
+
+[b]MUSIC[/b]
+Midnight Drive — congusbongus · Synth Wave — Pro Sensory · The Rush — tebruno99 · Backup Plan, Midnight Cruiser — Zane Little Music · A Flawless Getaway · Drum and Bass — bertsz · Cyberpunk Moonlight Sonata — Joth
+All from OpenGameArt.org (CC0)
+
+[b]SOUND EFFECTS[/b]
+Freesound.org contributors (CC0): 481668, 76805, 592388, 237375, 332057, 321482, 385939, 805170, 679176, 325506, 812685, 404333, 629324, 394160, 640020, 391650, 348076, 728224, 571322, 676854
+Engine sounds are synthesised for this game.
+
+[b]FONTS[/b]
+Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License)
+
+[b]ENGINE[/b]
+Godot Engine — © 2014–present Godot Engine contributors, © 2007–2014 Juan Linietsky, Ariel Manzur (MIT licence)
+Physics: Jolt Physics — © Jorrit Rouwe (MIT licence)
+
+[b]CC BY 4.0[/b]: creativecommons.org/licenses/by/4.0
+
+Meridian City, its streets, buildings, tracks and every brand name in this game are fictional.
