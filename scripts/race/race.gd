@@ -72,7 +72,7 @@ func _physics_process(dt: float) -> void:
 			var k := 3 - int(t_state / 0.9)
 			if k != countdown and k >= 1: countdown = k; event.emit("count", {"n": k})
 			if t_state >= 2.7:
-				state = S.RUN; t_race = 0.0; event.emit("go", {}); elim_t = float(cfg.get("elim_every", 25.0)) + 12.0
+				state = S.RUN; t_race = 0.0; event.emit("go", {}); elim_t = float(cfg.get("elim_every", 25.0)) + 20.0
 				for r in racers: r.enabled = true
 				if player.in_throttle > 0.5 and countdown == 1: player.apply_central_impulse(-player.global_transform.basis.z * player.mass * 3.0)
 		S.RUN, S.DONE: if state == S.RUN: t_race += dt

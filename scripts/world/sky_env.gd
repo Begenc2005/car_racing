@@ -6,7 +6,7 @@ const P := {
 	"golden": {"sky": "golden", "az": 218.5, "el": 11.0, "sun": Color(1.0, 0.74, 0.50), "e": 2.7, "sky_e": 0.78, "amb": 1.15, "fog": Color(0.80, 0.64, 0.52), "fd": 0.0005, "exp": 0.98, "night": 0.0, "rot": 0.0},
 	"overcast": {"sky": "overcast", "az": 212.5, "el": 42.0, "sun": Color(0.9, 0.95, 1.0), "e": 0.55, "sky_e": 0.8, "amb": 1.0, "fog": Color(0.55, 0.60, 0.66), "fd": 0.0013, "exp": 1.05, "night": 0.12, "rot": 0.0},
 	"dusk": {"sky": "dusk", "az": 217.4, "el": 9.0, "sun": Color(1.0, 0.66, 0.56), "e": 0.5, "sky_e": 0.42, "amb": 0.9, "fog": Color(0.34, 0.30, 0.42), "fd": 0.0006, "exp": 1.35, "night": 0.75, "rot": 0.0},
-	"night": {"sky": "night", "az": 130.0, "el": 42.0, "sun": Color(0.55, 0.68, 1.0), "e": 0.16, "sky_e": 1.5, "amb": 2.6, "fog": Color(0.040, 0.050, 0.080), "fd": 0.0009, "exp": 1.75, "night": 1.0, "rot": 0.0},
+	"night": {"sky": "night", "az": 130.0, "el": 42.0, "sun": Color(0.55, 0.68, 1.0), "e": 0.16, "sky_e": 1.5, "amb": 3.6, "fog": Color(0.040, 0.050, 0.080), "fd": 0.0009, "exp": 1.75, "night": 1.0, "rot": 0.0},
 }
 var env := Environment.new()
 var sun := DirectionalLight3D.new()

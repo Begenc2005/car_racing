@@ -5,8 +5,19 @@ var v: Vehicle; var t: Track; var f := 0.0; var prof: PackedFloat32Array; var sk
 var off := 0.0; var off_t := 0.0; var stuck := 0.0; var rnd := RandomNumberGenerator.new(); var bias := 0.0; var mistake := 0.0; var nt := 0.0; var ramps: Array = []
 func _init(car: Vehicle, track: Track, sk: float, sd: int) -> void:
 	v = car; t = track; skill = sk; rnd.seed = sd; bias = rnd.randf_range(-0.9, 0.9)
-	prof = t.speed_profile(lerpf(9.5, 14.5, sk) * v.spec.mu, lerpf(7.5, 12.0, sk), v.spec.vmax / 3.6 * lerpf(0.86, 1.0, sk)); nt = rnd.randf_range(2.0, 6.0)
+	nt = rnd.randf_range(2.0, 6.0)
+## corner speeds and braking points from what this car can really do on this surface
+func plan() -> void:
+	var wet: float = v._wet; var ab: float = v.spec.brake * 9.81 * 0.78 * lerpf(0.60, 0.86, skill) * (1.0 - 0.12 * wet)
+	prof = t.speed_profile(lerpf(8.6, 12.8, skill) * v.spec.mu * (1.0 - 0.20 * wet), ab, v.spec.vmax / 3.6 * lerpf(0.86, 1.0, skill))
+	for r in ramps:   # no brakes in the air: arrive at the ramp slow enough for the landing
+		var a := int(r[0]) - 4; var lo := 1e9
+		for q in range(44, -1, -1): var j := posmod(a + q, t.n); lo = minf(lo, prof[j]); prof[j] = lo
+	if ramps.size():
+		for q in 2:
+			for i in range(t.n - 1, -1, -1): prof[i] = minf(prof[i], sqrt(prof[(i + 1) % t.n] * prof[(i + 1) % t.n] + 2.0 * ab * t.step))
 func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
+	if prof.is_empty(): plan()
 	var p := v.global_position; f = t.locate(p, f); var sp := maxf(v.speed, 0.0)
 	var la := (6.5 + sp * 0.42) / t.step; var i := int(f)
 	# --- avoidance
@@ -25,25 +36,33 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 				var W2 := t.w[(i + int(ah / t.step)) % t.n] - 1.2; var sd := 1.0 if lat > ol else -1.0
 				if ol + sd * 3.5 > W2 or ol + sd * 3.5 < -W2: sd = -sd
 				want = ol + sd * 3.6 - t.o[(i + int(ah / t.step)) % t.n]
-	for r in ramps:
+	var hold := false
+	for r in ramps:   # take a ramp square on or leave it alone, never clip its edge
 		var ah := fposmod(float(r[0]) - f, float(t.n)) * t.step
-		if ah < 110.0 or ah > t.length - 8.0:
-			var rl: float = float(r[1]); var side := absf(lat - rl); var ro := t.o[int(r[0]) % t.n]
-			if side < 4.9 or ah > 45.0: want = (rl if skill + bias * 0.2 > 0.35 else rl + (5.0 if rl <= 0.0 else -5.0)) - t.o[(i + int(ah / t.step)) % t.n]
+		if ah < 200.0 or ah > t.length - 8.0:
+			var rl: float = float(r[1]); var ro := t.o[(i + int(ah / t.step)) % t.n]; var s2 := -1.0 if rl > 0.0 else 1.0; var d := (lat - rl) * s2      # s2: side with room to pass, d: how far over there
+			var take := (skill + bias * 0.2 > 0.35 and sp > 14.0 and ah > 60.0) or (ah <= 60.0 and d < 3.0)
+			if take and ah < 30.0: hold = true
+			want = (rl if take else rl + s2 * 5.2) - ro
 	off = lerpf(off, want, 1.0 - exp(-dt * 3.4))
-	var j := posmod(int(f + la), t.n); var W := t.w[j] - 1.15; var tl := clampf(t.o[j] + off, -W, W); var tgt := t.at(f + la, tl)
+	var j := posmod(int(f + la), t.n); var W := t.w[j] - 1.45; var tl := clampf(t.o[j] + off, -W, W)
+	if hold: tl = lat
+	if v.grounded == 0 and v.wreck_t <= 0.0:   # hold the road's line through a jump
+		var lf := t.left(i); var tw := clampf(t.o[i] + off, 1.4 - t.w[i], t.w[i] - 1.4); v.apply_central_force(lf * clampf(((tw - lat) * 1.6 - v.linear_velocity.dot(lf)) * 3.0, -7.0, 7.0) * v.mass)
+	var tgt := t.at(f + la, tl)
 	var loc := v.global_transform.affine_inverse() * tgt; var dist := maxf(Vector2(loc.x, loc.z).length(), 1.0); var curv := 2.0 * loc.x / (dist * dist)
 	var ang := atan(v.wheel_base * curv * 1.15); var lim := minf(deg_to_rad(v.spec.lock), atan(v.wheel_base * 17.0 * v.spec.mu / maxf(sp * sp, 1.0)) + deg_to_rad(5.0)); v.in_steer = clampf(ang / lim, -1.0, 1.0)
 	# --- speed
 	var band := clampf(gap / (160.0 if gap > 0.0 else lerpf(90.0, 190.0, skill)), -1.0, 1.0)            # + : AI is behind the player
-	var ps := prof[(i + int(sp * 0.12 / t.step) + 1) % t.n] * (1.0 + (0.10 * band if band > 0.0 else lerpf(0.24, 0.07, skill) * band)) * (0.86 if absf(lat) > t.w[i] else 1.0)
-	v.power_mul = 1.0 + 0.20 * maxf(band, 0.0) - lerpf(0.42, 0.14, skill) * maxf(-band, 0.0) - 0.10 * (1.0 - skill); v.grip_mul = 1.06 + 0.06 * maxf(band, 0.0)
+	var ps := prof[(i + int(sp * 0.12 / t.step) + 1) % t.n] * (1.0 + (0.045 * band if band > 0.0 else lerpf(0.24, 0.07, skill) * band)) * (0.86 if absf(lat) > t.w[i] else 1.0)
+	v.power_mul = 1.0 + 0.20 * maxf(band, 0.0) - lerpf(0.42, 0.14, skill) * maxf(-band, 0.0) - 0.10 * (1.0 - skill); v.grip_mul = 1.08 + 0.09 * maxf(band, 0.0)
 	var e := ps - sp
 	if e > 0.5: v.in_throttle = 1.0; v.in_brake = 0.0
 	elif e > -1.0: v.in_throttle = 0.35; v.in_brake = 0.0
 	else: v.in_throttle = 0.0; v.in_brake = clampf(-e * 0.16, 0.1, 1.0)
 	# --- nitro
-	nt -= dt; v.nitro = minf(v.nitro + dt * 0.022 * (1.0 + skill), 1.0); var straight := absf(t.k[(i + 12) % t.n]) < 0.004 and absf(t.k[(i + 30) % t.n]) < 0.006
+	nt -= dt; v.nitro = minf(v.nitro + dt * 0.022 * (1.0 + skill), 1.0); var straight := true
+	for q in [0.8, 1.6, 2.4]: straight = straight and prof[(i + int(sp * q / t.step)) % t.n] > sp + 5.0
 	v.in_nitro = false
 	if nt <= 0.0 and straight and v.nitro > 0.45 and sp > 25.0 and band > -0.75 and v.nitro_on == 0: v.in_nitro = true; nt = rnd.randf_range(4.0, 11.0)
 	# --- stuck

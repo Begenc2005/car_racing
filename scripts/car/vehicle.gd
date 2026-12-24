@@ -128,18 +128,26 @@ func _physics_process(dt: float) -> void:
 		var d: float = (hp - h.position).length(); var x := clampf(0.42 + _r[i] - d, -0.13, 0.22); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
 		var over: float = 0.42 + _r[i] - d - 0.19
 		if over > 0.0 and wreck_t <= 0.0: # hard bump stop: never let the chassis sink through steep ramps
-			var rp: Vector3 = h.position - xf.origin; var pv: float = (lv + av.cross(rp - xf.basis * center_of_mass)).dot(h.normal); var need := minf(over * 34.0, 13.0) - pv
-			if need > 0.0: apply_impulse(h.normal * need * mass * 0.30, rp)
+			var rp: Vector3 = h.position - xf.origin; var pv: float = (lv + av.cross(rp - xf.basis * center_of_mass)).dot(h.normal); var need := minf(over * 9.0, 1.4) - pv
+			if need > 0.0: apply_impulse(h.normal * need * mass * 0.26, rp)
 		comp[i] = x; vcomp[i] = vx; contact[i] = true; cpoint[i] = h.position; cnormal[i] = h.normal; grounded += 1; nx[i] = x
 		surface[i] = h.collider.get_meta("surface", "road") if h.collider else "road"
 	if grounded == 0 and up.y > 0.2:   # safety net: a chassis that got below the road surface is put back on it
 		var qs := PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 2.4, xf.origin + Vector3.UP * 0.05, MASK, [get_rid()]); qs.hit_back_faces = false; var hs := space.intersect_ray(qs)
 		if not hs.is_empty() and hs.normal.y > 0.5: global_position.y = hs.position.y + 0.06; linear_velocity.y = maxf(linear_velocity.y, 0.0)
-	var FZ := [0.0, 0.0, 0.0, 0.0]
+	if air_t > 0.25 and grounded > 0: land_t = 0.45
+	if land_t > 0.0 and wreck_t <= 0.0:   # dampers swallow the landing: no second hop
+		land_t -= dt; var nn := Vector3.ZERO
+		for i in 4:
+			if contact[i]: nn += cnormal[i]
+		if grounded > 0:
+			nn = nn.normalized(); var vn := linear_velocity.dot(nn)
+			if vn > 0.35: apply_central_impulse(-nn * (vn - 0.35) * mass * (1.0 - exp(-dt * 45.0)))
+	var FZ := [0.0, 0.0, 0.0, 0.0]; var ride: float = 0.6 * vabs * vabs * (spec.df * 1.1 + (0.9 if arcade else 0.0)) * 0.25 * 0.80   # ride-height control carries most of the downforce
 	for i in 4:
 		if not contact[i]: continue
 		var a := 0 if i < 2 else 1; var o := i ^ 1; var F: float = _fs[a] + _k[a] * comp[i] + _c[a] * vcomp[i] * (0.34 if vcomp[i] > 0.0 else 0.62)
-		F += _k[a] * (0.55 if a == 0 else 0.40) * (comp[i] - comp[o]) * 0.5
+		F += _k[a] * (0.55 if a == 0 else 0.40) * (comp[i] - comp[o]) * 0.5 + ride * clampf(1.0 + comp[i] * 8.0, 0.0, 1.0)
 		if comp[i] > 0.07: F += _k[a] * 0.42 * pow((comp[i] - 0.07) / 0.09, 2.0) + (_c[a] * 1.1 * vcomp[i] if vcomp[i] > 0.0 else 0.0)
 		FZ[i] = clampf(F, 0.0, _fs[a] * 9.0); load_n[i] = FZ[i]
 		apply_force(cnormal[i] * FZ[i], cpoint[i] + up * 0.1 - xf.origin)
@@ -170,7 +178,7 @@ func _physics_process(dt: float) -> void:
 	var Tax := Tm * rt * 0.92
 	if auto_gear or ai: _auto_shift(tr, thr)
 	# --- tyres, sub-stepped wheel dynamics with implicit spin integration
-	var bt: float = spec.brake * mass * 9.81 * r2 * (0.62 if arcade else 0.52); var h := dt / SUBS; abs_active = false
+	var bt: float = spec.brake * mass * 9.81 * r2 * (0.78 if arcade else 0.62); var h := dt / SUBS; abs_active = false
 	var ie: float = 0.16 * pow(rt, 2.0) * 0.25 if spec.idle > 0.0 else 0.4
 	for i in 4:
 		var a := 0 if i < 2 else 1; var r: float = _r[i]; var share := fshare * 0.5 if a == 0 else (1.0 - fshare) * 0.5; var T := Tax * share
@@ -212,7 +220,8 @@ func _physics_process(dt: float) -> void:
 			apply_torque(up * (yt - yr) * inertia.y * 2.2)
 	else:
 		drift = false
-		if air_t == 0.0 and grounded == 0 and arcade and lv.y > 7.0: linear_velocity.y = lerpf(7.0, minf(lv.y, 12.0), 0.35)   # keep jumps long but believable
+		if grounded == 0 and arcade and air_t < 0.3 and lv.y > 6.8 and wreck_t <= 0.0: linear_velocity.y = move_toward(lv.y, 6.8, dt * 60.0)   # keep jumps long but believable
+		if arcade and grounded > 0 and wreck_t <= 0.0: var tilt := up.cross(Vector3.UP); apply_torque((tilt * 7.0 - fwd * av.dot(fwd)) * inertia.y * 6.0)   # half a car on a ramp must not roll it over
 		air_t += dt
 		if wreck_t <= 0.0 and grounded == 0: _air(dt, st, up, fwd, lv, av)
 	_nitro(dt, fwd, sp, ctl)
@@ -228,7 +237,7 @@ func _surf(i: int) -> float:
 		"walk": return 0.95 - 0.2 * _wet
 		"grass": return 0.62 - 0.12 * _wet
 	return 1.0
-var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0
+var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0
 func set_wet(v: float) -> void: _wet = v
 
 func _auto_shift(tr: float, thr: float) -> void:
@@ -251,7 +260,7 @@ func _shift(n: int) -> void:
 func _arcade_yaw(dt: float, st: float, hand: bool, brk: float, thr: float, up: Vector3, right: Vector3, fwd: Vector3, lv: Vector3, av: Vector3, sp: float, vlat: float) -> void:
 	var yr := av.dot(up); var b := beta      # b > 0 : nose points left of the velocity
 	if not drift:
-		if sp > 13.0 and (hand or (brk > 0.4 and thr < 0.2)) and absf(st) > 0.25: drift = true; drift_dir = -signf(st); drift_t = 0.0; _dh = 1.0
+		if sp > 13.0 and (hand or (brk > 0.4 and thr < 0.2 and not ai)) and absf(st) > 0.25: drift = true; drift_dir = -signf(st); drift_t = 0.0; _dh = 1.0
 		elif sp > 16.0 and absf(b) > 0.30 and not ai: drift = true; drift_dir = signf(b); drift_t = 0.0; _dh = 1.0
 	if drift:
 		drift_t += dt
@@ -301,6 +310,7 @@ func _nitro(dt: float, fwd: Vector3, sp: float, ctl: bool) -> void:
 			elif nitro_t > 0.55 and nitro_t < 1.15: nitro_on = 2; nitro_level.emit(2)
 			else: nitro_on = 0; nitro_level.emit(0)
 		elif nitro_on == 2: nitro_on = 0; nitro_level.emit(0)
+	if nitro_on > 0 and in_brake > 0.5 and ctl and nitro_t > 0.1: nitro_on = 0; nitro_level.emit(0)
 	if nitro_on > 0:
 		nitro_t += dt; nitro -= dt * ([0.0, 0.17, 0.14, 0.30][nitro_on]) / float(spec.get("nitro", 1.0))
 		if nitro <= 0.0 or not ctl: nitro = maxf(nitro, 0.0); nitro_on = 0; nitro_level.emit(0); return
