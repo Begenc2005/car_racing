@@ -1,6 +1,7 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, world_vertex_coords, skip_vertex_transform;
-#include "common.gdshaderinc"
+render_mode cull_disabled, world_vertex_coords, skip_vertex_transform;
+#define LEAF_LIGHT
+#include "lit.gdshaderinc"
 uniform sampler2D hmap : filter_nearest, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
@@ -18,5 +19,7 @@ void vertex() {
 }
 void fragment() {
 	NORMAL = normalize(vn); vec3 c = tint * mix(0.62, 1.35, hh); ALBEDO = c * (1.0 - 0.25 * wetness); ROUGHNESS = mix(0.75, 0.4, wetness); SPECULAR = 0.25; BACKLIGHT = c * 0.55; AO = mix(0.6, 1.0, hh); AO_LIGHT_AFFECT = 0.3;
-	EMISSION = c * (sun_color.rgb * 0.04 + LAMP_COL * (night > 0.01 ? lamp_at(groundmap, wp) * night : 0.0));
+	IRRADIANCE = vec4(gi_ground_at(wp) * mix(0.6, 1.0, hh), 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0));
 }
+
+#include "light.gdshaderinc"

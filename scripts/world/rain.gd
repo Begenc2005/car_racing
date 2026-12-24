@@ -1,12 +1,12 @@
 class_name Rain
-extends GPUParticles3D
-## Rain streaks around the camera.
-var cam: Camera3D; var vel := Vector3.ZERO; var pp := Vector3.ZERO
+extends CanvasLayer
+## Rain seen from the moving camera, plus drops on the lens. Drawn after motion blur, so streaks stay crisp.
+var cam: Camera3D; var emitting := false; var lens := 1.0; var vel := Vector3.ZERO; var pp := Vector3.ZERO; var mat := ShaderMaterial.new(); var trav := 0.0; var k := 0.0
 func _init() -> void:
-	amount = 2600; lifetime = 0.62; local_coords = false; visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80)); cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; draw_order = GPUParticles3D.DRAW_ORDER_INDEX; transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY; fixed_fps = 0; interpolate = false
-	var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(13, 5, 13); m.direction = Vector3(0.12, -1, 0.05); m.spread = 2.0; m.initial_velocity_min = 15.0; m.initial_velocity_max = 20.0; m.gravity = Vector3(0, -6, 0); process_material = m
-	var q := QuadMesh.new(); q.size = Vector2(0.0055, 0.42); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.albedo_color = Color(0.75, 0.80, 0.88, 0.26); s.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; s.cull_mode = BaseMaterial3D.CULL_DISABLED; s.billboard_keep_scale = true; s.disable_receive_shadows = true; s.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; s.distance_fade_min_distance = 1.2; s.distance_fade_max_distance = 5.0; q.material = s; draw_pass_1 = q
+	layer = -1; var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; mat.shader = load("res://shaders/ui_rain.gdshader"); r.material = mat; add_child(r); visible = false
 func _process(dt: float) -> void:
-	if cam == null or not emitting: return
-	var p := cam.global_position; if dt > 0.0: vel = vel.lerp((p - pp) / dt, 0.2) if p.distance_to(pp) < 20.0 else Vector3.ZERO
-	pp = p; global_position = p + vel * 0.42 - cam.global_basis.z * 5.0 + Vector3.UP * 5.0
+	if cam == null or not visible: k = 0.0; return
+	var p := cam.global_position; if dt > 0.0: vel = vel.lerp((p - pp) / dt, 1.0 - exp(-dt * 8.0)) if p.distance_to(pp) < 20.0 else Vector3.ZERO
+	pp = p; k = move_toward(k, 1.0, dt * 2.5); var rel := Vector3(1.1, -9.0, 0.5) - vel * 0.8; var sp := rel.length(); trav = fposmod(trav + sp * dt, 640.0 * 5.0)
+	var ax := cam.global_basis.orthonormalized().inverse() * (rel / sp); var vs := cam.get_viewport().get_visible_rect().size; var ty := tan(deg_to_rad(cam.fov) * 0.5)
+	mat.set_shader_parameter("ax", ax); mat.set_shader_parameter("len", clampf(sp * 0.021, 0.2, 1.1)); mat.set_shader_parameter("trav", trav); mat.set_shader_parameter("tanf", Vector2(ty * vs.x / vs.y, ty)); mat.set_shader_parameter("rain", k); mat.set_shader_parameter("lens", lens * k)

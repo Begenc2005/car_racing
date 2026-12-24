@@ -1,13 +1,14 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
-#include "common.gdshaderinc"
+#include "lit.gdshaderinc"
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D macro_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D c1 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D c2 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D n1 : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D n2t : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform int hq = 1;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
-varying vec3 wpos; varying flat vec2 ty;
-void vertex() { wpos = VERTEX; ty = UV2; TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, -1.0); }
+varying vec3 wpos; varying flat vec2 ty; varying vec3 gi;
+instance uniform int gi_off = 0;
+void vertex() { gi = gi_vertex(gi_off, VERTEX_ID); wpos = VERTEX; ty = UV2; TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, -1.0); }
 float line(float x, float c, float w, float a) { return clamp((w - abs(x - c)) / a + 0.5, 0.0, 1.0); }
 float dash(float s, float per, float on, float a) { float m = mod(s, per); return clamp(min(m, on - m) / a + 0.5, 0.0, 1.0); }
 float ripple(vec2 p, float t) {
@@ -16,14 +17,14 @@ float ripple(vec2 p, float t) {
 }
 void fragment() {
 	int id = int(ty.x + 0.5); float u = abs(UV.x), s = UV.y; float dist = length(VERTEX);
-	vec2 wuv = wpos.xz * 0.25;
-	vec3 c = texture(alb, wuv).rgb;
-	vec3 mc = texture(macro_tex, id > 0 ? vec2(UV.x, UV.y) / 14.0 : wpos.xz / 14.0).rgb;
-	vec3 ns = texture(noise_tex, wpos.xz * 0.012).rgb; vec3 n2 = texture(noise_tex, wpos.xz * 0.11).rgb;
-	float mac = id == 4 ? mc.r : (id == 1 ? mix(mc.r, mc.b, 0.6) : mc.g);
-	c = c * mix(1.45, 1.75, ns.r) * mix(mix(0.55, 0.78, wetness), mix(1.45, 1.20, wetness), mac);
-	c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(1.0, 0.985, 0.96), 0.6);
-	float rough = 0.86 - 0.10 * (mac - 0.5);
+	// asphalt: fine grain x real cracked / patched surfaces, mixed over the city so no two streets look the same
+	vec2 wuv = wpos.xz * 0.40; vec4 g = texture(alb, wuv);
+	vec3 ns = texture(noise_tex, wpos.xz * 0.012).rgb; vec3 n2 = texture(noise_tex, wpos.xz * 0.11).rgb; vec3 nb = texture(noise_tex, wpos.xz * 0.0031 + 0.37).rgb;
+	vec2 muv = (id > 0 ? vec2(UV.x, UV.y) : wpos.xz) / 11.0; vec4 a1 = texture(c1, muv); vec4 a2 = texture(c2, muv * 0.93 + 0.31);
+	float kp = smoothstep(0.40, 0.56, nb.g + (ns.b - 0.5) * 0.35); float fresh = id == 4 ? 0.62 : smoothstep(0.50, 0.72, nb.r + (ns.r - 0.5) * 0.3) * 0.75;
+	vec4 mc4 = mix(a1, a2, kp); float ml = dot(mc4.rgb, vec3(0.333)); vec3 mcol = mix(mix(mc4.rgb, vec3(0.056, 0.057, 0.058), 0.42), vec3(0.050, 0.052, 0.053), fresh);
+	vec3 c = mcol * (g.rgb / 0.052) * mix(0.86, 1.22, ns.r) * mix(1.0, 0.88, n2.g); c = mix(c, vec3(dot(c, vec3(0.333))) * mix(vec3(0.97, 1.0, 1.04), vec3(1.05, 1.0, 0.94), nb.b), 0.72) * 0.74;
+	float mac = clamp(ml * 9.0, 0.0, 1.0); float rough = clamp(mix(mc4.a, 0.78, fresh) * 1.05 + (g.a - 0.6) * 0.35, 0.3, 1.0);
 	float mk = 0.0; float yel = 0.0; float aw = max(fwidth(UV.x) * 1.2, 0.006); float as = max(fwidth(UV.y) * 1.2, 0.01);
 	float trk = 0.0;
 	if (id == 1) {
@@ -40,29 +41,30 @@ void fragment() {
 		float l = (u - 0.9) / 3.7; trk = (l > 0.0 && l < 3.0) ? 1.0 - smoothstep(0.05, 0.20, abs(abs(fract(l) - 0.5) - 0.23)) : 0.0;
 		yel = line(u, 0.95, 0.085, aw); mk = max(yel, line(u, 11.95, 0.085, aw)); mk = max(mk, max(line(u, 4.6, 0.075, aw), line(u, 8.28, 0.075, aw)) * dash(s, 12.0, 4.0, as));
 	}
-	c *= 1.0 - 0.20 * trk; rough -= 0.10 * trk;
-	float wear = smoothstep(0.20, 0.42, n2.b * 0.55 + n2.r * 0.25 + mac * 0.25);
+	float lane = id == 2 ? 3.3 : (id == 3 ? 4.2 : 3.6); float cl = id > 0 ? abs(fract(u / lane) - 0.5) : 0.5; float oil = (1.0 - smoothstep(0.02, 0.16, cl)) * smoothstep(0.35, 0.75, n2.r * 0.6 + ns.g * 0.5);
+	c *= 1.0 - 0.16 * trk * (0.5 + n2.b); c *= 1.0 - 0.30 * oil; rough -= 0.13 * trk + 0.16 * oil;
+	// sealed cracks
+	float iso = abs(texture(noise_tex, wpos.xz * 0.021 + 0.2).g - 0.5); float seal = (1.0 - smoothstep(0.0025, 0.0060, iso)) * smoothstep(0.50, 0.60, nb.b) * (1.0 - fresh); c = mix(c, vec3(0.012), seal * 0.85); rough = mix(rough, 0.34, seal);
+	float wear = smoothstep(0.22, 0.46, n2.b * 0.50 + n2.r * 0.25 + (1.0 - abs(ml - 0.05) * 14.0) * 0.22);
 	mk *= mix(0.25, 1.0, wear) * (1.0 - 0.35 * trk);
-	c = mix(c, mix(vec3(0.62, 0.62, 0.60), vec3(0.62, 0.36, 0.045), yel), mk * 0.92); rough = mix(rough, 0.55, mk);
+	c = mix(c, mix(vec3(0.56, 0.56, 0.54), vec3(0.55, 0.33, 0.045), yel) * mix(0.75, 1.1, g.g * 9.0), mk * 0.92); rough = mix(rough, 0.55, mk);
 	float edge = smoothstep(ty.y - 0.9, ty.y - 0.05, u) * step(0.5, float(id)); c *= 1.0 - 0.28 * edge;
 	// water
 	float pn = ns.g * 0.7 + n2.g * 0.3 + edge * 0.10 - trk * 0.02;
 	float pud = wetness * smoothstep(0.52, 0.72, pn); float film = wetness;
-	c *= mix(1.0, 0.52, film); rough = mix(rough, 0.30, film * 0.85); rough = mix(rough, 0.03, pud);
-	vec3 nm = texture(nrm, wuv).rgb; float nd = mix(1.1, 0.35, film) * (1.0 - pud);
+	c *= mix(1.0, 0.44, film); rough = mix(rough, 0.30, film * 0.85); rough = mix(rough, 0.03, pud);
+	vec3 nm = texture(nrm, wuv).rgb; if (hq > 0) { vec2 mn = mix(texture(n1, muv).rg, texture(n2t, muv * 0.93 + 0.31).rg, kp) - 0.5; nm.xy = clamp(nm.xy + mn * (1.0 - fresh) * 0.24, 0.0, 1.0); } float nd = mix(1.1, 0.35, film) * (1.0 - pud);
 	if (rain_amount > 0.01 && pud > 0.05 && dist < 26.0) { vec2 rp = wpos.xz * 3.2; float a = ripple(rp, TIME), b = ripple(rp * 1.37 + 4.1, TIME * 1.13); nm.xy += vec2(dFdx(a + b), dFdy(a + b)) * 0.0 + (a + b) * vec2(0.10, 0.07) * rain_amount; nd = mix(nd, 0.8, pud); }
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = nd;
 	ALBEDO = c; ROUGHNESS = clamp(rough, 0.03, 1.0); SPECULAR = mix(0.42, 0.55, film);
-	float ao = COLOR.a; AO = ao; AO_LIGHT_AFFECT = 0.10;
-	vec3 em = c * sun_color.rgb * 0.035 * (0.4 + 0.6 * ao);
-	if (night > 0.01) {
-		float lamp = lamp_at(groundmap, wpos); em += c * mix(LAMP_COL, vec3(0.78), 0.35) * lamp * night * mix(1.0, 0.50, wetness);
-		if (wetness > 0.05) {
-			vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); float k = 0.0;
-			for (int i = 1; i < 5; i++) { vec3 q = wpos; q.xz += st * float(i) * float(i) * 2.6; k += lamp_at(groundmap, q) / float(i); }
-			float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-			em += LAMP_COL * k * fr * night * wetness * mix(0.16, 0.55, pud) * (0.6 + 0.8 * n2.r);
-		}
+	float gy = textureLod(groundmap, wpos.xz / 2200.0 + 0.5, 0.0).r * 80.0 - 10.0; vec3 gE = mix(gi_ground_at(wpos), gi, smoothstep(1.6, 2.6, abs(wpos.y - gy))); v_sun = sun_static(wpos, vec3(0.0, 1.0, 0.0)); IRRADIANCE = vec4(gE, 1.0); RADIANCE = vec4(gE, 0.35 * (1.0 - film)); vec3 em = vec3(0.0);
+	if (wetness > 0.02) {   // wet asphalt: long, smeared mirror images of the street
+		vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); vec3 wn = normalize(vec3((nm.x - 0.5) * 1.4 * nd, 1.0, -(nm.y - 0.5) * 1.4 * nd)); float rr = mix(0.34, 0.06, pud); float sp = mix(0.085, 0.012, pud); vec3 rf = vec3(0.0);
+		for (int i = 0; i < 3; i++) { vec3 h = normalize(wn + vec3(st.x, 0.0, st.y) * sp * float(i - 1)); vec3 d = reflect(vd, h); d.y = abs(d.y) + 0.01; rf += gi_reflect_local(wpos, normalize(d), rr) * (i == 1 ? 0.5 : 0.25); }
+		RADIANCE = vec4(rf * mix(0.80, 1.0, pud), wetness);
+		if (night > 0.01) { float k = 0.0; for (int i = 1; i < 5; i++) { vec3 q = wpos; q.xz += st * float(i) * float(i) * 2.6; k += lamp_at(groundmap, q) / float(i); }
+			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wetness * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
 	}
 	EMISSION = em;
 }
+#include "light.gdshaderinc"

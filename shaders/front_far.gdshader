@@ -1,0 +1,20 @@
+shader_type spatial;
+render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#include "front.gdshaderinc"
+// the same houses further away: relief mesh with the whole front baked into two texture layers
+uniform sampler2DArray b0 : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray b1 : hint_default_white, filter_linear_mipmap, repeat_disable;
+varying flat float layer; varying float cap; varying float ly;
+void vertex() { layer = UV2.x; cap = UV2.y; ly = VERTEX.y; FRONT_VERTEX }
+void fragment() {
+	vec3 uv = vec3(UV, floor(layer + 0.5)); vec4 c = texture(b0, uv); vec4 d = texture(b1, uv);
+	vec3 nl = unpack_n(d.rg, 1.0); if (abs(cap) > 0.5) nl = vec3(sign(cap), 0.0, 0.0);
+	vec3 lx = normalize(cross(vec3(0.0, 1.0, 0.0), fn)); vec3 nw = normalize(nl.x * lx + nl.y * vec3(0.0, 1.0, 0.0) + nl.z * fn); float win = smoothstep(0.7, 0.95, c.a); float wall = clamp(c.a * 2.0, 0.0, 1.0) * (1.0 - win);
+	vec3 col = c.rgb * mix(vec3(1.0), tint.rgb, wall); vec3 irr = front_irr(nl); float a = d.b;
+	ALBEDO = col * mix(1.0, 0.7, win) * (1.0 - 0.3 * wetness); NORMAL = normalize((VIEW_MATRIX * vec4(mix(nw, fn, win), 0.0)).xyz); ROUGHNESS = mix(0.8, 0.08, win); SPECULAR = mix(0.4, 0.62, win);
+	vec3 r = reflect(normalize(wpos - CAMERA_POSITION_WORLD), fn); float open = smoothstep(-0.02, 0.45, r.y + (wpos.y - 14.0) * 0.007);
+	IRRADIANCE = vec4(irr * mix(0.10, 1.0, a), 1.0); RADIANCE = vec4(mix(irr * a, g_out * mix(0.32, 0.5, night), win), mix(0.72, (1.0 - open) * 0.92, win)); EMISSION = window_glow(d.a, ly, col) * win;
+	v_sun = sun_static(wpos, nw);
+}
+
+#include "light.gdshaderinc"

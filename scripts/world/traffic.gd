@@ -20,6 +20,15 @@ func _ready() -> void:
 			var k := Vector2i(floori(p.x / 100.0), floori(p.z / 100.0))
 			if not _grid.has(k): _grid[k] = {}
 			_grid[k][i] = true
+## lanes with a stunt ramp standing in them are closed for the length of the event
+var closed := {}
+func close_lanes(at: Array) -> void:
+	closed = {}
+	for i in L.size():
+		var a := L[i]
+		for p in at:
+			for j in range(0, a.size() - 1):
+				var q := Geometry3D.get_closest_point_to_segment(p, a[j], a[j + 1]); if absf(q.y - p.y) < 3.0 and Vector2(q.x - p.x, q.z - p.z).length() < 5.2: closed[i] = true; break
 ## restrict traffic to the edges used by a race; pass {} for free roam
 func set_route(edges: Dictionary) -> void: route = edges
 func _allowed(i: int) -> bool:
@@ -27,6 +36,11 @@ func _allowed(i: int) -> bool:
 	if lanes[i].has("e"): return route.has(int(lanes[i].e))
 	for q in lanes[i].n: return _allowed(int(q))
 	return false
+func _shut(i: int) -> bool:
+	if closed.has(i): return true
+	if int(lanes[i].t) == 0: return false
+	for q in lanes[i].n: if not closed.has(int(q)): return false
+	return lanes[i].n.size() > 0
 func populate(n: int) -> void:
 	count = n
 	while cars.size() < n:
@@ -52,7 +66,7 @@ func _spawn(c: Car, initial := false) -> void:
 		var a := rng.randf() * TAU; var r := rng.randf_range(near if initial else 160.0, far * 0.85); var q := fp + Vector3(cos(a), 0, sin(a)) * r + (Vector3.ZERO if initial else fw * 70.0); var k := Vector2i(floori(q.x / 100.0), floori(q.z / 100.0))
 		if not _grid.has(k): continue
 		var ks: Array = _grid[k].keys(); var li: int = ks[rng.randi() % ks.size()]
-		if int(lanes[li].t) != 0 or not _allowed(li): continue
+		if int(lanes[li].t) != 0 or closed.has(li) or not _allowed(li): continue
 		var ll: float = D[li][D[li].size() - 1]
 		if ll < 20.0: continue
 		var s := rng.randf_range(6.0, ll - 6.0); var ok := true
@@ -66,7 +80,8 @@ func reset(initial := true) -> void:
 	for c in cars: _unlist(c); c.active = false; c.body.visible = false; c.body.freeze = true; c.body.position.y = -60.0
 	by_lane.clear()
 	for c in cars: _spawn(c, initial)
-func _physics_process(dt: float) -> void:
+func _physics_process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _phys(dt_); Prof.add("traffic.p", t0_)
+func _phys(dt: float) -> void:
 	clock += dt; RenderingServer.global_shader_parameter_set("sig_time", clock)
 	if focus == null: return
 	var fp := focus.global_position; var sp := 0
@@ -89,7 +104,7 @@ func _drive(c: Car, dt: float) -> void:
 		if o != c and o.s > c.s: var g := o.s - c.s - (o.len + c.len) * 0.5; if g < gap: gap = g; lv = o.v
 	if c.nxt < 0 and not ln.n.is_empty():
 		var op := []
-		for q in ln.n: if _allowed(int(q)): op.append(int(q))
+		for q in ln.n: if _allowed(int(q)) and not _shut(int(q)): op.append(int(q))
 		if op.is_empty(): op = [int(ln.n[0])]
 		c.nxt = op[0] if op.size() == 1 or rng.randf() < 0.55 else op[rng.randi() % op.size()]
 	if gap > rem and c.nxt >= 0:
@@ -109,4 +124,5 @@ func _drive(c: Car, dt: float) -> void:
 	var tk := int(lanes[c.lane].t); var tn := tk if tk >= 2 else (int(lanes[c.nxt].t) if c.nxt >= 0 and rem < 28.0 else 0); c.mi.set_instance_shader_parameter("st", Vector4(c.spin, c.steer, 1.0 if a < -1.2 or c.v < 0.3 else 0.0, -1.0 if tn == 2 else (1.0 if tn == 3 else 0.0)))
 func crash(c: Car, vel: Vector3, imp: Vector3) -> void:
 	if c.dead > 0.0: return
+	Prof.mark("crash")
 	_unlist(c); c.dead = 0.01; var fw := -c.body.global_transform.basis.z * c.v; c.body.freeze = false; c.body.linear_velocity = fw + vel * minf(1.0, 1400.0 / c.body.mass) * 0.75 + Vector3.UP * minf(vel.length() * 0.10, 4.0); c.body.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-2.5, 2.5), randf_range(-1, 1)) * minf(vel.length() * 0.06, 2.0)

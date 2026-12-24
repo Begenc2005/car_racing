@@ -53,16 +53,32 @@ def spire(lod):
     m=MB(); cyl(m,0,0,0,14,.45,.25,6,AL,ME); cyl(m,0,0,14,34,.18,.03,5,(.7,.72,.75,1),ME); cyl(m,0,0,33.8,34.6,.3,.3,6,(1,.03,.02,1),(.3,5)); return m
 def cable(lod):
     m=MB(); beam(m,[0,0,0],[0,1,0],.09,(.72,.73,.75,1),(.5,0),5); return m
-def ramp(lod):  # jump ramp 7m wide, 11m long, 1.55 high; car travels -Z
-    m=MB(); n=8; w=3.6; zz=np.linspace(5.5,-5.5,n+1); f=np.linspace(0,1,n+1); yy=1.55*(f**1.55); 
+def ramp(lod):  # steel stunt ramp 7.2 m wide, 11 m long, 1.55 high on an open truss; car travels -Z
+    m=MB(); n=10; w=3.6; zz=np.linspace(5.5,-5.5,n+1); f=np.linspace(0,1,n+1); yy=1.55*(f**1.55); ST=(.16,.165,.175,1); SW=(.45,0); OR=(1.,.32,.02,1)
     for i in range(n):
-        Q=np.array([[(-w,yy[i],zz[i]),(w,yy[i],zz[i]),(w,yy[i+1],zz[i+1]),(-w,yy[i+1],zz[i+1])]]); nn=np.cross(Q[0,1]-Q[0,0],Q[0,3]-Q[0,0]); nn/=np.linalg.norm(nn); m.quads(Q,nn,np.array([[[0,i],[1,i],[1,i+1],[0,i+1]]],float),(2.5,6),(.75,.42,.02,1) )
-        for sg in(-1,1): S=np.array([[(sg*w,0,zz[i]),(sg*w,0,zz[i+1]),(sg*w,yy[i+1],zz[i+1]),(sg*w,yy[i],zz[i])]]); S=S if sg>0 else S[:,::-1]; m.quads(S,[sg,0,0],np.zeros((1,4,2)),(.5,0),(.10,.10,.11,1))
-    m.quads(np.array([[(-w,0,-5.5),(-w,1.55,-5.5),(w,1.55,-5.5),(w,0,-5.5)]]),[0,0,-1],np.zeros((1,4,2)),(.5,0),(.10,.10,.11,1))
-    for sg in(-1,1): beam(m,[sg*w,.05,5.5],[sg*w,1.6,-5.5],.07,(1.,.45,.02,1),(.3,7),6)
+        Q=np.array([[(-w,yy[i],zz[i]),(w,yy[i],zz[i]),(w,yy[i+1],zz[i+1]),(-w,yy[i+1],zz[i+1])]]); nn=np.cross(Q[0,1]-Q[0,0],Q[0,3]-Q[0,0]); nn/=np.linalg.norm(nn); k0,k1=f[i]*11,f[i+1]*11; m.quads(Q,nn,np.array([[[0,k0],[1,k0],[1,k1],[0,k1]]],float),(.45,6),(.13,.135,.14,1))
+        U=Q[:,::-1].copy(); U[...,1]-=.10; m.quads(U,-nn,np.zeros((1,4,2)),(.6,0),(.03,.03,.032,1))
+        for sg in(-1,1):
+            S=np.array([[(sg*w,yy[i]-.16,zz[i]),(sg*w,yy[i+1]-.16,zz[i+1]),(sg*w,yy[i+1]+.03,zz[i+1]),(sg*w,yy[i]+.03,zz[i])]]); S=S if sg>0 else S[:,::-1]; m.quads(S,[sg,0,0],np.zeros((1,4,2)),(.4,0),(.62,.30,.01,1))
+    for sg in(-1,1):
+        x=sg*(w-.09); beam(m,[x,.07,5.2],[x,.07,-5.45],.055,ST,SW,6)
+        for i in range(3,n+1):
+            if yy[i]>.24: beam(m,[x,.07,zz[i]],[x,yy[i]-.10,zz[i]],.038,ST,SW,5)
+            if i<n and yy[i]>.18: beam(m,[x,.07,zz[i]],[x,yy[i+1]-.10,zz[i+1]],.026,ST,SW,5)
+        beam(m,[sg*(w+.02),.06,5.45],[sg*(w+.02),1.57,-5.48],.028,OR,(.3,7),6)
+    for y in(.07,1.38): beam(m,[-w+.09,y,-5.42],[w-.09,y,-5.42],.05,ST,SW,6)
+    for k in range(4): x0=-w+.09+k*(2*w-.18)/4; x1=x0+(2*w-.18)/4; beam(m,[x0,.07 if k%2 else 1.38,-5.42],[x1,1.38 if k%2 else .07,-5.42],.032,ST,SW,5); beam(m,[x1,.07,-5.42],[x1,1.38,-5.42],.035,ST,SW,5)
+    bx(m,-w,w,1.42,1.56,-5.52,-5.44,(.62,.30,.01,1),(.4,0),'FKLRTB'); return m
+def nitro(lod):  # gas bottle in a ring of light
+    m=MB(); t=.42; ax=np.array([math.sin(t),math.cos(t),0]); P0=-ax*.42; P1=ax*.24; BL=(.012,.10,.42,1); CH=(.75,.77,.80,1)
+    beam(m,P0,P1,.165,BL,(2.22,0),18); beam(m,P1,P1+ax*.10,.165,BL,(2.22,0),18,.06); beam(m,P0-ax*.05,P0,.09,BL,(2.22,0),18,.165); beam(m,P1+ax*.10,P1+ax*.17,.045,(.75,.52,.18,1),(2.25,0),10); beam(m,P1+ax*.17,P1+ax*.21,.075,CH,(2.15,0),10)
+    beam(m,-ax*.20,-ax*.17,.171,(.05,.75,1.,1),(.3,8),18); beam(m,ax*.03,ax*.06,.171,(.05,.75,1.,1),(.3,8),18); beam(m,-ax*.16,ax*.02,.168,(.85,.88,.92,1),(.4,0),18)
+    q=np.array([P1[0]+ax[0]*.14,P1[1]+ax[1]*.14,0]); beam(m,q,q+np.array([ax[1],-ax[0],0])*.13,.02,CH,(2.15,0),6)
+    for R_,r_,tl in((.60,.020,0.),(.52,.009,.35)):
+        N_=28
+        for k in range(N_):
+            a,b=k/N_*2*math.pi,(k+1)/N_*2*math.pi; p=lambda u:np.array([math.cos(u)*R_,math.sin(u)*R_*math.cos(tl),math.sin(u)*R_*math.sin(tl)]); beam(m,p(a),p(b),r_,(.05,.75,1.,1),(.3,8),4)
     return m
-def nitro(lod):
-    m=MB(); cyl(m,0,0,-.38,.30,.19,.19,14,(.02,.35,1.,1),(.25,8)); cyl(m,0,0,.30,.42,.19,.07,14,(.02,.35,1.,1),(.25,8)); cyl(m,0,0,.42,.56,.05,.05,8,(.8,.82,.85,1),ME); cyl(m,0,0,-.05,.08,.196,.196,14,(1,1,1,1),(.3,8)); bx(m,-.12,.12,.52,.57,-.03,.03,(.8,.1,.05,1),PA); return m
 def chevron(lod):  # direction board 3.2 x 1.1 pointing +X, faces +Z
     m=MB(); 
     for x in(-1.3,1.3): bx(m,x-.05,x+.05,0,1.2,-.09,-.02,GR,PA)

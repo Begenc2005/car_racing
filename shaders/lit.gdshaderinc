@@ -1,0 +1,37 @@
+#include "common.gdshaderinc"
+// Baked path-traced light (per vertex, ground map, ambient cubes, local reflections) plus one static sun shadow map for the whole track.
+global uniform sampler2D gi_vert : filter_nearest, repeat_disable;
+global uniform sampler2D gi_ground : filter_linear_mipmap, repeat_disable;
+global uniform sampler2DArray gi_probe : filter_linear, repeat_disable;
+global uniform sampler2DArray gi_refl : filter_linear_mipmap, repeat_disable;
+global uniform vec4 gi_rp;      // reflection probe a, b, blend, on
+global uniform vec4 gi_pa; global uniform vec4 gi_pb;   // where those two probes stand
+global uniform float gi_gain;
+global uniform sampler2D sun_map : filter_nearest, repeat_disable;
+global uniform mat4 sun_mat;
+global uniform vec4 sun_par;    // on, depth bias, normal offset, texel size
+varying float v_sun;
+vec3 gi_vertex(int off, int id) { int i = off + id; return texelFetch(gi_vert, ivec2(i % 2048, i / 2048), 0).rgb * gi_gain; }
+vec3 gi_ground_at(vec3 wp) { return texture(gi_ground, wp.xz / 2200.0 + 0.5).rgb * gi_gain; }
+vec3 gi_ground_lod(vec3 wp, float l) { return textureLod(gi_ground, wp.xz / 2200.0 + 0.5, l).rgb * gi_gain; }
+vec3 gi_cube(vec3 wp, vec3 n) {
+	vec2 uv = wp.xz / 2200.0 + 0.5; vec3 q = n * n;
+	return (textureLod(gi_probe, vec3(uv, n.x > 0.0 ? 0.0 : 1.0), 0.0).rgb * q.x + textureLod(gi_probe, vec3(uv, n.y > 0.0 ? 2.0 : 3.0), 0.0).rgb * q.y + textureLod(gi_probe, vec3(uv, n.z > 0.0 ? 4.0 : 5.0), 0.0).rgb * q.z) * gi_gain;
+}
+vec2 oct_uv(vec3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); vec2 e = d.xz; if (d.y < 0.0) e = (1.0 - abs(d.zx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0); return (e * 0.5 + 0.5) * 0.9921875 + 0.00390625; }
+vec3 gi_reflect(vec3 dir, float rough) { vec2 uv = oct_uv(dir); float l = rough * 6.0; return mix(textureLod(gi_refl, vec3(uv, gi_rp.x), l).rgb, textureLod(gi_refl, vec3(uv, gi_rp.y), l).rgb, gi_rp.z) * gi_gain; }
+// local reflection: the ray is followed to a street sized bubble around each probe, so shop windows and lamps stay where they are
+vec3 bubble(vec3 p, vec3 d, vec3 c) { vec3 l = p - c; float b = dot(l, d), q = dot(l, l) - 676.0; return q < 0.0 ? l + d * (-b + sqrt(b * b - q)) : d; }
+vec3 gi_reflect_local(vec3 p, vec3 dir, float rough) { float l = rough * 6.0; return mix(textureLod(gi_refl, vec3(oct_uv(bubble(p, dir, gi_pa.xyz)), gi_rp.x), l).rgb, textureLod(gi_refl, vec3(oct_uv(bubble(p, dir, gi_pb.xyz)), gi_rp.y), l).rgb, gi_rp.z) * gi_gain; }
+float sun_static(vec3 wp, vec3 n) {
+	if (sun_par.x < 0.5 || gi_rp.w < 0.5) return 1.0;
+	vec3 p = (sun_mat * vec4(wp + n * sun_par.z, 1.0)).xyz; if (p.x < 0.002 || p.y < 0.002 || p.x > 0.998 || p.y > 0.998) return 1.0;
+	float inv = sun_par.w; vec2 q = p.xy / inv - 0.5; vec2 f = fract(q); vec2 b = (floor(q) + 0.5) * inv; float z = p.z - sun_par.y;
+	vec4 a = step(vec4(z), textureGather(sun_map, b + vec2(-0.5, -0.5) * inv)); vec4 c = step(vec4(z), textureGather(sun_map, b + vec2(1.5, -0.5) * inv));
+	vec4 d = step(vec4(z), textureGather(sun_map, b + vec2(-0.5, 1.5) * inv)); vec4 e = step(vec4(z), textureGather(sun_map, b + vec2(1.5, 1.5) * inv));
+	// gather order: (0,1) (1,1) (1,0) (0,0)
+	vec4 wx = vec4(1.0 - f.x, 1.0, 1.0, f.x); vec4 wy = vec4(1.0 - f.y, 1.0, 1.0, f.y);
+	float r0 = a.w * wx.x + a.z * wx.y + c.w * wx.z + c.z * wx.w; float r1 = a.x * wx.x + a.y * wx.y + c.x * wx.z + c.y * wx.w;
+	float r2 = d.w * wx.x + d.z * wx.y + e.w * wx.z + e.z * wx.w; float r3 = d.x * wx.x + d.y * wx.y + e.x * wx.z + e.y * wx.w;
+	return (r0 * wy.x + r1 * wy.y + r2 * wy.z + r3 * wy.w) / 9.0;
+}

@@ -58,7 +58,8 @@ func _input(e: InputEvent) -> void:
 			if name_ == "garage": main.show_room.zoom(z)
 			else: main.cam.orbit_d = clampf(main.cam.orbit_d * (1.0 + z * 0.08), 2.6, 40.0)
 var dragging := false
-func _process(dt: float) -> void:
+func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("ui_root.f", t0_)
+func _frame(dt: float) -> void:
 	confirm = maxf(confirm - dt, 0.0)
 	if name_ == "garage" and main.show_room:
 		var a := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if a.length() > 0.2: main.show_room.drag(a * dt * 420.0)
@@ -88,7 +89,8 @@ func _s_loading() -> void:
 	var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0, 0, 0, 0.0)); gr.set_color(1, Color(0.01, 0.012, 0.02, 0.94)); gr.add_point(0.55, Color(0.01, 0.012, 0.02, 0.15)); g.gradient = gr; g.fill_from = Vector2(0, 0); g.fill_to = Vector2(0, 1); var sh := TextureRect.new(); sh.texture = g; sh.set_anchors_preset(Control.PRESET_FULL_RECT); scr.add_child(sh)
 	if args.size() < 2: var l := Wid.Logo.new(); l.sz = 84; add(l, 70, 60)
 	else: add(Kit.shadow(Kit.label(Loc.upper(args[1]), 64, Kit.TX, Kit.title())), 70, s.y - 260); add(Kit.shadow(Kit.label(args[2], 26, Kit.ACC2, Kit.font(700))), 74, s.y - 180)
-	bar = Wid.Bar.new(); add(bar, 70, s.y - 96, s.x - 140, 12); tips = Kit.label(Loc.t("tip%d" % (randi() % 5 + 1)), 21, Kit.TX); add(tips, 74, s.y - 68); if args.size() < 2: add(Kit.label(Loc.t("loading"), 21, Kit.DIM, null, HORIZONTAL_ALIGNMENT_RIGHT), s.x - 470, s.y - 130, 400, 28)
+	bar = Wid.Bar.new(); add(bar, 70, s.y - 96, s.x - 140, 12); tips = Kit.label(Loc.t("tip%d" % (randi() % 5 + 1)), 21, Kit.TX); add(tips, 74, s.y - 68); if args.size() >= 2 and str(Game.d.get("shaders", "")) != Game.VER: tips.text = Loc.t("first"); Game.d.shaders = Game.VER
+	if args.size() < 2: add(Kit.label(Loc.t("loading"), 21, Kit.DIM, null, HORIZONTAL_ALIGNMENT_RIGHT), s.x - 470, s.y - 130, 400, 28)
 func _s_splash() -> void:
 	var s := S(); var l := Wid.Logo.new(); l.sz = 128; add(l, s.x * 0.5 - 430, s.y * 0.26); var t := Kit.shadow(Kit.label(Loc.t("press"), 30, Kit.TX, Kit.font(700), HORIZONTAL_ALIGNMENT_CENTER)); add(t, 0, s.y * 0.80, s.x, 40); var tw := t.create_tween().set_loops(); tw.tween_property(t, "modulate:a", 0.25, 0.7); tw.tween_property(t, "modulate:a", 1.0, 0.7)
 func _s_lang() -> void:

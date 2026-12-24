@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
-#include "common.gdshaderinc"
+#include "lit.gdshaderinc"
 global uniform float sig_time;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 uniform sampler2D screen_tex : source_color, filter_linear_mipmap;
@@ -13,12 +13,18 @@ void fragment() {
 		float g = mod(cst.x, 2.0); float ph = fract((sig_time + floor(cst.x * 0.5) * 3.7) / 26.0 + g * 0.5);
 		int st = ph < 0.40 ? 4 : (ph < 0.48 ? 3 : 2); float on = kind == st ? 1.0 : 0.0; em = c * on * 7.0; c *= 0.10 + 0.3 * on;
 	} else if (kind == 5) em = c * 8.0 * step(0.5, fract(TIME * 0.6)) * (0.15 + night);
-	else if (kind == 6) { float s = step(0.5, fract((UV.x * 7.0 + UV.y * 1.2) * 0.5)); c = mix(vec3(0.02), vec3(0.78, 0.40, 0.012), s); vec2 d = abs(fract(vec2(UV.x * 40.0 + UV.y * 8.0, UV.x * 40.0 - UV.y * 8.0)) - 0.5); r = 0.42; c *= 0.8 + 0.4 * step(0.38, max(d.x, d.y)); }
+	else if (kind == 6) { // tread plate, hazard edges, running light arrows
+		vec2 q = vec2(UV.x * 7.2, UV.y); vec2 t = q * 9.0; vec2 ti = floor(t); vec2 tf = fract(t) - 0.5; float dg = mod(ti.x + ti.y, 2.0) > 0.5 ? 1.0 : -1.0; vec2 tr = vec2(tf.x + tf.y * dg, tf.y - tf.x * dg) * 0.7071; float px = clamp(length(fwidth(t)), 0.0, 1.0);
+		float stud = (1.0 - smoothstep(0.7, 1.0, length(tr / vec2(0.40, 0.13)))) * (1.0 - px); float wear = 0.5 + 0.5 * sin(q.x * 3.1 + sin(q.y * 1.7) * 1.3); c = c * mix(0.75, 1.25, wear) + stud * 0.10; r = mix(0.52, 0.30, stud);
+		float e = abs(UV.x - 0.5); float hz = step(0.462, e); float st = step(0.5, fract((UV.x * 7.2 + UV.y) * 0.9)); c = mix(c, mix(vec3(0.015), vec3(0.75, 0.42, 0.01), st), hz);
+		float ar = fract(UV.y * 0.36 - abs(UV.x - 0.5) * 2.4 - TIME * 1.1); float am = smoothstep(0.60, 0.66, ar) * (1.0 - smoothstep(0.80, 0.86, ar)) * (1.0 - smoothstep(0.24, 0.27, e)); em = vec3(1.0, 0.30, 0.02) * am * mix(5.0, 3.0, night); c = mix(c, vec3(0.02), am * 0.8); }
 	else if (kind == 7) em = c * (3.0 + 3.0 * sin(TIME * 7.0 - wp.z - wp.x));
-	else if (kind == 8) { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0); em = c * (1.6 + f * 6.0) * (0.85 + 0.25 * sin(TIME * 6.0)); }
-	else if (kind == 9) { float x = UV.x * 3.0 - TIME * 0.0; float a = fract(x - abs(UV.y - 0.5) * 0.9); float lit = step(0.5, a); float run = 0.45 + 0.75 * step(fract(TIME * 1.2), 1.0) * smoothstep(0.0, 1.0, fract(UV.x - TIME * 1.1)); c = mix(vec3(0.015), vec3(1.0, 0.03, 0.02), lit); em = c * lit * run * 1.8; }
+	else if (kind == 8) { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0); em = c * (1.2 + f * 2.2) * (0.85 + 0.25 * sin(TIME * 6.0)) * mix(1.0, 0.45, night); }
+	else if (kind == 9) { float x = UV.x * 3.0 - TIME * 0.0; float a = fract(x - abs(UV.y - 0.5) * 0.9); float lit = step(0.5, a); float run = 0.45 + 0.75 * step(fract(TIME * 1.2), 1.0) * smoothstep(0.0, 1.0, fract(UV.x - TIME * 1.1)); c = mix(vec3(0.015), vec3(1.0, 0.03, 0.02), lit); em = c * lit * run * mix(1.6, 0.7, night); }
 	else if (kind == 10) em = vec3(0.02, 0.45, 1.0) * (2.2 + 1.8 * sin(TIME * 4.0 + wp.y * 2.0));
-	else if (kind == 11) { vec3 t = texture(screen_tex, vec2(UV.x, 1.0 - UV.y)).rgb; c = t * 0.2; em = t * 1.7; r = 0.3; }
+	else if (kind == 11) { vec3 t = texture(screen_tex, vec2(UV.x, 1.0 - UV.y)).rgb; c = t * 0.2; em = t * mix(1.5, 0.7, night); r = 0.3; }
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = metal; SPECULAR = 0.5;
-	EMISSION = em + c * (LAMP_COL * (night > 0.01 ? lamp_at(groundmap, wp) * night : 0.0) + sun_color.rgb * 0.03);
+	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); v_sun = sun_static(wp, wn);
 }
+
+#include "light.gdshaderinc"

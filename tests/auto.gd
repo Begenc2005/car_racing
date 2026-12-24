@@ -58,11 +58,26 @@ func _run(cmds: String) -> void:
 			"still": Kit.still = v == "1"
 			"ph": # orbit yaw,pitch,dist,fov,blur
 				var q := v.split_floats(","); main.get_tree().paused = true; main.hud.visible = false; main.cam.process_mode = Node.PROCESS_MODE_ALWAYS; main.cam.special = "photo"; main.cam.orbit = Vector2(main.race.player.global_rotation.y + q[0], q[1]); main.cam.orbit_d = q[2]; main.ph.fov = q[3]; main.ph.blur = q[4]; main.ui.close(); main.ui.name_ = "photo"; for i in 3: await get_tree().process_frame
+			"prims": await load("res://tests/prims.gd").go(main)
+			"lineup": load("res://tests/lineup.gd").go(main, int(v)); for i in 3: await get_tree().process_frame
+			"lc": var q := v.split_floats(","); load("res://tests/lineup.gd").cam(main, int(q[0]), q[1], q[2], q[3], q[4]); for i in 3: await get_tree().process_frame
 			"unph": main.cam.process_mode = Node.PROCESS_MODE_PAUSABLE; main.cam.end_special(); main.ui.name_ = ""; main.hud.visible = true; get_tree().paused = false
 			"mshot": main.shot = int(v.split(",")[0]); main.shot_t = float(v.split(",")[1]); for i in 3: await get_tree().process_frame
 			"spot": OS.set_environment("SPOT", v); main._menu_scene(); for i in 3: await get_tree().process_frame
 			"look": # x,y,z,lx,ly,lz free camera
 				var q := v.split_floats(","); main.mode = "x"; main.cam.v = null; main.cam.look_at_from_position(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5])); main.cam.fov = 62; main._nodof(); main.world.follow = main.cam; for i in 3: await get_tree().process_frame
+			"rs":
+				for q in v.split(","): var p := "res://shaders/" + q + (".gdshader" if not q.ends_with("inc") else "." + "gdshaderinc"); p = p.replace("inc.gdshaderinc", ".gdshaderinc"); var sh = load(p); sh.code = FileAccess.get_file_as_string(p)
+				for i in 3: await get_tree().process_frame
+			"sm": load("res://tests/sm.gd").go(main)
+			"tv": # track index, side, eye height, look index, look side, look height
+				var q := v.split_floats(","); var T = main.race.track; main.mode = "x"; main.cam.v = null; main.hud.visible = false; main.cam.look_at_from_position(T.xf(q[0], q[1], q[2]).origin, T.xf(q[3], q[4], q[5]).origin); main.cam.fov = 62; main._nodof(); main.mb.strength = 0.0; main.world.follow = main.cam; for i in 3: await get_tree().process_frame
+			"tex": # name -> live texture on tree materials
+				for mi in main.world.props.forest[0] + main.world.props.forest[1]:
+					for q in [["tex", "leaves"], ["ntex", "leaves_d"]]: var im := Image.load_from_file("/home/claude/game/assets/tex/" + q[1] + ".png"); im.generate_mipmaps(); mi.material_override.set_shader_parameter(q[0], ImageTexture.create_from_image(im))
+					break
+			"mesh":
+				for l in 2: for mi in main.world.props.forest[l]: var nm := String(mi.name).get_slice("_", 0); mi.multimesh.mesh = ResourceLoader.load("res://world/props/%s_%d.res" % [nm, l], "", ResourceLoader.CACHE_MODE_REPLACE)
 			"nitro": main.race.player.nitro = 1.0; main.race.player.nitro_on = int(v)
 			"ev": main.race.event.emit(v, {"name": "M. Volkov", "level": 2, "kind": "near", "pts": 150, "s": 5.0, "n": 2})
 			"shot":

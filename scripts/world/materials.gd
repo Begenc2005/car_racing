@@ -13,7 +13,7 @@ static func build() -> Dictionary:
 	var sc: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/arch_scales.json"))
 	m.arch = sh("arch", {"alb": aa, "nrm": an, "orm": ao, "noise_tex": noise, "groundmap": gm, "scales": PackedFloat32Array(sc)})
 	m.glass = sh("glass", {"rooms": load("res://world/rooms.res"), "groundmap": gm})
-	m.road = sh("road", {"alb": load("res://assets/tex/road_a_alb.jpg"), "nrm": load("res://assets/tex/road_a_n.png"), "macro_tex": load("res://assets/tex/road_macro.png"), "noise_tex": noise, "groundmap": gm})
+	m.road = sh("road", {"alb": load("res://assets/tex/road_b.png"), "nrm": load("res://assets/tex/road_b_n.png"), "c1": load("res://assets/tex/road_c1.png"), "c2": load("res://assets/tex/road_c2.png"), "n1": load("res://assets/tex/road_c1_n.png"), "n2t": load("res://assets/tex/road_c2_n.png"), "noise_tex": noise, "groundmap": gm})
 	m.decal = sh("decal", {"tex": load("res://assets/tex/decals.png"), "groundmap": gm}); m.decal.render_priority = 1
 	m.sign = sh("sign", {"tex": load("res://assets/tex/signs.png")})
 	m.fac = sh("facade", {"alb": load("res://world/fac_alb.res"), "nrm": load("res://world/fac_nrm.res"), "orm": load("res://world/fac_orm.res"), "emi": load("res://world/fac_emi.res")})

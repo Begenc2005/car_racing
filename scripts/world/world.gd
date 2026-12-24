@@ -3,7 +3,7 @@ extends Node3D
 ## Owns the city, sky, props, static colliders and the player-following reflection probe.
 signal loading(p: float)
 var city: Node3D; var props: Props; var env: SkyEnv; var water: MeshInstance3D; var traffic: Traffic; var probe: ReflectionProbe; var follow: Node3D; var ready_ok := false
-var lamps: LampLights; var grass: Grass; var kn := {}; var _pp := Vector3(1e9, 0, 0); var q := {}; var rain_fx: GPUParticles3D; var parked_body := {}
+var fronts: Fronts; var life: Life; var lamps: LampLights; var grass: Grass; var kn := {}; var _pp := Vector3(1e9, 0, 0); var q := {}; var rain_fx: GPUParticles3D; var parked_body := {}
 func load_all() -> void:
 	ResourceLoader.load_threaded_request("res://world/city.scn")
 	for r in ["arch_alb", "arch_nrm", "arch_orm", "fac_alb", "fac_nrm", "fac_orm", "fac_emi", "rooms"]: ResourceLoader.load_threaded_request("res://world/%s.res" % r)
@@ -14,13 +14,14 @@ func load_all() -> void:
 		while ResourceLoader.load_threaded_get_status("res://world/%s.res" % r) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
 		ResourceLoader.load_threaded_get("res://world/%s.res" % r)
 	loading.emit(0.55); await get_tree().process_frame
-	WorldMats.apply_city(city); add_child(city); loading.emit(0.68); await get_tree().process_frame
+	WorldMats.apply_city(city); _gi_setup(); add_child(city); loading.emit(0.68); await get_tree().process_frame
 	water = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); water.mesh = pm; water.material_override = WorldMats.m.water; water.position.y = 0.3; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(water)
 	props = Props.new(); add_child(props); props.build(city); loading.emit(0.85); await get_tree().process_frame
 	_colliders(); loading.emit(0.92); await get_tree().process_frame
 	env = SkyEnv.new(); add_child(env); traffic = Traffic.new(); add_child(traffic)
-	probe = ReflectionProbe.new(); probe.size = Vector3(70, 40, 70); probe.max_distance = 260.0; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.blend_distance = 12.0; probe.origin_offset = Vector3(0, 1.0, 0); probe.enable_shadows = false; probe.cull_mask = 1; probe.mesh_lod_threshold = 6.0; add_child(probe); probe.visible = false
+	probe = ReflectionProbe.new(); probe.size = Vector3(70, 40, 70); probe.max_distance = 260.0; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.blend_distance = 12.0; probe.origin_offset = Vector3(0, 1.0, 0); probe.enable_shadows = false; probe.cull_mask = 5; probe.reflection_mask = 2 | 4; probe.mesh_lod_threshold = 6.0; add_child(probe); probe.visible = false
 	lamps = LampLights.new(); add_child(lamps); grass = Grass.new(); add_child(grass); grass.visible = false
+	life = Life.new(); add_child(life); life.setup(self)
 	ready_ok = true; loading.emit(1.0)
 
 const POLE := {"lamp1": 0.13, "lamp2": 0.17, "lamp3": 0.12, "tl_arm": 0.17, "tl_pole": 0.1, "treeA": 0.24, "treeB": 0.24, "treeC": 0.3, "palm": 0.27, "pine": 0.3}
@@ -43,6 +44,46 @@ func _colliders() -> void:
 			kn[k].append([t, Vector3(i[0], i[1], i[2]), float(i[3]), false])
 func _exit_tree() -> void:
 	for r in _rids: PhysicsServer3D.free_rid(r)
+## ---- baked light
+var sunmap: SunMap; var gi_tex := {}; var gi_tod := ""; var refl: PackedVector3Array; var studio := false
+const GAIN := {"day": 1.55, "golden": 1.45, "overcast": 1.25, "dusk": 1.35, "night": 2.35}
+func _gi_setup() -> void:
+	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gi.json"))
+	for g in city.get_children():
+		if not String(g.name) in ["arch0", "arch1", "glass0", "glass1", "road", "terrain", "fac"]: continue
+		for c: MeshInstance3D in g.get_children(): c.set_instance_shader_parameter("gi_off", int(J.off[String(c.name)]))
+	gi_h = int(J.h)
+	for q in J.refl: refl.append(Vector3(q[0], q[1], q[2]))
+	sunmap = SunMap.new(); fronts = Fronts.new(); fronts.name = "FrontRow"; add_child(fronts); fronts.build(J.get("fronts", []))
+var gi_h := 0
+func _msz(w: int) -> int:
+	var n := 0
+	while w >= 1: n += maxi((w + 3) / 4, 1) ** 2 * 16; w >>= 1
+	return n
+func set_gi(t: String) -> void:
+	if gi_tod == t: return
+	gi_tod = t; gi_tex = {}; var f := FileAccess.open_compressed("res://world/gi/%s.gi" % t, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: push_error("no baked light"); return
+	gi_tex.v = ImageTexture.create_from_image(Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, f.get_buffer(2048 * gi_h * 4)))
+	gi_tex.g = ImageTexture.create_from_image(Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, f.get_buffer(_msz(4096)))); var L: Array[Image] = []
+	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, f.get_buffer(1024 * 1024)))
+	gi_tex.p = Texture2DArray.new(); gi_tex.p.create_from_images(L); L = []
+	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, f.get_buffer(_msz(128))))
+	gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(L)
+	var rs := RenderingServer; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
+## draw the static sun shadow map for a region (track or menu shot)
+func shadow_region(box: Rect2) -> void:
+	var g := grass.visible; grass.visible = false; await sunmap.capture(self, box, -8.0, 60.0, sun_dir(), 2048 if int(q.get("shadows", 1)) == 0 else (4096 if int(q.get("shadows", 1)) < 3 else 8192)); grass.visible = g
+func sun_dir() -> Vector3: return env.sun.global_transform.basis.z
+func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("world.f", t0_)
+func _frame(_dt: float) -> void:
+	if studio: RenderingServer.global_shader_parameter_set("gi_rp", Vector4.ZERO); return
+	var p := follow.global_position if is_instance_valid(follow) else (get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else Vector3.ZERO); var a := 0; var b := 0; var da := 1e12; var db := 1e12
+	for i in refl.size():
+		var d := refl[i].distance_squared_to(p)
+		if d < da: db = da; b = a; da = d; a = i
+		elif d < db: db = d; b = i
+	RenderingServer.global_shader_parameter_set("gi_rp", Vector4(a, b, 0.5 * smoothstep(0.35, 1.0, sqrt(da / maxf(db, 0.01))), 1.0))
+	if refl.size(): RenderingServer.global_shader_parameter_set("gi_pa", Vector4(refl[a].x, refl[a].y, refl[a].z, 0.0)); RenderingServer.global_shader_parameter_set("gi_pb", Vector4(refl[b].x, refl[b].y, refl[b].z, 0.0))
 var pb_live := {}; var pb_pool: Array[RigidBody3D] = []
 ## parked cars near the action get real bodies, so they can be hit and thrown
 func _parked_update(p: Vector3) -> void:
@@ -59,7 +100,8 @@ func _parked_update(p: Vector3) -> void:
 func hit_parked(b: RigidBody3D, vel: Vector3) -> void:
 	var mi: MeshInstance3D = b.get_meta("parked"); if not b.freeze: return
 	b.freeze = false; mi.set_meta("moved", true); mi.reparent(b); b.linear_velocity = vel * 0.6 + Vector3.UP * minf(vel.length() * 0.07, 3.0); b.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-2, 2), randf_range(-1, 1)) * minf(vel.length() * 0.05, 1.5)
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _phys(dt_); Prof.add("world.p", t0_)
+func _phys(_dt: float) -> void:
 	if follow == null or not ready_ok: return
 	_parked_update(follow.global_position)
 	if probe.visible and follow.global_position.distance_squared_to(_pp) > float(q.get("probe_d", 24.0)) ** 2: _pp = follow.global_position; probe.global_position = _pp + Vector3.UP * 1.2
@@ -74,7 +116,7 @@ func knock(v: Vehicle) -> Array:
 				if absf(l.x) < 1.35 and absf(l.z) < 2.7 and absf(l.y) < 1.5: e[3] = true; r.append(e)
 	return r
 func throw_prop(e: Array, vel: Vector3) -> void:
-	var nm: String = e[0]; var pos: Vector3 = e[1]
+	var nm: String = e[0]; var pos: Vector3 = e[1]; Prof.mark("throw " + nm)
 	for c in props.get_children():
 		if c is MultiMeshInstance3D and String(c.name).begins_with(nm + "_"):
 			var mm: MultiMesh = c.multimesh
@@ -90,7 +132,7 @@ func _vfog() -> void:
 	e.volumetric_fog_density = d[0] * (1.7 if env.rain else 1.0); e.volumetric_fog_albedo = d[1]; e.volumetric_fog_anisotropy = d[2]; e.volumetric_fog_length = 190.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_ambient_inject = 0.05; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_gi_inject = 0.0; env.sun.light_volumetric_fog_energy = 1.6; e.volumetric_fog_temporal_reprojection_enabled = true
 func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
-func set_time(t: String, wet: bool) -> void: env.apply(t, wet); _vfog(); lights_env()
+func set_time(t: String, wet: bool) -> void: env.apply(t, wet); set_gi(t); _vfog(); lights_env()
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:
 	q = s; var e := env.env; var sun := env.sun
@@ -101,8 +143,8 @@ func apply_quality(s: Dictionary) -> void:
 	for n in city.get_node("rail").get_children(): n.visibility_range_end = d
 	for n in city.get_node("sign").get_children(): n.visibility_range_end = d * 2.2
 	for n in city.get_node("decal").get_children(): n.visibility_range_end = d * 0.8
-	sun.shadow_enabled = s.shadows > 0; var m := [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS]; sun.directional_shadow_mode = m[s.shadows]; sun.directional_shadow_max_distance = [120.0, 190.0, 420.0, 700.0][s.shadows]
-	if s.shadows == 1: sun.directional_shadow_split_1 = 0.16
+	sun.shadow_enabled = s.shadows > 0; var m := [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS]; sun.directional_shadow_mode = m[s.shadows]; sun.directional_shadow_max_distance = [50.0, 60.0, 110.0, 160.0][s.shadows]
+	if s.shadows <= 1: sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	else: sun.directional_shadow_split_1 = 0.045; sun.directional_shadow_split_2 = 0.13; sun.directional_shadow_split_3 = 0.36
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][s.shadows], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s.shadows])
 	e.ssao_enabled = s.ssao > 0; e.ssao_radius = 1.6; e.ssao_intensity = 2.0; e.ssao_light_affect = 0.15
@@ -118,9 +160,15 @@ func apply_quality(s: Dictionary) -> void:
 	var gc: int = [0, 0, 26000, 74000][s.get("grass", 0)]; grass.visible = gc > 0
 	if gc > 0 and (grass.multimesh == null or grass.multimesh.instance_count != gc): grass.setup(gc, 74.0 if gc < 40000 else 120.0)
 	e.glow_enabled = s.glow > 0
+	fronts.textures(1 if s.detail == 0 else 0); fronts.ranges([[0.0, 40.0, 90.0, 210.0, 1500.0], [0.0, 55.0, 130.0, 300.0, 1600.0], [42.0, 80.0, 190.0, 480.0, 1800.0], [80.0, 150.0, 320.0, 800.0, 2200.0]][s.detail], int(s.shadows) >= 2)
+	for n in city.get_node("shadow").get_children(): n.visible = s.shadows >= 2
+	for c in props.get_children():
+		if c is MultiMeshInstance3D and c.has_meta("sh"): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s.shadows >= 2 and int(c.get_meta("sh")) == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	props.tree_ranges(s.detail)
 	probe.visible = s.probe > 0; _pp = Vector3(1e9, 0, 0)
-	var tex_sh: bool = s.shadows >= 2
-	for mi in props.parked: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tex_sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = [110.0, 150.0, 260.0, 520.0][s.detail]
+	Props.car_lod = [0.6, 0.7, 1.0, 1.6][s.detail]
+	for mi in props.parked: mi.visibility_range_end = [95.0, 150.0, 260.0, 520.0][s.detail]; mi.lod_bias = Props.car_lod
+	for c in traffic.cars: c.mi.lod_bias = Props.car_lod
 	var tm: float = [0.35, 0.6, 1.2, 2.6][s.detail]
 	for c in props.get_children():
 		if c is MultiMeshInstance3D and c.name.get_slice("_", 0) in Props.SCAN: c.visibility_range_end = 85.0 * tm + 132.0

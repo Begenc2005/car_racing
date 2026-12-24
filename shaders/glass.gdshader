@@ -1,12 +1,13 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 // Window shader: frames, mullions, spandrels and photographic interiors projected into a virtual room behind the pane.
-#include "common.gdshaderinc"
+#include "lit.gdshaderinc"
 uniform sampler2DArray rooms : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 uniform float day_gain = 0.20;
-varying vec3 wpos; varying flat vec4 inf; varying vec3 wn;
-void vertex() { wpos = VERTEX; inf = COLOR; wn = NORMAL; TANGENT = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)); BINORMAL = vec3(0.0, 1.0, 0.0); }
+varying vec3 wpos; varying flat vec4 inf; varying vec3 wn; varying vec3 gi;
+instance uniform int gi_off = 0;
+void vertex() { gi = gi_vertex(gi_off, VERTEX_ID); wpos = VERTEX; inf = COLOR; wn = NORMAL; TANGENT = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)); BINORMAL = vec3(0.0, 1.0, 0.0); }
 vec3 fcol(int s) {
 	if (s == 10 || s == 21) return vec3(0.72, 0.71, 0.68);
 	if (s == 11) return vec3(0.03, 0.055, 0.045);
@@ -56,7 +57,7 @@ void fragment() {
 	float lit = step(fract(h * 311.9 + 0.17), plit);
 	vec3 warm = mix(vec3(1.0, 0.74, 0.46), vec3(0.92, 0.96, 1.0), curtain ? step(0.3, h2) : step(0.82, h2));
 	vec3 nightc = rm * warm * lit * (shop ? 1.9 : (0.55 + 0.9 * h3)) + rm * 0.012;
-	vec3 dayc = rm * day_gain * (shop ? 1.7 : 1.0) * (0.25 + 0.75 * inf.a);
+	vec3 dayc = rm * (gi * (shop ? 0.42 : 0.34) + warm * lit * (shop ? 0.55 : 0.12));
 	vec3 inside = mix(dayc, nightc, night) * gtint(sty);
 	// ---- combine
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float fres = 0.05 + 0.95 * pow(1.0 - ndv, 5.0);
@@ -70,8 +71,9 @@ void fragment() {
 	NORMAL = n;
 	METALLIC = mix(curtain ? 0.6 * frame : 0.0, 0.0, g);
 	ROUGHNESS = mix(mix(0.42, 0.10, sp * (1.0 - frame)), 0.035, g);
-	SPECULAR = mix(0.5, curtain ? 1.0 : 0.75, g) * mix(0.22, 1.0, open);
-	AO = mix(0.35 + 0.65 * inf.a, 1.0, g * 0.7);
-	float lamp = night > 0.01 ? lamp_at(groundmap, wpos + wn * 1.5) * night : 0.0;
-	EMISSION = inside * g * (1.0 - fres) + fc * (1.0 - g) * (LAMP_COL * lamp * 0.8 + sun_color.rgb * 0.05);
+	SPECULAR = mix(0.5, curtain ? 1.0 : 0.75, g);
+	v_sun = sun_static(wpos, wn); IRRADIANCE = vec4(gi, 1.0); RADIANCE = vec4(gi * mix(0.32, 0.5, night), (1.0 - open) * 0.92);
+	EMISSION = inside * g * (1.0 - fres);
 }
+
+#include "light.gdshaderinc"

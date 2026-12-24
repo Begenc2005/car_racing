@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
-#include "common.gdshaderinc"
+#include "lit.gdshaderinc"
 uniform sampler2D a_tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D m_tex : filter_linear_mipmap;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 uniform vec3 wheel_pos[4]; uniform float radius = 0.31; uniform vec2 zmm = vec2(-2.2, 2.2);
@@ -20,7 +20,7 @@ void vertex() {
 void fragment() {
 	vec4 a = texture(a_tex, UV); vec4 m = texture(m_tex, UV);
 	vec3 c = mix(a.rgb, tint.rgb * a.rgb * 1.25, a.a); float pm = a.a;
-	ALBEDO = c; METALLIC = mix(m.b, 0.35, pm); ROUGHNESS = mix(clamp(m.g, 0.04, 1.0), 0.28, pm); SPECULAR = 0.5; AO = m.r; AO_LIGHT_AFFECT = 0.25;
+	ALBEDO = c; METALLIC = mix(m.b, 0.35, pm); ROUGHNESS = mix(clamp(m.g, 0.04, 1.0), 0.28, pm); SPECULAR = 0.5; AO = m.r; 
 	CLEARCOAT = pm; CLEARCOAT_ROUGHNESS = 0.05;
 	float L = smoothstep(0.35, 0.7, m.a); vec3 em = vec3(0.0);
 	if (L > 0.01) {
@@ -31,5 +31,7 @@ void fragment() {
 		float side = op.x > 0.0 ? 1.0 : -1.0; em += amber * vec3(1.0, 0.42, 0.03) * 6.0 * step(0.5, side * st.w) * step(0.45, fract(TIME * 1.4));
 	}
 	if (beacon > 0.5 && op.y > 1.36) { float f = step(0.5, fract(TIME * 2.2)); em += m.a * (op.x > 0.0 ? vec3(1.0, 0.02, 0.02) * f : vec3(0.02, 0.1, 1.0) * (1.0 - f)) * 14.0; }
-	EMISSION = em + c * (LAMP_COL * (night > 0.01 ? lamp_at(groundmap, wp) * night * 0.8 : 0.0) + sun_color.rgb * 0.03);
+	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); v_sun = sun_static(wp, wn); vec3 rd = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; RADIANCE = vec4(gi_reflect(rd, ROUGHNESS * (1.0 - 0.8 * pm)), gi_rp.w);
 }
+
+#include "light.gdshaderinc"

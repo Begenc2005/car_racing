@@ -3,13 +3,14 @@ extends Node
 signal settings_changed
 const SAVE := "user://save.json"
 const Q := [
-	{"scale": 0.60, "up": 1, "aa": 1, "shadows": 1, "ssao": 0, "ssr": 0, "gi": 0, "probe": 0, "glow": 1, "vfog": 0, "detail": 0, "lod": 170.0, "lodpx": 4.0, "mblur": 1, "dof": 0, "aniso": 1, "lights": 0, "grass": 0, "phys": 60},
-	{"scale": 0.77, "up": 1, "aa": 2, "shadows": 1, "ssao": 1, "ssr": 0, "gi": 0, "probe": 1, "glow": 1, "vfog": 0, "detail": 1, "lod": 230.0, "lodpx": 2.0, "mblur": 1, "dof": 1, "aniso": 3, "lights": 0, "grass": 0, "phys": 60},
+	{"scale": 0.60, "up": 1, "aa": 3, "shadows": 1, "ssao": 0, "ssr": 0, "gi": 0, "probe": 0, "glow": 1, "vfog": 0, "detail": 0, "lod": 170.0, "lodpx": 4.0, "mblur": 1, "dof": 0, "aniso": 1, "lights": 0, "grass": 0, "phys": 60},
+	{"scale": 0.77, "up": 1, "aa": 3, "shadows": 1, "ssao": 1, "ssr": 0, "gi": 0, "probe": 1, "glow": 1, "vfog": 0, "detail": 1, "lod": 230.0, "lodpx": 2.0, "mblur": 1, "dof": 1, "aniso": 3, "lights": 0, "grass": 0, "phys": 60},
 	{"scale": 1.0, "up": 0, "aa": 3, "shadows": 2, "ssao": 2, "ssr": 2, "gi": 0, "probe": 1, "glow": 1, "vfog": 1, "detail": 2, "lod": 340.0, "lodpx": 1.0, "mblur": 1, "dof": 1, "aniso": 4, "lights": 2, "grass": 2, "phys": 120},
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-var s := {"lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
+const VER := "2.0.0"
+var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
 func _ready() -> void:
@@ -17,6 +18,7 @@ func _ready() -> void:
 	if s.lang == "": var l := OS.get_locale_language(); s.lang = l if l in Loc.LANGS else ("ru" if l in ["be", "uk", "kk"] else "en")
 	Loc.lang = s.lang
 	if int(s.preset) < 0 or s.g.is_empty(): set_preset(detect())
+	if str(s.ver) != VER: s.ver = VER; set_preset(int(s.preset) if int(s.preset) in [0, 1, 2, 3] else detect())   # graphics presets changed with this version: start from the new values
 	apply_window()
 func detect() -> int:
 	var n := gpu.to_lower(); var ty := RenderingServer.get_video_adapter_type()
@@ -28,11 +30,11 @@ func set_preset(i: int) -> void: s.preset = i; s.g = Q[i].duplicate(); save()
 func g(k: String): return s.g.get(k, Q[1][k])
 func apply_window() -> void:
 	if DisplayServer.get_name() == "headless": return
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s.vsync else DisplayServer.VSYNC_DISABLED); Engine.max_fps = [0, 30, 60, 90, 120, 144][int(s.fps)]
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX if s.vsync else DisplayServer.VSYNC_DISABLED); Engine.max_fps = [maxi(int(ceil(DisplayServer.screen_get_refresh_rate())), 60) if s.vsync else 0, 30, 60, 90, 120, 144][int(s.fps)]
 	if OS.has_feature("template"): var m := DisplayServer.window_get_mode(); var w := DisplayServer.WINDOW_MODE_FULLSCREEN if s.full else DisplayServer.WINDOW_MODE_WINDOWED; if m != w: DisplayServer.window_set_mode(w)
 func apply_view(vp: Viewport) -> void:
-	Engine.physics_ticks_per_second = int(g("phys")); RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][int(g("up"))]; vp.scaling_3d_scale = float(g("scale")); vp.fsr_sharpness = 0.25
+	Engine.physics_ticks_per_second = int(g("phys")); Engine.max_physics_steps_per_frame = 4 if int(g("phys")) <= 60 else 8; RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][int(g("up"))]; vp.scaling_3d_scale = float(g("scale")); vp.fsr_sharpness = 0.8
 	var a := int(g("aa")); vp.msaa_3d = Viewport.MSAA_DISABLED; vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED][a]; vp.use_taa = a == 3 and int(g("up")) != 2
 	vp.mesh_lod_threshold = float(g("lodpx")); vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_DISABLED, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][int(g("aniso"))]; vp.positional_shadow_atlas_size = [0, 0, 2048, 4096][int(g("shadows"))]; vp.use_debanding = a > 1
 func quality() -> Dictionary: var r: Dictionary = Q[1].duplicate(); r.merge(s.g, true); r.probe_d = [40.0, 26.0, 9.0][clampi(int(r.probe), 0, 2)]; return r

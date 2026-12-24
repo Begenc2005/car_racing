@@ -1,44 +1,38 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx, cull_back;
-// Three-layer automotive paint: pigment + metallic flakes + clearcoat, with rain beading and road dirt.
+render_mode specular_schlick_ggx, cull_back;
+// Automotive paint for the open world: pigment + metallic flake base under a mirror clearcoat, lit by the baked city light.
+#define PAINT
+#include "lit.gdshaderinc"
 uniform vec3 base_color : source_color = vec3(0.5, 0.0, 0.0);
 uniform vec3 edge_color : source_color = vec3(0.1, 0.0, 0.0);
-uniform float metallic : hint_range(0.0, 1.0) = 0.55;
-uniform float roughness : hint_range(0.0, 1.0) = 0.38;
-uniform float coat : hint_range(0.0, 1.0) = 1.0;
-uniform float coat_rough : hint_range(0.0, 1.0) = 0.03;
-uniform float flakes : hint_range(0.0, 1.0) = 0.6;
-uniform float dirt : hint_range(0.0, 1.0) = 0.0;
+uniform float metallic = 0.55; uniform float roughness = 0.38; uniform float coat = 1.0; uniform float coat_rough = 0.03; uniform float flakes = 0.6; uniform float dirt = 0.0;
 uniform sampler2D flake_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-global uniform float wetness;
-varying vec3 opos;
-varying vec3 onrm;
-void vertex() { opos = VERTEX; onrm = NORMAL; }
+varying vec3 opos; varying vec3 onrm; varying vec3 wp; varying vec4 v_base; varying float v_brough;
+uniform vec4 dents[6];   // crash damage: centre and depth of up to six dents
+varying float v_scr;
+#include "trim.gdshaderinc"
+void vertex() { opos = VERTEX; v_scr = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float h = dents[i].w; if (h < 0.004) continue;
+		vec3 q = VERTEX - dents[i].xyz; float f = exp(-dot(q, q) * 5.5); if (f < 0.02) continue;
+		float w = 1.0 + 0.55 * sin(opos.x * 17.0 + opos.y * 23.0 + float(i) * 2.0) * cos(opos.z * 19.0 - opos.y * 11.0); VERTEX += normalize(vec3(0.0, 0.55, dents[i].z * 0.35) - dents[i].xyz) * h * f * (0.75 + 0.25 * w); NORMAL = normalize(NORMAL - q * 8.0 * h * f + vec3(cos(opos.x * 17.0 + opos.y * 23.0), sin(opos.y * 23.0), sin(opos.z * 19.0)) * h * f * 1.6); v_scr = max(v_scr, f * smoothstep(0.02, 0.09, h)); }
+	onrm = NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	float ao = COLOR.r;
-	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float fr = pow(1.0 - ndv, 2.5);
+	float ao = COLOR.r; float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float fr = pow(1.0 - ndv, 2.5);
 	vec3 a = abs(onrm); vec2 fuv = a.x > a.y && a.x > a.z ? opos.zy : (a.y > a.z ? opos.xz : opos.xy);
-	float fade = clamp(1.0 - length(VERTEX) * 0.12, 0.0, 1.0);
-	vec3 fl = texture(flake_tex, fuv * 9.0).xyz * 2.0 - 1.0;
-	float spark = pow(clamp(dot(normalize(fl + vec3(0.0, 0.0, 0.35)), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 6.0);
-	vec3 col = mix(base_color, edge_color, fr * 0.8);
-	col *= mix(1.0, 0.75 + 0.6 * spark, flakes * fade);
-	float grime = 0.0;
-	if (dirt > 0.001) {
-		float n = texture(noise_tex, fuv * 0.6).r;
-		grime = dirt * smoothstep(0.75, 0.05, opos.y) * smoothstep(0.25, 0.7, n + 0.2);
-	}
-	col = mix(col, vec3(0.12, 0.105, 0.09), grime * 0.7);
-	ALBEDO = col;
-	METALLIC = metallic * (1.0 - grime);
-	ROUGHNESS = mix(roughness, 0.85, grime);
-	SPECULAR = 0.5;
-	vec3 n2 = vec3(fl.xy * 0.10 * flakes * fade, 1.0);
-	NORMAL = normalize(NORMAL + (TANGENT * n2.x + BINORMAL * n2.y) * step(0.001, dot(TANGENT, TANGENT)));
-	CLEARCOAT = coat * (1.0 - grime);
-	CLEARCOAT_ROUGHNESS = mix(coat_rough, 0.35, grime);
-	AO = ao;
-	AO_LIGHT_AFFECT = 0.35;
+	float fade = clamp(1.0 - length(VERTEX) * 0.12, 0.0, 1.0); vec3 fl = texture(flake_tex, fuv * 9.0).xyz * 2.0 - 1.0;
+	float spark = pow(clamp(normalize(fl + vec3(0.0, 0.0, 0.35)).z, 0.0, 1.0), 6.0);
+	vec3 col = mix(base_color, edge_color, fr * 0.8) * mix(1.0, 0.75 + 0.6 * spark, flakes * fade);
+	float gn = texture(noise_tex, fuv * 0.6).r; float grime = (0.10 + dirt) * smoothstep(0.62, 0.10, opos.y) * smoothstep(0.25, 0.7, gn + 0.2);
+	col = mix(col, vec3(0.13, 0.115, 0.10), grime * 0.7);
+	float scr = smoothstep(0.55, 0.75, v_scr * 0.75 + texture(noise_tex, fuv * vec2(0.9, 5.0)).g * 0.55); col = mix(col, vec3(0.10, 0.10, 0.105), scr * 0.75);
+	vec3 tr = trim_at(opos, onrm); col = mix(col, vec3(0.007), tr.r); col = mix(col, vec3(0.42, 0.008, 0.006), tr.b); col *= 1.0 - 0.9 * tr.g;
+	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 rd = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float m = metallic * (1.0 - grime) * (1.0 - max(tr.r, tr.b)) * (1.0 - tr.g);
+	v_sun = sun_static(wp, wn); v_base = vec4(col, m); v_brough = mix(roughness, 0.85, grime);
+	ALBEDO = col * (1.0 - 0.75 * m); METALLIC = 0.0; SPECULAR = 0.5 * (1.0 - tr.g); ROUGHNESS = mix(mix(v_brough, mix(coat_rough, 0.35, grime), coat), 0.6, scr);
+	vec3 gE = gi_cube(wp, wn) * ao; IRRADIANCE = vec4(gE, 1.0);
+	float occ = mix(0.35, 1.0, ao) * (1.0 - 0.85 * tr.g); vec3 rf = gi_reflect(rd, mix(v_brough, 0.02, coat)); RADIANCE = vec4(rf * occ, 1.0);
+	float fc = coat * (0.04 + 0.96 * pow(1.0 - ndv, 5.0)); EMISSION = gi_reflect(rd, clamp(v_brough + 0.15, 0.0, 1.0)) * col * m * occ * (1.0 - fc) * 1.35;
 }
+#include "light.gdshaderinc"

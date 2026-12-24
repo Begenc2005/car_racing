@@ -12,7 +12,8 @@ func setup(lamps: Array, n: int, shadows: int) -> void:
 	pool.clear(); on.clear()
 	for i in n:
 		var s := SpotLight3D.new(); s.spot_range = 15.0; s.spot_angle = 62.0; s.spot_angle_attenuation = 1.1; s.spot_attenuation = 1.1; s.light_color = Color(1.0, 0.72, 0.44); s.light_energy = 0.0; s.light_specular = 2.2; s.light_volumetric_fog_energy = 2.6; s.light_size = 0.12; s.shadow_enabled = i < shadows; s.shadow_blur = 1.4; s.rotation.x = -PI * 0.5; s.light_bake_mode = Light3D.BAKE_DISABLED; s.visible = false; add_child(s); pool.append(s)
-func _process(dt: float) -> void:
+func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("lamp_lights.f", t0_)
+func _frame(dt: float) -> void:
 	if pool.is_empty() or not visible: return
 	tick += 1; var cam := get_viewport().get_camera_3d(); if cam == null: return
 	if tick % 6 == 0:

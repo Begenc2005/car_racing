@@ -10,7 +10,8 @@ func cycle() -> void:
 	if mode == M.COCKPIT and not v.vis.has_interior: mode = M.CHASE
 	snap()
 func punch(a: float) -> void: shake = maxf(shake, a)
-func _process(dt: float) -> void:
+func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("chase_cam.f", t0_)
+func _frame(dt: float) -> void:
 	if v == null or not v.is_inside_tree(): return
 	t += dt; var x := v.get_global_transform_interpolated(); var vel := v.linear_velocity; var s := vel.length(); shake = move_toward(shake, 0.0, dt * 2.2); var L: float = v.vis.meta.size[1]; var Hh: float = v.vis.meta.size[2]; var fwd := -x.basis.z
 	if special != "": _special(dt, x, L); return

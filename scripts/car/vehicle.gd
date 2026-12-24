@@ -90,7 +90,8 @@ func place(t: Transform3D, v := 0.0) -> void:
 	if auto_gear or ai:
 		while gear < spec.gears.size() and v / _r[2] * spec.gears[gear - 1] * spec.final * 9.549 > spec.red * 0.8: gear += 1
 
-func _physics_process(dt: float) -> void:
+func _physics_process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _phys(dt_); Prof.add("vehicle.p", t0_)
+func _phys(dt: float) -> void:
 	if spec.is_empty(): return
 	if linear_velocity.y > 12.0: linear_velocity.y = 12.0
 	if angular_velocity.length_squared() > 196.0: angular_velocity = angular_velocity.normalized() * 14.0
@@ -330,6 +331,7 @@ func _on_body(o: Node) -> void:
 			var imp := st.get_contact_impulse(i).length() / mass; var rel := (linear_velocity - st.get_contact_collider_velocity_at_position(i)).dot(st.get_contact_local_normal(i))
 			hit.emit(maxf(imp, absf(rel)), st.get_contact_collider_position(i), o); return
 
-func _process(dt: float) -> void:
+func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("vehicle.f", t0_)
+func _frame(dt: float) -> void:
 	if vis == null: return
-	vis.animate(dt, steer, omega, [comp[0], comp[1], comp[2], comp[3]])
+	vis.animate(dt, steer, omega, [comp[0], comp[1], comp[2], comp[3]]); vis.lean(dt, g_lat if grounded > 1 else 0.0, g_long if grounded > 1 else 0.0)

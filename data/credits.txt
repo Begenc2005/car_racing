@@ -14,13 +14,17 @@ Car models were found through the Objaverse archive (Allen Institute for AI) and
 [b]MATERIALS, HDR SKIES AND SCANNED PROPS[/b]
 Poly Haven (CC0) · ambientCG (CC0)
 
+[b]STREETS OF THE OLD TOWN[/b]
+House fronts, doors, shop windows and street details: "Amazon Lumberyard Bistro" by [b]Amazon Lumberyard[/b], Open Research Content Archive (ORCA), 2017 (CC BY 4.0). Cut into modules, simplified and relit for this game.
+developer.nvidia.com/orca/amazon-lumberyard-bistro
+
 [b]MUSIC[/b]
-Midnight Drive — congusbongus · Synth Wave — Pro Sensory · The Rush — tebruno99 · Backup Plan, Midnight Cruiser — Zane Little Music · A Flawless Getaway · Drum and Bass — bertsz · Cyberpunk Moonlight Sonata — Joth
-All from OpenGameArt.org (CC0)
+Redline · Kinetic · Carbon Fiber · Cyberpunk Renaissance · Brazilian Street Fight · Neon Underworld · Flash Point · Code Switch · Neon Drive · Feel The Pulse · The Sound Consumes — by [b]Punch Deck[/b] | soundcloud.com/punch-deck
+Stardust · DRIVE — by [b]Alex-Productions[/b] | onsound.eu
+Music promoted by www.free-stock-music.com. Creative Commons / Attribution 3.0 Unported (CC BY 3.0), creativecommons.org/licenses/by/3.0/deed.en_US. Loudness adjusted.
 
 [b]SOUND EFFECTS[/b]
-Freesound.org contributors (CC0): 481668, 76805, 592388, 237375, 332057, 321482, 385939, 805170, 679176, 325506, 812685, 404333, 629324, 394160, 640020, 391650, 348076, 728224, 571322, 676854
-Engine sounds are synthesised for this game.
+Engines are cut from real recordings. Freesound.org contributors (CC0): 183654, 496171, 438069, 177185, 241083, 585215, 651534, 457560, 112075, 273334, 797835, 490166, 563138, 481668, 76805, 592388, 237375, 332057, 321482, 385939, 805170, 679176, 325506, 812685, 404333, 629324, 394160, 640020, 391650, 348076, 728224, 571322, 676854
 
 [b]FONTS[/b]
 Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License)
@@ -28,6 +32,8 @@ Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License)
 [b]ENGINE[/b]
 Godot Engine — © 2014–present Godot Engine contributors, © 2007–2014 Juan Linietsky, Ariel Manzur (MIT licence)
 Physics: Jolt Physics — © Jorrit Rouwe (MIT licence)
+
+Baked light: Intel Embree (Apache 2.0, used offline) · mesh simplification: meshoptimizer by Arseny Kapoulkine (MIT licence, used offline)
 
 [b]CC BY 4.0[/b]: creativecommons.org/licenses/by/4.0
 

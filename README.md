@@ -11,8 +11,10 @@
 
 Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje için yapıldı. Godot 4.7 ile çalışır.
 
-- 8 detaylı araba, renk / kaplama / jant seçimi, 4 yükseltme
-- Canlı bir şehir: 574 bina, 18 km yol, trafik, sinyaller, köprü, dağ tüneli, sahil
+- 8 detaylı araba, renk / kaplama / jant seçimi, 4 yükseltme, plaka, göçük ve çizik
+- Canlı bir şehir: 574 bina, 824 ayrıntılı bina cephesi, 18 km yol, trafik, sinyaller, köprü, dağ tüneli, sahil, kuşlar, zeplin
+- Yol izlemeyle önceden hesaplanmış ışık, bütün parkur için gerçek güneş gölgeleri, yağmurda yere vuran vitrin ve lamba yansımaları
+- Gerçek motor kayıtları ve 13 parçalık müzik listesi
 - 6 parkur, iki yönde; Kariyer (25 etkinlik), Hızlı Yarış, Serbest Sürüş
 - Modlar: Yarış, Eleme, Zamana Karşı, Drift, Nakavt
 - Arcade veya Simülasyon sürüşü: Magic Formula lastik modeli, süspansiyon, diferansiyel, ABS / TCS / ESC
@@ -35,7 +37,7 @@ Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje
 
 ## Kaynaktan derlemek
 
-Godot 4.7.2 ile projeyi aç, `Project > Export > Windows Desktop`. Şehir `generator/` içindeki Python betikleriyle üretildi; hazır hâli `world/` klasöründe.
+Godot 4.7.2 ile projeyi aç, `Project > Export > Windows Desktop`. İki dosya (`world/fronts.tex`, `world/gi/*.gi`) hazır pişirilmiş ışık ve cephe dokularıdır, silme. Şehir `generator/` içindeki Python betikleriyle üretildi; hazır hâli `world/` klasöründe.
 
 ---
 

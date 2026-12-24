@@ -1,7 +1,7 @@
 import numpy as np,pickle,json,struct
 S=pickle.load(open('stage2.pkl','rb')); M=S['M']; O='/home/claude/game/build_src/'
 for k in list(M):
-    if k[0]=='glass0': M[k]['c'][:,3]=np.clip(M[('glass1',k[1])]['c'][:,3]*1.25,0,1)
+    if k[0]=='glass0' and ('glass1',k[1]) in M and len(M[('glass1',k[1])]['c'])==len(M[k]['c']): M[k]['c'][:,3]=np.clip(M[('glass1',k[1])]['c'][:,3]*1.25,0,1)
     if k[0]=='terrain':
         p=M[k]['p']; 
 f=open(O+'city.bin','wb'); man=[]
@@ -23,3 +23,5 @@ D=defaultdict(list)
 for q in S['inst']: D[q[0]].append([round(float(v),3) for v in q[1:]])
 json.dump(dict(inst=D,cars=[[c[0]]+[round(float(v),3) for v in c[1:]] for c in S['park_cars']],water=[[np.round(w[0],2).tolist(),w[1]] for w in S['WATER']],lamps=[[round(float(v),2) for v in l] for l in S['lamps']]),open('/home/claude/game/data/instances.json','w'))
 
+
+json.dump([[int(b[0])]+[round(float(v),4) for v in b[1:]] for b in S['BIS']],open('/home/claude/game/data/fronts.json','w'),separators=(',',':')); print('fronts',len(S['BIS']))

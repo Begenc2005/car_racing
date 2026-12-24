@@ -18,5 +18,5 @@ from collections import Counter
 cnt=Counter(); 
 for (nm,k),g_ in M.items(): cnt[nm]+=len(g_['i'])
 print('tris',dict(cnt)); print('verts',sum(len(g_['p']) for g_ in M.values()))
-pickle.dump(dict(M=M,inst=inst,park_cars=park_cars,lamps=lamps,footprints=footprints,WATER=WATER,SIG=SIG),open('/home/claude/city/stage1.pkl','wb'))
+pickle.dump(dict(M=M,inst=inst,park_cars=park_cars,lamps=lamps,footprints=footprints,WATER=WATER,SIG=SIG,BIS=BIS),open('/home/claude/city/stage1.pkl','wb'))
 print('stage1',time.process_time())

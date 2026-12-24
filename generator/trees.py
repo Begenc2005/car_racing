@@ -47,12 +47,8 @@ def needles(S=512):
                 c=p+(q-p)*k/n; g=rng.uniform(.6,1.2)
                 for s2 in(-1,1): b=a+s2*.75; e=c+np.array([math.cos(b),math.sin(b)])*rng.uniform(12,19); cv2.line(img,tuple(c.astype(int)),tuple(e.astype(int)),(.07*g,.19*g,.11*g,1),2,cv2.LINE_AA)
     img[...,:3]=np.where(img[...,3:]>.02,img[...,:3]/np.maximum(img[...,3:],.02),np.array([.045,.12,.07])); return img
-L24,L23=leaves('LeafSet024'),leaves('LeafSet023'); print(len(L24),len(L23))
-at=np.zeros((1024,1024,4),np.float32); at[:512,:512]=cluster(L24); at[:512,512:]=cluster(L23,size=(40,66)); at[512:,:512]=frond(); at[512:,512:]=needles()
-at[...,3]=np.clip(at[...,3]*1.15,0,1); cv2.imwrite('/home/claude/game/assets/tex/leaves.png',(np.clip(at,0,1)*255).astype(np.uint8))
-bk=cv2.imread(glob.glob(A+'Bark012_1K-JPG/*_Color.jpg')[0]); cv2.imwrite('/home/claude/game/assets/tex/bark.jpg',cv2.resize(bk,(512,512),interpolation=cv2.INTER_AREA))
 # ---- geometry
-R={'A':(0,0),'B':(.5,0),'P':(0,.5),'N':(.5,.5)}
+R={'A':[(i*.25,0) for i in range(4)],'B':[(i*.25,.25) for i in range(4)],'P':(0,.75),'N':(.25,.75),'F':[(0,.5),(.25,.5)]}; CW=.25
 class T:
     def __init__(s): s.p=[];s.n=[];s.u=[];s.c=[];s.i=[]
     def add(s,p,n,u,c,i): k=len(s.p); s.p+=list(p); s.n+=list(n); s.u+=list(u); s.c+=list(c); s.i+=[[a+k for a in t] for t in i]
@@ -71,17 +67,39 @@ class T:
         s.add(P,N,U,C,I)
     def out(s): return dict(p=np.array(s.p,'<f4'),n=np.array(s.n,'<f4'),u=np.array(s.u,'<f4'),c=np.array(s.c,'<f4'),i=np.array(s.i,'<i4'))
 def nz(v): return v/max(np.linalg.norm(v),1e-6)
-def broad(seed,rect,H=8.5,cr=(2.9,2.6),trunk=2.7,cards=95,cs=2.1,lod=0):
-    r=np.random.default_rng(seed); t=T(); cen=np.array([0,trunk+cr[1]*.95,0]); tr=.17*H/8.5
-    p=np.zeros(3); q=np.array([r.normal(0,.12),trunk,r.normal(0,.12)]); t.tube(p+[0,-.3,0],q,tr*1.25,tr*.8,8 if lod==0 else 5,.75,.55)
-    for k in range(6 if lod==0 else 3):
-        a=k*2.4+r.uniform(0,.6); e=cen+np.array([math.cos(a)*cr[0]*.62,r.uniform(-.1,.55)*cr[1],math.sin(a)*cr[0]*.62]); m=(q+e)/2+np.array([0,.3,0]); t.tube(q,m,tr*.5,tr*.3,5 if lod==0 else 3,.5,.4,.1,.4); 
-        if lod==0: t.tube(m,e,tr*.3,.02,4,.4,.4,.4,.7)
-    n=cards if lod==0 else cards//4; sc=1. if lod==0 else 1.75
-    for k in range(n):
-        z=1-2*(k+.5)/n; ph=k*2.39996+r.uniform(-.3,.3); rr=math.sqrt(1-z*z); d=np.array([math.cos(ph)*rr,z,math.sin(ph)*rr]); f=r.uniform(.45,.95)**.6; lump=1+.16*math.sin(ph*3+z*5)
-        c=cen+d*np.array([cr[0],cr[1],cr[0]])*f*lump; o=nz(d+np.array([0,.25,0])); up=nz(d*.75+np.array([0,.45,0])+r.normal(0,.35,3)); ri=nz(np.cross(up,nz(d+r.normal(0,.5,3)))); s_=cs*sc*r.uniform(.8,1.2)
-        ao=np.clip(.30+.55*f*(.55+.45*(d[1]*.5+.5))+.2*d[1],.12,1); t.card(c-up*s_*.5,up,ri,s_,s_,rect,nz(o+r.normal(0,.12,3)),ao,.9)
+def leafcard(t,c,up,ri,w,h,rect,cen,ao,wind,r,seg=2,cup=.22):
+    """a real branch photograph on a cupped card, shaded by the lump it belongs to"""
+    u0,v0=rect; fl=r.random()<.5; nn=nz(np.cross(ri,up)); out=nz(c-cen); 
+    if np.dot(nn,out)<0: nn=-nn
+    P=[];N=[];U=[];C=[];I=[]; k=seg+1
+    for j in range(k):
+        for i in range(k):
+            a,b=i/seg-.5,j/seg-.5; q=c+ri*a*w+up*b*h-nn*cup*w*(a*a+b*b)*2; P.append(q); N.append(nz(nz(q-cen)*1.0+nn*.12+np.array([0,.22,0]))); ua=(1-i/seg) if fl else i/seg; U.append((u0+CW*(.004+.992*ua),v0+CW*(.004+.992*(1-j/seg)))); C.append((1,ao*(.82+.18*j/seg),wind*(.6+.4*j/seg),1))
+    for j in range(seg):
+        for i in range(seg): q=j*k+i; I+=[(q,q+1,q+k+1),(q,q+k+1,q+k)]
+    t.add(P,N,U,C,I)
+def limb(t,pts,r0,r1,seg,ao=.6,w0=0,w1=.4):
+    n=len(pts)-1
+    for k in range(n): f0,f1=k/n,(k+1)/n; t.tube(pts[k],pts[k+1],r0+(r1-r0)*f0,r0+(r1-r0)*f1,seg,ao,ao*.9,w0+(w1-w0)*f0,w0+(w1-w0)*f1)
+def broad(seed,rects,H=8.8,cr=(2.9,2.7),trunk=2.7,blobs=13,per=11,cs=1.75,lod=0):
+    r=np.random.default_rng(seed); t=T(); cen=np.array([0,trunk+cr[1]*.92,0]); tr=.15*H/8.8; bend=r.normal(0,.16,3); bend[1]=0
+    base=[np.array([0,-.3,0]),np.array([0,.25,0]),bend*.5+[0,trunk*.55,0],bend+[0,trunk,0],bend*1.3+[0,trunk+cr[1]*.75,0]]
+    limb(t,base[:2],tr*1.75,tr*1.12,9 if lod==0 else 5,.6); limb(t,base[1:],tr*1.12,tr*.45,9 if lod==0 else 5,.75,0,.2)
+    bl=[]
+    for k in range(blobs):
+        z=.95-1.55*((k+.5)/blobs); ph=k*2.39996+r.uniform(-.45,.45); rr=math.sqrt(max(1-z*z,.05)); d=np.array([math.cos(ph)*rr,z,math.sin(ph)*rr]); bl.append((cen+d*np.array([cr[0],cr[1],cr[0]])*r.uniform(.46,.86),d,r.uniform(.78,1.22)))
+    for k,(c,d,bs_) in enumerate(bl):
+        if lod and k%2: continue
+        s0=base[2+k%2]*(1-.5)+base[3]*.5 if d[1]<.2 else base[3+(k%2)]; m=(s0+c)/2+np.array([0,-.12+.25*abs(d[0]),0])+r.normal(0,.12,3); limb(t,[s0,m,c],tr*.42,.018,5 if lod==0 else 3,.45,.1,.6)
+    pr=per if lod==0 else max(int(per*.42),4); sc=1. if lod==0 else 1.42
+    for k,(c,d,bs_) in enumerate(bl):
+        br=cr[0]*r.uniform(.34,.46)*bs_
+        for j in range(pr):
+            z=1-2*(j+.5)/pr; ph=j*2.39996+k; rr=math.sqrt(1-z*z); e=np.array([math.cos(ph)*rr,z*.85,math.sin(ph)*rr]); q=c+e*br*r.uniform(.45,.95); o=nz(e+d*.5); up=nz(np.array([0,1,0])*.9+o*.35+r.normal(0,.42,3)); nn=nz(o+r.normal(0,.55,3)); ri=nz(np.cross(up,nn)); up=nz(np.cross(nn,ri)); s_=cs*sc*r.uniform(.72,1.08)*(.88+.12*bs_)
+            dep=np.linalg.norm((q-cen)/np.array([cr[0],cr[1],cr[0]])); ao=np.clip(.10+.66*np.clip(dep-.22,0,1)+.22*(e[1]*.5+.5)+.16*d[1],.08,1); leafcard(t,q,up,ri,s_,s_,rects[r.integers(4)],c*.45+cen*.55,ao,.9,r,2 if lod==0 else 1)
+        # loose sprays reaching out of the crown: they break the round outline
+        for j in range(2 if lod==0 else 1):
+            o=nz(d*.8+r.normal(0,.55,3)+np.array([0,.12,0])); q=c+o*br*r.uniform(.82,1.12); up=nz(o*.9+np.array([0,.35,0])+r.normal(0,.2,3)); nn=nz(np.cross(up,r.normal(0,1,3))); ri=nz(np.cross(up,nn)); s_=cs*r.uniform(.46,.66)*(1 if lod==0 else 1.5); leafcard(t,q,up,ri,s_,s_,rects[r.integers(4)],c,.92,1.,r,1)
     return t.out()
 def palm(seed,lod=0):
     r=np.random.default_rng(seed); t=T(); H=8.2; p=np.zeros(3); lean=np.array([r.uniform(-.5,.5),0,r.uniform(-.5,.5)]); sg=6 if lod==0 else 2
@@ -91,27 +109,63 @@ def palm(seed,lod=0):
         f0=k/n; a=k*2.39996+r.uniform(-.12,.12); el=1.28-1.95*f0**1.05+r.uniform(-.1,.1); L=r.uniform(2.9,3.6)*(1-.12*f0); u0,v0=R['P']; P=[];N=[];U=[];C=[];I=[]; m=6 if lod==0 else 3; q=top+np.array([math.cos(a)*.1,.05-.25*f0,math.sin(a)*.1]); e=el; tw=r.uniform(-.35,.35)
         for j in range(m+1):
             f=j/m; d=np.array([math.cos(a)*math.cos(e),math.sin(e),math.sin(a)*math.cos(e)]); ri=nz(np.cross(d,[0,1,0])); up=np.cross(ri,d); ri=ri*math.cos(tw*f)+up*math.sin(tw*f); w=.60*(1 if lod==0 else 1.45); fold=.30+.35*f
-            for s_ in(-1,0,1): P.append(q+ri*w*s_*math.cos(fold)-np.cross(ri,d)*w*abs(s_)*math.sin(fold)); N.append(nz(np.cross(ri,d)*.7+np.array([0,.6,0])+d*.25+ri*s_*.45)); U.append((u0+.5*f*.985+.003,v0+.25+.243*s_)); C.append((1,np.clip(1.0-.62*f0+.12*f,.2,1),.35+.65*f,1))
+            for s_ in(-1,0,1): P.append(q+ri*w*s_*math.cos(fold)-np.cross(ri,d)*w*abs(s_)*math.sin(fold)); N.append(nz(np.cross(ri,d)*.7+np.array([0,.6,0])+d*.25+ri*s_*.45)); U.append((u0+CW*(f*.985+.006),v0+CW*(.5+.486*s_))); C.append((1,np.clip(1.0-.62*f0+.12*f,.2,1),.35+.65*f,1))
             q=q+d*L/m; e-=(1.25+.35*math.cos(el))*(.35+f)/m*1.05
         for j in range(m):
             for s_ in(0,1): b=j*3+s_; I+=[(b,b+1,b+4),(b,b+4,b+3)]
         t.add(P,N,U,C,I)
     return t.out()
 def pine(seed,lod=0):
-    r=np.random.default_rng(seed); t=T(); H=13.; t.tube([0,-.4,0],[0,H*.97,0],.24,.03,6 if lod==0 else 4,.5,.7,0,.5); n=128 if lod==0 else 40; u0,v0=R['N']
+    r=np.random.default_rng(seed); t=T(); H=13.; t.tube([0,-.4,0],[0,H*.97,0],.24,.03,6 if lod==0 else 4,.5,.7,0,.5); n=128 if lod==0 else 40; 
     for k in range(n):
         f=(k+.5)/n; y=1.6+(H-1.4)*f; L=(3.1*(1-f)**.8+.45)*r.uniform(.85,1.1)*(1 if lod==0 else 1.15); a=k*2.39996; el=.25*f-.18; d=np.array([math.cos(a)*math.cos(el),math.sin(el),math.sin(a)*math.cos(el)]); ri=nz(np.cross(d,[0,1,0])); w=L*(.80 if lod==0 else 1.15); P=[];N=[];U=[];C=[];I=[]
+        u0,v0=R['F'][k%2]
         for j in range(3):
             g=j/2; q=np.array([0,y,0])+d*L*g+np.array([0,-.55*g*g*L*.42,0])
-            for s_ in(-1,1): P.append(q+ri*w*s_*.5*(1)); N.append(nz(np.array([0,.7,0])+d*.8)); U.append((u0+.5*g*.99+.004,v0+.25+.235*s_)); C.append((1,np.clip(.25+.6*g+.2*f,0,1),.4+.6*g,1))
+            for s_ in(-1,1): P.append(q+ri*w*s_*.5*(1)); N.append(nz(np.array([0,.7,0])+d*.8)); U.append((u0+CW*(.5+.49*s_),v0+CW*(1-g*.99-.005))); C.append((1,np.clip(.25+.6*g+.2*f,0,1),.4+.6*g,1))
         for j in range(2): b=j*2; I+=[(b,b+1,b+3),(b,b+3,b+2)]
         t.add(P,N,U,C,I)
     return t.out()
-G={'treeA':[broad(1,R['A'],lod=l) for l in(0,1)],'treeB':[broad(2,R['B'],9.5,(2.4,3.3),2.8,95,2.0,lod=l) for l in(0,1)],'treeC':[broad(3,R['A'],10.5,(4.0,3.3),2.9,120,2.6,lod=l) for l in(0,1)],'palm':[palm(4,l) for l in(0,1)],'pine':[pine(5,l) for l in(0,1)]}
+G={'treeA':[broad(1,R['A'],lod=l,blobs=16,per=10,cs=1.72) for l in(0,1)],'treeB':[broad(2,R['B'],9.6,(2.6,3.3),2.8,17,10,1.75,lod=l) for l in(0,1)],'treeC':[broad(3,R['A'],10.8,(3.9,3.4),2.9,22,11,1.95,lod=l) for l in(0,1)],'palm':[palm(4,l) for l in(0,1)],'pine':[pine(5,l) for l in(0,1)]}
+# IMPOSTORS: distant trees are two crossed photographs of the real mesh
+IMPT=['treeA','treeB','treeC','palm','pine']
+def impostors():
+    from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
+    lv=cv2.imread('/home/claude/game/assets/tex/leaves.png',-1)[...,[2,1,0,3]]; ld=cv2.imread('/home/claude/game/assets/tex/leaves_d.png',-1)[...,2::-1]; S=512; out=np.zeros((2*S,5*S,4),np.uint8); od=np.zeros((2*S,5*S,3),np.uint8); od[...]=[128,128,255]; ext={}
+    lin_=(lv[...,:3]/255.)**2.2; H_,W_=lv.shape[:2]
+    for t,k in enumerate(IMPT):
+        g=G[k][0]; p=g['p'].astype(float); I=g['i']; R_=np.abs(p[:,[0,2]]).max()*1.02; Y0=0.; Y1=p[:,1].max()*1.01; ext[k]=(R_,Y1)
+        for vw in(0,1):
+            d_=np.array([0,0,-1.]) if vw==0 else np.array([-1.,0,0]); rt=np.array([1.,0,0]) if vw==0 else np.array([0,0,-1.]); SS=3; n=S*SS; X,Y=np.meshgrid(((np.arange(n)+.5)/n*2-1)*R_,Y1-(np.arange(n)+.5)/n*(Y1-Y0)); O=(X.reshape(-1,1)*rt+Y.reshape(-1,1)*np.array([0,1.,0])-d_*30); sc=rtcs.EmbreeScene(); TriangleMesh(sc,p[I].astype(np.float32)); act=np.arange(len(O)); o=O.astype(np.float32).copy(); acc=np.zeros((len(O),7),np.float32)
+            for it in range(14):
+                r=sc.run(o[act],np.tile(d_.astype(np.float32),(len(act),1)),output=1); h=r['primID']; ok=h>=0; act=act[ok]; 
+                if not len(act): break
+                h=h[ok]; b=np.stack([1-r['u'][ok]-r['v'][ok],r['u'][ok],r['v'][ok]],1); tf=r['tfar'][ok]; tri=I[h]; at=lambda a:(a[tri]*b[...,None]).sum(1); uv=at(g['u']); c=at(g['c']); N=at(g['n']); leaf=c[:,0]>.5
+                px=np.clip((uv[:,0]*W_).astype(int),0,W_-1); py=np.clip((uv[:,1]*H_).astype(int),0,H_-1); a=np.where(leaf,lv[py,px,3]/255.,1.); hit=a>.42; q=act[hit]; col=np.where(leaf[:,None],lin_[py,px],np.array([.085,.066,.05])); dd=ld[py,px]/255.
+                NN=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-6); acc[q,:3]=col[hit]; acc[q,3]=1; acc[q,4]=(NN@rt)[hit]*.55+np.where(leaf,dd[:,0]*2-1,0)[hit]*.45; acc[q,5]=NN[hit,1]*.55+np.where(leaf,dd[:,1]*2-1,0)[hit]*.45; acc[q,6]=(c[:,1]*np.where(leaf,dd[:,2]*.6+.4,1))[hit]
+                g_=~hit; o[act[g_]]+=d_.astype(np.float32)*(tf[g_]+3e-3)[:,None]; act=act[g_]
+                if not len(act): break
+            im=acc.reshape(S,SS,S,SS,7).mean((1,3)); al=im[...,3:4]; im[...,:3]/=np.maximum(al,1e-3); im[...,4:]/=np.maximum(al,1e-3); w=(al[...,0]>.2).astype(np.float32); c=np.dstack([im[...,:3],im[...,4:]])
+            for kk in(3,9,27,81): bl=cv2.blur(c[...,:4]*w[...,None],(kk,kk)); b2=cv2.blur(c[...,4:]*w[...,None],(kk,kk)); q=cv2.blur(w,(kk,kk)); f_=(w<.5)&(q>1e-3); v=np.dstack([bl,b2])/np.maximum(q,1e-3)[...,None]; c[f_]=v[f_]; w=np.where(f_,1,w)
+            out[vw*S:(vw+1)*S,t*S:(t+1)*S,:3]=(np.clip(c[...,:3],0,1)**(1/2.2)*255+.5)[...,::-1]; out[vw*S:(vw+1)*S,t*S:(t+1)*S,3]=np.clip(al[...,0]*1.15,0,1)*255; od[vw*S:(vw+1)*S,t*S:(t+1)*S]=(np.clip(np.dstack([c[...,5],c[...,4]*.5+.5,c[...,3]*.5+.5]),0,1)*255+.5)[...]
+    cv2.imwrite('/home/claude/game/assets/tex/trees_far.png',out); cv2.imwrite('/home/claude/game/assets/tex/trees_far_d.png',od); return ext
+def cross(k,ext):
+    R_,Y1=ext[k]; t=IMPT.index(k); P=[];N=[];U=[];C=[];I=[]
+    for vw in(0,1):
+        rt=np.array([1.,0,0]) if vw==0 else np.array([0,0,-1.]); m=2
+        for j in range(3):
+            for i in range(m+1):
+                f=i/m; y=[0,.45,1.][j]; P.append(rt*(f*2-1)*R_+np.array([0,y*Y1,0])); N.append(nz(rt*(f*2-1)*.9+np.array([0,[.05,.35,1.][j],0])+1e-4)); U.append((t/5+(.002+.996*f)/5,vw*.5+.5*(1-y)*.998)); C.append((1,[.55,.75,1.][j],.25*y,1))
+        b=vw*3*(m+1)
+        for j in range(2):
+            for i in range(m): q=b+j*(m+1)+i; I+=[(q,q+1,q+m+2),(q,q+m+2,q+m+1)]
+    pp=np.array(P,'<f4'); pl=(np.arange(len(pp))>=len(pp)//2)*1.; x=np.where(pl<.5,pp[:,0],-pp[:,2]); return dict(p=pp,n=np.array(N,'<f4'),u=np.array(U,'<f4'),c=np.array(C,'<f4'),i=np.array(I,'<i4'),w=np.stack([x,pl],1).astype('<f4'))
+EXT=impostors()
+for k in IMPT: G[k].append(cross(k,EXT))
 f=open('/home/claude/game/build_src/props.bin','wb'); man=[]
 def wr(name,lod,g,w=None):
     p=g['p']; ii=g['i'][:,[0,2,1]]; w=np.zeros((len(p),2),'<f4') if w is None else w; man.append(dict(name=name,lod=lod,off=f.tell(),nv=len(p),ni=ii.size)); [f.write(np.ascontiguousarray(x).tobytes()) for x in(p,g['n'],g['u'],w.astype('<f4'),g['c'],ii.astype('<i4'))]
 for k,v in G.items():
-    for l,g in enumerate(v): wr(k,l,g); print(k,l,len(g['i']))
+    for l,g in enumerate(v): wr(k,l,g,g.get('w')); print(k,l,len(g['i']))
 exec(open('/home/claude/city/props.py').read())
 f.close(); json.dump(man,open('/home/claude/game/build_src/props.json','w'))

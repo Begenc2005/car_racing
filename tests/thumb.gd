@@ -3,6 +3,7 @@ func _ready() -> void:
 	var cam := Camera3D.new(); add_child(cam); cam.current = true; var sr := Showroom.new(); add_child(sr); cam.environment = sr.env; get_viewport().msaa_3d = Viewport.MSAA_4X
 	sr.show_car("kestrel", {"paint": Color.RED, "finish": 0, "rims": Color.GRAY}); sr.auto = false; sr.lvl = 1.0; sr.mir.visible = false; sr.car.visible = false
 	for i in 12: await get_tree().process_frame; sr.camera(cam)
+	for i in 10: await get_tree().process_frame; sr.lvl = 1.0
 	for c in sr.get_children(): if c is VisualInstance3D and not (c is Light3D or c is ReflectionProbe): c.visible = false
 	sr.env.glow_enabled = false
 	for id in CarLibrary.ORDER:

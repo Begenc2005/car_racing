@@ -4,6 +4,7 @@ def fillg(P,Y,layer,colr,x,z,grid=None,colsink=None):
     poly=Polygon(P); 
     for mb in amb(x,z): fill(P,Y,mb,layer,colr)
     (colsink or COLW) and fill(P,Y,colsink or COLW,layer,colr)
+exec(open('/home/claude/city/bis.py').read())
 bldn=0; BH=[]
 def lot_edges(P,ring,others):
     st=set(); 
@@ -35,7 +36,7 @@ for b in blocks:
         elif z=='marina':
             q+=['tower',rng.uniform(34,80)] if rng.random()<.45 else ['modern',int(rng.integers(6,14))]
         elif z=='old': q+=['classic',int(rng.integers(3,6))]
-        else: q+=['classic',int(rng.integers(4,8))] if rng.random()<.6 else ['modern',int(rng.integers(5,10))]
+        else: q+=['classic',int(rng.integers(4,8))] if rng.random()<.82 else ['modern',int(rng.integers(5,10))]
     polys=[Polygon(q[0]).buffer(-.05) for q in L2]
     for k,q in enumerate(L2):
         p,st,kind,h=q; lv=[]; 
@@ -55,7 +56,10 @@ for b in blocks:
                     t=Point(*(m+n_*sg*.6))
                     if polys[k].contains(t): continue
                     for k2,q2 in enumerate(L2):
-                        if k2!=k and polys[k2].contains(t): party[i]=lvl+4.0+q2[3]*3.2 if q2[2]!='tower' else lvl+10
+                        if k2!=k and polys[k2].contains(t): party[i]=(lvl+17. if q2[2]=='classic' else lvl+4.0+q2[3]*3.2) if q2[2]!='tower' else lvl+10
+            if kind=='classic':
+                top=terrace(cx,p,st,party,rng,lvl,yb,ys_)
+                if top is not None: footprints.append((p,yb,top)); bldn+=1; continue
             stl=style_classic(rng) if kind=='classic' else style_modern(rng)
             if kind=='classic': stl['fh']=3.4
             top=midrise(cx,p,st,party,rng,lvl,yb,h,stl); footprints.append((p,yb,top))
