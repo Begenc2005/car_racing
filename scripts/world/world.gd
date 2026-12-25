@@ -192,7 +192,7 @@ func apply_quality(s: Dictionary) -> void:
 		if c is MultiMeshInstance3D and c.has_meta("sh"): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s.shadows >= 2 and int(c.get_meta("sh")) == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	props.tree_ranges(s.detail)
 	probe.visible = s.probe > 0; _pp = Vector3(1e9, 0, 0)
-	Props.car_lod = [0.6, 0.7, 1.0, 1.6][s.detail]; Props.car_far = [22.0, 34.0, 62.0, 130.0][s.detail]; CarVisual.far_d = [12.5, 18.0, 40.0, 90.0][s.detail]
+	Props.car_lod = [0.6, 0.7, 1.0, 1.6][s.detail]; Props.car_far = [30.0, 42.0, 75.0, 150.0][s.detail]; CarVisual.far_d = [12.5, 18.0, 40.0, 90.0][s.detail]
 	for mi in props.parked: Props.car_range(mi, [95.0, 150.0, 260.0, 520.0][s.detail]); mi.lod_bias = Props.car_lod
 	for c in traffic.cars: c.mi.lod_bias = Props.car_lod; Props.car_range(c.mi, 420.0)
 	var tm: float = [0.35, 0.6, 1.2, 2.6][s.detail]

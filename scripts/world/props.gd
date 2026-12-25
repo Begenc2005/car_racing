@@ -33,7 +33,7 @@ static func make_car(id: String, col: Color, blob := true) -> MeshInstance3D:
 	if tfar.has(id): var f := MeshInstance3D.new(); f.layers = 4; f.mesh = tfar[id]; f.material_override = tmat[id]; f.set_instance_shader_parameter("tint", col); f.name = "far"; mi.add_child(f)
 	if blob:
 		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(tmeta[id].size[0] + 1.4, tmeta[id].size[1] + 1.6); b.mesh = pm; b.material_override = tmat[id + "_s"]; b.position.y = 0.03; b.layers = 4; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.visibility_range_end = 90.0; mi.add_child(b)
-	return mi
+	car_range(mi, 420.0); return mi
 ## the light version of a traffic car takes over in the distance
 static func car_range(mi: MeshInstance3D, r: float) -> void:
 	var f: MeshInstance3D = mi.get_node_or_null("far")

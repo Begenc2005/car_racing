@@ -4,6 +4,7 @@ static var L: Array = []
 static func go(main: Node, idx: int, tod := "") -> void:
 	for c in L: if is_instance_valid(c): c.queue_free()
 	L = []; var tr = main.race.track; var k := 0
+	if OS.get_environment("TFAR") != "": Props.car_far = float(OS.get_environment("TFAR"))
 	for id in CarLibrary.ORDER:
 		var o: Dictionary = {"id": id, "paint": CarLibrary.CARS[id].paint, "finish": CarLibrary.CARS[id].finish, "rims": Color(0.62, 0.63, 0.65)}; var v := CarVisual.new(); main.world.add_child(v); v.setup(id, o); var x: Transform3D = tr.xf(idx + k * 3, 0.0, 0.0); v.global_transform = x; v.set_lights(true, 0.0, false, 0); L.append(v); k += 1
 static func cam(main: Node, i: int, yaw: float, pitch: float, dist: float, fov: float) -> void:
