@@ -1,15 +1,29 @@
 [b]3D CARS[/b]
-Falcone V10 — "Prototipo Speciale '95", Vulcan 71 — "American Muscle '71", Kestrel RS — "'07 Generic Coupe" by [b]DanielZhabotinsky[/b] (CC BY 4.0)
+Kestrel RS — "Generic Sport Sedan 2022 PL", Meltem GT — "Generic Sportscar PL" by [b]Pierre-Louis Baril[/b] (BlenderKit, Royalty Free)
+Vulcan R — "Muscle car" by [b]sadawn 322[/b] (BlenderKit, Royalty Free)
+Basilisk V12 — "Afsona – Modern Electric Vehicle", Falcone V10 — "Supercar Zudlic" by [b]gbarzu[/b] (CC BY 4.0)
+Akhal TK — "Selva Hypercar concept" by [b]maxhordin[/b] (CC BY 4.0)
+Nocturne E — "My Car Project" by [b]komoliddinobidov18[/b] (CC BY 4.0)
 Vesper GT — "Car Concept" by [b]Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets[/b], from an original by Unity Fan (CC BY 4.0)
-Solaris X — "Concept Car 039", Nocturne E — "Concept Car 040" by [b]unityfan777[/b] (CC BY 4.0)
+Solaris X — "Concept Car 039" by [b]unityfan777[/b] (CC BY 4.0)
 Sovereign — "Gourami – Luxury Saloon" by [b]ministephen[/b] (CC BY 4.0)
-Basilisk V12 — "Fictional supercar – V12 Goblin" by [b]ollitei[/b] (CC BY 4.0)
 
 [b]CITY TRAFFIC[/b]
-Generic sedan 2010, Modern Hatchback, Generic SUV, City Compact '95, 80s midsize sedan, Old Taxicab, 80s police car, Light Commercial Truck '07, Light Box Truck, 90s light pickup, Generic sedan 1983 by [b]DanielZhabotinsky[/b] (CC BY 4.0)
-Generic Town Bus by [b]own.guest[/b] (CC BY 4.0)
+Generic sedan 2010, Modern Hatchback, City Compact '95, 80s midsize sedan, Old Taxicab, 80s police car, 80s ambulance, van, wagon, pickup, Light Commercial Truck '07, Light Box Truck, 90s light pickup, Generic sedan 1983 by [b]DanielZhabotinsky[/b] (CC BY 4.0)
+Generic SUV by [b]1d_inc[/b] (CC BY 4.0) · Generic Town Bus by [b]own.guest[/b] (CC BY 4.0)
 
-Car models were found through the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.
+[b]TREES[/b]
+Ahorn tree by [b]Blendkit Community[/b] · Palm Tree Medium Dense by [b]Amanpreet Bajwa[/b] (BlenderKit, CC0) · Jacaranda and Fir by [b]Poly Haven[/b] (CC0)
+
+[b]HARBOUR[/b]
+Yacht, Sailboat by [b]sergeif[/b] · Small Yacht by [b]miguelangelo2k[/b] · ZEFIRO, Crustacea Cape cod by [b]angeloraffaelecatalano[/b] · Fishing Boat by [b]masterjack20[/b] · Fishing Boat by [b]gozdemrl[/b] · Sailboat by [b]YevheniiDubiaha[/b] · Reykjanes Lighthouse by [b]visitreykjanes[/b] (CC BY 4.0)
+
+[b]STREET FURNITURE[/b]
+Bus stop, Street stall by [b]victorhugohc[/b] · Ice Cream Cart by [b]tylerlherring[/b] · Public Phone Booth by [b]BlayneIgnasiak[/b] · Yellow bicycle by [b]volkovatatyana[/b] · CC0 Bicycle Stand 4 by [b]plaggy[/b] · Electric scooter by [b]matias.prestamo[/b] · Patio Umbrella by [b]k3v1nc0[/b] · Beach chair by [b]yacobverse[/b] · Clock Street Lamp by [b]gozdemrl[/b] · Garden Urn by [b]longtail[/b] · Parking Meter by [b]ArcherSterling[/b] · dumpster by [b]YJ_[/b] · Street Bollard by [b]FameProductions[/b] · Viva Balloon by [b]KevinAz61[/b] (CC BY 4.0)
+Equestrian statue by [b]norgeotloic[/b] · Lion Crushing a Serpent by [b]rigsters[/b] (CC BY 4.0)
+Blue Bicycle by [b]Salman Ramezani[/b] · Digital Billboard by [b]Seatla Morake[/b] · Street sign by [b]Nik Kottmann[/b] (BlenderKit, CC0)
+
+Models were found through BlenderKit, Poly Haven, the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.
 
 [b]MATERIALS, HDR SKIES AND SCANNED PROPS[/b]
 Poly Haven (CC0) · ambientCG (CC0)

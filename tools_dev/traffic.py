@@ -8,8 +8,10 @@ CFG={
  'compact95':('122a22d2',3.80,'-X'),'sedan80':('e2678da9',4.95,'-X'),'taxi':('9e8f92a2',5.0,'-X'),
  'police':('61766c1e',5.05,'-X'),'boxtruck':('3be03b6a',6.6,'-X'),'boxpickup':('cbc508a5',6.3,'+X'),
  'pickup':('6c48c94b',5.05,'-X'),'sedan83':('eea27638',4.4,'-X'),'bus':('14fe03d7',11.8,'+X'),
+ 'suvhd':('suvhd',4.62,'-X'),'van':('09d718',5.35,'-X'),'wagon':('aa0bec',4.98,'-X'),'sedan86':('5c17c5',4.42,'-X'),'ambulance':('2856dd',5.6,'-X'),'pickup2':('ca1962',5.1,'-X'),
 }
-FIXED={'taxi','police','bus'} # textured livery: no tint
+DEC={'suvhd':34000}
+FIXED={'taxi','police','bus','ambulance'} # textured livery: no tint
 RES=2048
 which=sys.argv[sys.argv.index('--')+1:] or list(CFG)
 def sock_img(m,name):
@@ -76,6 +78,7 @@ for cid in which:
         n=m.name.lower()
         if re.search(r'light|riverside88|krmlgtbdy',n): k='light'
         elif 'glass' in n and 'rim' not in n: k='glass'
+        elif n=='body_secondary' or n=='body_secondary_0': k='tex'
         elif re.search(r'^(body|bodycolor|solar_body|dust_body|bodycolour)',n) or n in('body',): k='paint'
         else: k='tex'
         if cid in FIXED and k=='paint': k='tex'
@@ -118,6 +121,9 @@ for cid in which:
         if not vis: kill.append(p.index)
     import bmesh
     bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.faces[i] for i in kill],context='FACES'); bm.to_mesh(me); bm.free()
+    if cid in DEC:
+        n_=sum(len(p.vertices)-2 for p in me.polygons); so_=bpy.data.objects.new('s_',me.copy()); sc.collection.objects.link(so_); bpy.context.view_layer.objects.active=bo; bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0003); bm.to_mesh(me); bm.free()
+        md=bo.modifiers.new('d','DECIMATE'); md.ratio=DEC[cid]/n_; bpy.ops.object.modifier_apply(modifier='d'); md=bo.modifiers.new('t','DATA_TRANSFER'); md.object=so_; md.use_loop_data=True; md.data_types_loops={'CUSTOM_NORMAL'}; md.loop_mapping='POLYINTERP_NEAREST'; bpy.ops.object.modifier_apply(modifier='t'); bpy.data.objects.remove(so_); me=bo.data; print('DECIM',n_,len(me.polygons))
     nb=len(me.polygons)
     wo=join(wheels,'wheels'); wm=wo.data
     # split wheels per quadrant
@@ -134,6 +140,7 @@ for cid in which:
     c=info['RL'][0]; wm.transform(Matrix.Translation(Vector((-c[0],-c[1],-c[2]))))
     nt_=sum(len(p.vertices)-2 for p in wm.polygons)
     if nt_>2200:
+        if cid in DEC: bm=bmesh.new(); bm.from_mesh(wm); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0004); bm.to_mesh(wm); bm.free(); nt_*=.55
         md=wo.modifiers.new('d','DECIMATE'); md.ratio=1800/nt_; bpy.context.view_layer.objects.active=wo; bpy.ops.object.modifier_apply(modifier='d'); wm=wo.data
     # unwrap both together
     objs=[bo,wo]

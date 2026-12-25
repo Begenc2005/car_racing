@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "lit.gdshaderinc"
+#include "paving.gdshaderinc"
 uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray nrm : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray orm : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -27,6 +28,7 @@ void fragment() {
 		c *= mix(0.80, 1.14, m.r);
 		float streak = texture(noise_tex, vec2((wpos.x + wpos.z) * 0.19, wpos.y * 0.016)).g;
 		c *= 1.0 - wall * 0.30 * smoothstep(0.52, 0.85, streak);
+		if (L == 17.0 && ny > 0.72) { float jn; c = paving(c, wpos.xz, texture(noise_tex, wpos.xz * 0.043).rgb, jn); }
 		float ao = COLOR.a;
 		c *= mix(0.80, 1.0, smoothstep(0.0, 0.55, ao));
 		if (L == 21.0) { vec3 g2 = texture(noise_tex, wpos.xz * 0.071).rgb; vec3 g3 = texture(alb, vec3(muv.yx * 0.37 + 0.21, L)).rgb; float stripe = smoothstep(-0.25, 0.25, sin((wpos.x * 0.8 + wpos.z * 0.6) * 1.35)); c = mix(c, g3, 0.4) * mix(vec3(0.78, 0.70, 0.52), vec3(0.50, 0.62, 0.42), smoothstep(0.25, 0.7, m.b)) * mix(0.72, 1.12, g2.g) * mix(0.90, 1.06, stripe) * vec3(0.60, 0.62, 0.55); }

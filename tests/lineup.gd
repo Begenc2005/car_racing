@@ -9,3 +9,9 @@ static func go(main: Node, idx: int, tod := "") -> void:
 static func cam(main: Node, i: int, yaw: float, pitch: float, dist: float, fov: float) -> void:
 	var c: Camera3D = main.cam; main.hud.visible = false; main.get_tree().paused = true; c.process_mode = Node.PROCESS_MODE_DISABLED; main.set_process(false)
 	var x: Transform3D = L[i].global_transform; var t := x.origin + Vector3.UP * 0.55; var b := x.basis.rotated(Vector3.UP, deg_to_rad(yaw)); c.global_position = t + b * Vector3(0, sin(deg_to_rad(pitch)), cos(deg_to_rad(pitch))) * dist; c.look_at(t, Vector3.UP); c.fov = fov; c.h_offset = 0.0; main.mb.strength = 0.0; main.world.follow = L[i]
+
+static func traf(main: Node, idx: int, ids: Array) -> void:
+	for c in L: if is_instance_valid(c): c.queue_free()
+	L = []; var tr = main.race.track; var k := 0
+	for id in ids:
+		var m := Props.make_car(id, Props.PALETTE[(k * 5 + 3) % Props.PALETTE.size()] if not id in ["taxi", "police", "bus", "ambulance"] else Color.WHITE); main.world.add_child(m); m.global_transform = tr.xf(idx + k * 3, 0.0, 0.0); L.append(m); k += 1

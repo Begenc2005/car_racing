@@ -2,24 +2,27 @@ class_name Props
 extends Node3D
 ## Street furniture, trees, signals, cables, lamps and parked cars. Everything is batched per cell with distance fade.
 const TREES := ["treeA", "treeB", "treeC", "palm", "pine"]
-const CROWN := {"treeA": Vector3(5.2, 2.9, 2.7), "treeB": Vector3(5.8, 2.6, 3.3), "treeC": Vector3(6.0, 3.9, 3.4), "palm": Vector3(8.3, 3.4, 2.2), "pine": Vector3(6.6, 2.6, 6.4)}   # centre height, radius, half height
+const CROWN := {"treeA": Vector3(5.3, 3.2, 3.1), "treeB": Vector3(5.9, 3.35, 3.55), "treeC": Vector3(6.5, 4.8, 3.85), "palm": Vector3(9.5, 3.2, 2.5), "pine": Vector3(8.5, 2.3, 4.0)}   # centre height, radius, half height
+const BARKT := {"treeA": "tA", "treeB": "tB", "treeC": "tC", "pine": "tF", "palm": "palm"}
 const CODE := ["lamp1", "lamp2", "lamp3", "tl_arm", "tl_pole", "grate", "spire", "cable"]
 const SCAN := ["bench", "hydrant", "ubox1", "ubox2", "bin", "planter", "cafe"]
 const CELL := 220.0
 const PALETTE := [Color(0.80, 0.80, 0.79), Color(0.045, 0.045, 0.05), Color(0.30, 0.31, 0.33), Color(0.52, 0.53, 0.55), Color(0.34, 0.02, 0.02), Color(0.03, 0.07, 0.19), Color(0.13, 0.17, 0.20), Color(0.36, 0.31, 0.24), Color(0.05, 0.13, 0.09), Color(0.62, 0.60, 0.54), Color(0.02, 0.17, 0.30), Color(0.48, 0.20, 0.03)]
 static var tmeta := {}
 static var tmesh := {}
-static var tmat := {}; static var car_lod := 1.0
+static var tmat := {}; static var car_lod := 1.0; static var tfar := {}; static var car_far := 60.0
 var data := {}
 var prop_mat: ShaderMaterial
 var parked: Array[MeshInstance3D] = []
 var lod_scale := 1.0
 
-static func traffic_types() -> Array: return ["sedan10", "hatch", "suv", "compact95", "sedan80", "taxi", "police", "boxtruck", "boxpickup", "pickup", "sedan83", "bus"]
+static func traffic_types() -> Array: return ["sedan10", "hatch", "suv", "compact95", "sedan80", "taxi", "police", "boxtruck", "boxpickup", "pickup", "sedan83", "bus", "suvhd", "van", "wagon", "sedan86", "ambulance", "pickup2"]
 static func load_traffic(id: String) -> void:
 	if tmesh.has(id): return
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/traffic/%s.json" % id)); tmeta[id] = meta
 	var s: Node = load("res://assets/cars/traffic/%s.glb" % id).instantiate(); var mi: MeshInstance3D = s.find_children("*", "MeshInstance3D", true, false)[0]; tmesh[id] = mi.mesh; s.free()
+	var fp := "res://assets/cars/traffic/%s_far.glb" % id
+	if ResourceLoader.exists(fp): s = load(fp).instantiate(); tfar[id] = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; s.free()
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/traffic.gdshader"); m.set_shader_parameter("a_tex", load("res://assets/cars/traffic/%s_a.png" % id)); m.set_shader_parameter("m_tex", load("res://assets/cars/traffic/%s_m.png" % id)); m.set_shader_parameter("groundmap", load("res://assets/tex/groundmap.png"))
 	var wp := PackedVector3Array()
 	for k in ["FL", "FR", "RL", "RR"]: var w: Array = meta.wheels[k]; wp.append(Vector3(w[0], w[2], -w[1]))
@@ -27,19 +30,63 @@ static func load_traffic(id: String) -> void:
 	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.albedo_texture = load("res://assets/cars/shadow/t_%s.png" % id); sm.albedo_color = Color(0, 0, 0, 0.9); sm.render_priority = -1; tmat[id + "_s"] = sm
 static func make_car(id: String, col: Color, blob := true) -> MeshInstance3D:
 	load_traffic(id); var mi := MeshInstance3D.new(); mi.layers = 4; mi.mesh = tmesh[id]; mi.material_override = tmat[id]; mi.set_instance_shader_parameter("tint", col); mi.lod_bias = car_lod
+	if tfar.has(id): var f := MeshInstance3D.new(); f.layers = 4; f.mesh = tfar[id]; f.material_override = tmat[id]; f.set_instance_shader_parameter("tint", col); f.name = "far"; mi.add_child(f)
 	if blob:
 		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(tmeta[id].size[0] + 1.4, tmeta[id].size[1] + 1.6); b.mesh = pm; b.material_override = tmat[id + "_s"]; b.position.y = 0.03; b.layers = 4; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.visibility_range_end = 90.0; mi.add_child(b)
 	return mi
+## the light version of a traffic car takes over in the distance
+static func car_range(mi: MeshInstance3D, r: float) -> void:
+	var f: MeshInstance3D = mi.get_node_or_null("far")
+	if f: mi.visibility_range_end = minf(car_far, r); f.visibility_range_begin = car_far; f.visibility_range_end = r; f.visible = r > car_far
+	else: mi.visibility_range_end = r
+static func car_par(mi: MeshInstance3D, k: String, v: Variant) -> void:
+	mi.set_instance_shader_parameter(k, v); var f: MeshInstance3D = mi.get_node_or_null("far"); if f: f.set_instance_shader_parameter(k, v)
+
+## newer furniture, harbour and sky objects: one mesh, two maps each.  id: [view range, reacts to the waves]
+const DECOR := {"busstop": [230.0, 0], "citylight": [150.0, 0], "phone": [80.0, 0], "escooter": [70.0, 0], "hotdog": [170.0, 0], "icecream": [140.0, 0], "parasol": [120.0, 0], "meter": [70.0, 0], "dumpster": [140.0, 0], "bikes": [85.0, 0], "urn": [110.0, 0], "statue": [420.0, 0], "lion": [260.0, 0], "clocklamp": [170.0, 0], "bollard": [75.0, 0], "keepright": [110.0, 0], "beach": [130.0, 0], "pier": [900.0, 0], "speedboat": [420.0, 1], "zefiro": [420.0, 1], "capecod": [420.0, 1], "fish1": [600.0, 1], "fish2": [420.0, 1], "sail1": [1400.0, 1], "sail2": [1400.0, 1], "yacht": [1800.0, 1], "lighthouse": [4000.0, 0]}
+const DRAFT := {"yacht": -2.1, "speedboat": -0.75, "zefiro": -0.85, "capecod": -0.95, "fish1": -1.7, "fish2": -1.5, "sail1": -2.3, "sail2": -1.9}   # hull below the water line
+static func decor_mat(id: String, bob := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/decor.gdshader"); m.set_shader_parameter("a_tex", load("res://assets/decor/%s_a.png" % id)); m.set_shader_parameter("s_tex", load("res://assets/decor/%s_s.png" % id)); m.set_shader_parameter("bob", bob); return m
+static func decor_mesh(id: String, bob := 0.0) -> Mesh:
+	var s: Node = load("res://assets/decor/%s.glb" % id).instantiate(); var me: Mesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; s.free()
+	for i in me.get_surface_count(): me.surface_set_material(i, decor_mat(id, bob))
+	return me
+func _decor() -> void:
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/decor.json"))
+	for id in DECOR:
+		if not D.has(id): continue
+		data.inst[id] = D[id]; var o: Array = DECOR[id]; var me := decor_mesh(id, float(o[1])); var cs := 64.0 if o[0] < 300.0 else 400.0; var cells := {}
+		for q in D[id]:
+			var k := Vector2i(floori(q[0] / cs), floori(q[2] / cs))
+			if not cells.has(k): cells[k] = []
+			cells[k].append(q)
+		for k in cells:
+			var arr: Array = cells[k]; var c := Vector3((k.x + 0.5) * cs, arr[0][1], (k.y + 0.5) * cs); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me; mm.instance_count = arr.size()
+			for i in arr.size(): var q: Array = arr[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[4]), Vector3(q[0], q[1] + DRAFT.get(id, 0.0), q[2]) - c))
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "%s_%d_%d_d" % [id, k.x, k.y]; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("dr", o[0]); mi.visibility_range_end = o[0] + cs * 0.6; add_child(mi)
+	# posters behind glass, lit from inside after dark
+	var qm := QuadMesh.new(); qm.size = Vector2.ONE; var L := [[], [], []]; var n := 0
+	for id in ["busstop", "citylight"]:
+		for q in D.get(id, []):
+			var x := Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1], q[2]))
+			for a in ([[Vector3(1.945, 1.27, 0.0), PI * 0.5, Vector2(1.10, 1.62)], [Vector3(1.855, 1.27, 0.0), -PI * 0.5, Vector2(1.10, 1.62)]] if id == "busstop" else [[Vector3(-0.041, 1.30, 0.157), 0.0, Vector2(0.84, 1.28)], [Vector3(-0.041, 1.30, -0.157), PI, Vector2(0.84, 1.28)]]):
+				L[n % 3].append(x * Transform3D(Basis(Vector3.UP, a[1]).scaled_local(Vector3(a[2].x, a[2].y, 1.0)), a[0])); n += 1
+	for i in 3:
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/decor.gdshader"); m.set_shader_parameter("a_tex", load("res://assets/decor/ad%d.png" % i)); m.set_shader_parameter("glow", 0.9); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = qm; mm.instance_count = L[i].size()
+		for j in L[i].size(): mm.set_instance_transform(j, L[i][j])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "ad_%d" % i; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 func build(city: Node3D) -> void:
-	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/instances.json"))
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/instances.json")); _decor()
 	var gm: Texture2D = load("res://assets/tex/groundmap.png")
 	prop_mat = ShaderMaterial.new(); prop_mat.shader = load("res://shaders/prop.gdshader"); prop_mat.set_shader_parameter("groundmap", gm); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png")); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png"))
-	var fol := ShaderMaterial.new(); fol.shader = load("res://shaders/foliage.gdshader"); fol.set_shader_parameter("tex", load("res://assets/tex/leaves.png")); fol.set_shader_parameter("ntex", load("res://assets/tex/leaves_d.png")); fol.set_shader_parameter("bark", load("res://assets/tex/bark.jpg")); fol.set_shader_parameter("groundmap", gm)
+	var fol := ShaderMaterial.new(); fol.shader = load("res://shaders/foliage.gdshader"); fol.set_shader_parameter("tex", load("res://assets/tex/tA.png")); fol.set_shader_parameter("ntex", load("res://assets/tex/tA_d.png")); fol.set_shader_parameter("bark", load("res://assets/tex/tA_bark.jpg")); fol.set_shader_parameter("groundmap", gm)
 	var ff := fol.duplicate(); ff.set_shader_parameter("tex", load("res://assets/tex/trees_far.png")); ff.set_shader_parameter("ntex", load("res://assets/tex/trees_far_d.png"))
 	ff.set_shader_parameter("near_cut", 115.0)
 	for t in TREES:
-		var fa := fol.duplicate(); var fb := ff.duplicate(); fa.set_shader_parameter("crown", CROWN[t]); fb.set_shader_parameter("crown", CROWN[t]); if t == "palm" or t == "pine": fa.set_shader_parameter("mip_bias", -0.3)
+		var fa := fol.duplicate(); var fb := ff.duplicate(); fa.set_shader_parameter("crown", CROWN[t]); fb.set_shader_parameter("crown", CROWN[t]); var tn: String = BARKT[t]
+		fa.set_shader_parameter("tex", load("res://assets/tex/%s.png" % tn)); fa.set_shader_parameter("ntex", load("res://assets/tex/%s_d.png" % tn)); fa.set_shader_parameter("bark", load("res://assets/tex/%s_bark.jpg" % tn)); fa.set_shader_parameter("mip_bias", -0.55 if t == "palm" else -0.4)
+		var vy: float = 0.35 if t == "palm" else 0.6; fa.set_shader_parameter("vary", vy); fb.set_shader_parameter("vary", vy); var st: float = 0.78 if t in ["treeA", "treeB"] else 0.92; fa.set_shader_parameter("sat", st); fb.set_shader_parameter("sat", st); if t in ["treeA", "treeB"]: fa.set_shader_parameter("tint", Color(1.0, 0.95, 0.82)); fb.set_shader_parameter("tint", Color(1.0, 0.95, 0.82))
 		_forest(t, data.inst.get(t, []), [load("res://world/props/%s_0.res" % t), load("res://world/props/%s_1.res" % t), load("res://world/props/%s_2.res" % t)], [fa, fa, fb])
 	for t in CODE:
 		if t == "cable": _cables(data.inst.get(t, [])); continue
@@ -60,7 +107,7 @@ func build(city: Node3D) -> void:
 			for k in tri: st.add_vertex(Vector3(pts[k].x, w[1], pts[k].y))
 		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = WorldMats.m.water; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	for c in data.cars:
-		var mi := make_car(c[0], PALETTE[int(c[6])]); mi.position = Vector3(c[1], c[2], c[3]); mi.rotation = Vector3(asin(clampf(-c[5] * 0.5 * 0.0, -0.2, 0.2)), c[4], 0); mi.visibility_range_end = 210.0; mi.rotate_object_local(Vector3.RIGHT, atan(c[5])); add_child(mi); parked.append(mi)
+		var mi := make_car(c[0], PALETTE[int(c[6])]); mi.position = Vector3(c[1], c[2], c[3]); mi.rotation = Vector3(asin(clampf(-c[5] * 0.5 * 0.0, -0.2, 0.2)), c[4], 0); car_range(mi, 210.0); mi.rotate_object_local(Vector3.RIGHT, atan(c[5])); add_child(mi); parked.append(mi)
 
 ## trees: full mesh close by, light mesh further out, crossed photographs in the distance
 var forest: Array = [[], [], []]
@@ -85,7 +132,7 @@ func _forest(nm: String, L: Array, ms: Array, mats: Array) -> void:
 		for q in cells[k]: fm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[4]), Vector3(q[0], q[1], q[2]))); fm.set_instance_custom_data(n, Color(o.x, o.y, o.z, 1.0)); n += 1
 	var fi := MultiMeshInstance3D.new(); fi.multimesh = fm; fi.name = nm + "_far_0_2"; fi.material_override = mats[2]; fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fi.set_meta("sun", false); add_child(fi); forest[2].append(fi)
 func tree_ranges(d: int) -> void:
-	var r: Array = [[52.0, 115.0], [70.0, 170.0], [110.0, 260.0], [190.0, 460.0]][d]
+	var r: Array = [[34.0, 100.0], [58.0, 155.0], [105.0, 250.0], [190.0, 460.0]][d]
 	for mi in forest[0]: mi.visibility_range_end = r[0]
 	for mi in forest[1]: mi.visibility_range_begin = r[0]; mi.visibility_range_end = r[1]
 	for mi in forest[2]: (mi.material_override as ShaderMaterial).set_shader_parameter("near_cut", r[1] - 3.0)

@@ -37,8 +37,11 @@ var spin := [0.0, 0.0, 0.0, 0.0]
 var has_interior := false
 var shadow_blob: MeshInstance3D
 
+## the public source tree leaves out three bodies whose licence does not allow loose model files: borrow another one
+static var far_d := 45.0
+static func body_of(cid: String) -> String: return cid if ResourceLoader.exists(DIR + cid + ".glb") else "nocturne"
 static func load_meta(cid: String) -> Dictionary:
-	var f := FileAccess.open("res://data/hero/%s.json" % cid, FileAccess.READ)
+	var f := FileAccess.open("res://data/hero/%s.json" % body_of(cid), FileAccess.READ)
 	return JSON.parse_string(f.get_as_text())
 
 static func _std(nm: String, col: Color, metal: float, rough: float, extra := {}) -> ShaderMaterial:
@@ -53,6 +56,7 @@ static func _std(nm: String, col: Color, metal: float, rough: float, extra := {}
 func setup(cid: String, opts := {}) -> CarVisual:
 	id = cid
 	meta = load_meta(cid)
+	cid = body_of(cid)
 	var ps: PackedScene = load(DIR + cid + ".glb")
 	var src := ps.instantiate()
 	var parts := {}
@@ -64,6 +68,22 @@ func setup(cid: String, opts := {}) -> CarVisual:
 			var mi := MeshInstance3D.new(); mi.mesh = parts[nm].mesh; mi.name = nm; body.add_child(mi)
 			_apply_materials(mi)
 			if nm == "bodyglass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# from a few car lengths on a light body takes over
+	if ResourceLoader.exists(DIR + cid + "_far.glb"):
+		var mats := {}; var rx := RegEx.create_from_string("\\.\\d+$")
+		for nm in ["body", "bodyglass"]:
+			if body.has_node(nm):
+				var bmi: MeshInstance3D = body.get_node(nm)
+				for k in bmi.mesh.get_surface_count(): var bm0 := bmi.mesh.surface_get_material(k); mats[rx.sub(bm0.resource_name if bm0 else "", "")] = bmi.get_active_material(k)
+		var fs: Node = (load(DIR + cid + "_far.glb") as PackedScene).instantiate()
+		for c in _all(fs):
+			if c is MeshInstance3D:
+				var mi := MeshInstance3D.new(); mi.mesh = c.mesh; mi.name = String(c.name).get_slice(".", 0); body.add_child(mi); mi.set_meta("far", true)
+				for k in mi.mesh.get_surface_count(): var fm0 := mi.mesh.surface_get_material(k); mi.set_surface_override_material(k, mats.get(rx.sub(fm0.resource_name if fm0 else "", "")))
+				mi.visibility_range_begin = far_d
+				if String(c.name).begins_with("farglass"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for nm in ["body", "bodyglass"]: if body.has_node(nm): (body.get_node(nm) as MeshInstance3D).visibility_range_end = far_d
+		fs.free()
 	if parts.has("steer"):
 		steer_node = Node3D.new(); body.add_child(steer_node)
 		var p: Array = meta.steer.pos; steer_node.position = Vector3(p[0], p[2], -p[1])
@@ -98,13 +118,24 @@ func setup(cid: String, opts := {}) -> CarVisual:
 		bi.position.x = sgn * (ww * 0.5 + 0.004); bi.rotation.y = sgn * PI * 0.5
 		blur_mats.append(bm); bm.set_meta("node", bi)
 		i += 1
-	src.free(); _kit()
+	src.free()
+	if meta.has("tailbar"): _tailbar(meta.tailbar)
+	if meta.has("rplate"):
+		var rp: Array = meta.rplate; var a := []; a.resize(Mesh.ARRAY_MAX); var hw: float = rp[2] * 0.5; var hh: float = rp[2] * 0.12; a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-hw, rp[0] - hh, rp[1]), Vector3(hw, rp[0] - hh, rp[1]), Vector3(hw, rp[0] + hh, rp[1]), Vector3(-hw, rp[0] + hh, rp[1])]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK]); _plates(a)
 	set_paint(opts.get("paint", Color(0.55, 0.02, 0.02)), opts.get("finish", 0))
 	set_rims(opts.get("rims", Color(0.62, 0.63, 0.65)))
 	set_lights(false, 0.0, false, 0)
 	_make_shadow()
 	for n in find_children("*", "VisualInstance3D", true, false): n.layers = 2
 	return self
+
+## a light strip laid on the tail: rows of x, low y, low z, high y, high z
+func _tailbar(L: Array) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in L.size() - 1:
+		var a: Array = L[i]; var b: Array = L[i + 1]; var q := [Vector3(a[0], a[1], a[2]), Vector3(a[0], a[3], a[4]), Vector3(b[0], b[3], b[4]), Vector3(b[0], b[1], b[2])]; var n: Vector3 = (q[2] - q[0]).cross(q[1] - q[0]).normalized(); if n.z < 0.0: n = -n
+		for k in [0, 1, 2, 0, 2, 3]: st.set_normal(n); st.add_vertex(q[k])
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _lampmat("tail", null, Color(0.34, 0.003, 0.0015)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(mi)
 
 func _all(n: Node) -> Array:
 	var r := [n]
@@ -123,7 +154,7 @@ static var _pmat: ShaderMaterial; static var _pn := 0
 ## lettering on the number plates: one quad laid over each blank plate of the model
 func _plates(a: Array) -> void:
 	if _pmat == null: var sm := StandardMaterial3D.new(); sm.albedo_texture = load("res://assets/tex/plates.png"); sm.roughness = 0.4; sm.metallic_specular = 0.5; _pmat = lit(sm)
-	var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var ci := CarLibrary.ORDER.find(id); _pn += 1; var k := ci if _pn < 3 else 8 + (_pn % 8)
+	var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var ci := ["kestrel", "vulcan", "sovereign", "nocturne", "falcone", "vesper", "basilisk", "solaris", "meltem", "akhal"].find(id); _pn += 1; var k := ci if _pn < 3 else 10 + (_pn % 6)
 	for sg in [-1.0, 1.0]:
 		var lo := Vector3(1e9, 1e9, 1e9); var hi := -lo; var nn := Vector3.ZERO; var n := 0
 		for i in P.size(): if P[i].z * sg > 0.0: lo = lo.min(P[i]); hi = hi.max(P[i]); n += 1; if N[i].z * sg > 0.55: nn += N[i]
@@ -139,10 +170,12 @@ func _lampmat(kind: String, im: Material, col: Color) -> Material:
 		m = im.duplicate(); m.emission_texture = im.albedo_texture; m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.9; m.metallic_specular = 0.6
 	else:
-		m = StandardMaterial3D.new(); m.albedo_color = col * 0.5
+		m = StandardMaterial3D.new(); m.albedo_color = col * (0.22 if kind == "tail" else 0.5)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else m.cull_mode
 	m.roughness = 0.12; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 0.0
 	if not lamp.has(kind): lamp[kind] = []
 	var lm := lit(m); lamp[kind].append(lm)
+	if m.albedo_texture == null: lm.set_shader_parameter("led", 96.0 if kind == "tail" else 0.0)
 	return lm
 
 func _canon(nm: String, im: Material) -> Material:
@@ -157,7 +190,6 @@ func _canon(nm: String, im: Material) -> Material:
 		"rim":
 			var m := StandardMaterial3D.new(); m.metallic = 1.0; m.roughness = 0.24; m.albedo_color = Color(0.6, 0.6, 0.62); var rm := lit(m); rim_mats.append(rm); return rm
 		"rim_dark": return _std("rim_dark", Color(0.035, 0.035, 0.038), 0.85, 0.32)
-		"chrome" when id == "kestrel": return _std("chrome_dark", Color(0.16, 0.165, 0.175), 1.0, 0.2)
 		"chrome": return _std("chrome", Color(0.82, 0.83, 0.85), 1.0, 0.07)
 		"chrome_dark": return _std("chrome_dark", Color(0.16, 0.165, 0.175), 1.0, 0.2)
 		"mirror": return _std("mirror", Color(0.9, 0.9, 0.9), 1.0, 0.02)
@@ -174,11 +206,20 @@ func _canon(nm: String, im: Material) -> Material:
 			return _std("glass", Color(0.02, 0.028, 0.03, 0.42), 0.0, 0.02, {"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "metallic_specular": 0.9})
 		"glass_clear":
 			return _std("glass_clear", Color(0.06, 0.065, 0.07, 0.22), 0.0, 0.02, {"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "metallic_specular": 0.9})
+		"interior_tan": return _std("interior_tan", Color(0.235, 0.115, 0.050), 0.0, 0.58)
+		"accent": return _std("accent", Color(0.85, 0.36, 0.01), 0.0, 0.3)
+		"lamp_case": return _std("lamp_case", Color(0.10, 0.003, 0.004), 0.0, 0.05, {"metallic_specular": 0.7})
+		"glass_red": return _std("glass_red", Color(0.20, 0.002, 0.003, 0.45), 0.0, 0.03, {"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "metallic_specular": 0.9})
+		"glass_smoke": return _std("glass_smoke", Color(0.012, 0.006, 0.007, 0.80), 0.0, 0.03, {"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "metallic_specular": 0.9})
 		"glass_dark": return _std("glass_dark", Color(0.006, 0.007, 0.008), 0.0, 0.03, {"metallic_specular": 0.8})
 		"lamp_head": return _lampmat("head", im, Color(0.85, 0.93, 1.0))
-		"lamp_tail": return _lampmat("tail", im, Color(1.0, 0.02, 0.01))
+		"lamp_tail": return _lampmat("tail", im, Color(1.0, 0.009, 0.004))
 		"lamp_signal": return _lampmat("signal", im, Color(1.0, 0.38, 0.02))
 		"lamp_reverse": return _lampmat("reverse", im, Color(1.0, 1.0, 1.0))
+		"tyre_g":
+			if not _shared.has("tyre_g"):
+				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/cars/tyre/tyre_a.png"); m.normal_enabled = true; m.normal_texture = load("res://assets/cars/tyre/tyre_n.png"); m.normal_scale = 1.0; m.roughness_texture = load("res://assets/cars/tyre/tyre_orm.png"); m.roughness = 1.0; m.metallic = 0.0; m.metallic_specular = 0.45; _shared["tyre_g"] = lit(m)
+			return _shared["tyre_g"]
 		"tyretread", "tyreside", "tyre_t":
 			if im is StandardMaterial3D:
 				if not _shared.has(id + nm):
@@ -201,42 +242,7 @@ func _paintmat() -> ShaderMaterial:
 	if ResourceLoader.exists(tp): m.set_shader_parameter("trim", load(tp)); m.set_shader_parameter("trim_on", 1.0)
 	if ROOF.has(id): m.set_shader_parameter("roof_y", ROOF[id])
 	return m
-const ROOF := {"kestrel": 1.262}   # everything above this height on the roof is gloss black
-## bolt-on parts: roof wing, diffuser fins, side blades, splitter
-func _kit() -> void:
-	if id != "kestrel": return
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const CX := 0.019; const HW := 0.512
-	# roof wing: a cambered section swept across the car, drooping slightly at the ends
-	var sec := [Vector2(1.66, 1.316), Vector2(1.80, 1.330), Vector2(1.95, 1.336), Vector2(2.045, 1.346), Vector2(2.06, 1.340), Vector2(2.05, 1.324), Vector2(1.95, 1.302), Vector2(1.80, 1.292), Vector2(1.66, 1.296)]; var xs := [-1.0, -0.9, -0.72, -0.4, 0.0, 0.4, 0.72, 0.9, 1.0]
-	for i in xs.size() - 1:
-		for k in sec.size():
-			var a: Vector2 = sec[k]; var b: Vector2 = sec[(k + 1) % sec.size()]; var q := []
-			for p in [[xs[i], a], [xs[i + 1], a], [xs[i + 1], b], [xs[i], b]]: var u: float = absf(p[0]); q.append(Vector3(CX + p[0] * HW, p[1].y - 0.034 * u * u * u, p[1].x - 0.09 * u * u))
-			_quad(st, q[3], q[2], q[1], q[0])
-	for sx in [-1.0, 1.0]: _prism(st, [Vector2(1.70, 1.265), Vector2(1.95, 1.296), Vector2(1.965, 1.25), Vector2(1.955, 1.12), Vector2(1.93, 1.09), Vector2(1.84, 1.18)], CX + sx * (HW - 0.012), CX + sx * (HW + 0.004))
-	st.generate_normals(); var mi := MeshInstance3D.new(); mi.name = "kit"; mi.mesh = st.commit(); mi.material_override = _std("gloss_black", Color(0.008, 0.008, 0.009), 0.0, 0.08); body.add_child(mi)
-	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in [-0.30, -0.15, 0.0, 0.15, 0.30]: _prism(st, [Vector2(1.78, 0.205), Vector2(2.115, 0.31), Vector2(2.135, 0.300), Vector2(2.115, 0.185), Vector2(1.78, 0.140)], CX + x - 0.007, CX + x + 0.007)
-	for sx in [-1.0, 1.0]: _prism(st, [Vector2(-0.92, 0.135), Vector2(0.88, 0.135), Vector2(0.94, 0.118), Vector2(-0.94, 0.112)], CX + sx * 0.80, CX + sx * 0.885); _prism(st, [Vector2(0.76, 0.13), Vector2(0.94, 0.205), Vector2(0.952, 0.195), Vector2(0.94, 0.118)], CX + sx * 0.873, CX + sx * 0.885)
-	# splitter follows the round nose
-	for i in 12:
-		var q := []
-		for e in [0, 1]: var u: float = (i + e) / 6.0 - 1.0; var x: float = CX + u * 0.76; var zf := -2.185 + 0.40 * pow(absf(u), 2.6); q.append([Vector3(x, 0.133, zf), Vector3(x, 0.140, -1.72), Vector3(x, 0.117, zf), Vector3(x, 0.120, -1.72)])
-		_quad(st, q[0][0], q[1][0], q[1][1], q[0][1]); _quad(st, q[0][3], q[1][3], q[1][2], q[0][2]); _quad(st, q[0][2], q[1][2], q[1][0], q[0][0])
-	st.generate_normals(); var m2 := MeshInstance3D.new(); m2.name = "kit2"; m2.mesh = st.commit(); m2.material_override = _std("matte_black", Color(0.02, 0.02, 0.021), 0.0, 0.62); body.add_child(m2)
-static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	for p in [a, b, c, a, c, d]: st.set_color(Color(0.85, 0.85, 0.85)); st.set_uv(Vector2.ZERO); st.set_smooth_group(-1); st.add_vertex(p)
-## polygon in the car's length / height plane, extruded from x0 to x1
-static func _prism(st: SurfaceTool, P: Array, x0: float, x1: float) -> void:
-	if x0 > x1: var t := x0; x0 = x1; x1 = t
-	var n := P.size(); var ar := 0.0
-	for i in n: var a: Vector2 = P[i]; var b: Vector2 = P[(i + 1) % n]; ar += a.x * b.y - b.x * a.y
-	if ar < 0.0: P = P.duplicate(); P.reverse()
-	for i in n: var a: Vector2 = P[i]; var b: Vector2 = P[(i + 1) % n]; _quad(st, Vector3(x0, a.y, a.x), Vector3(x0, b.y, b.x), Vector3(x1, b.y, b.x), Vector3(x1, a.y, a.x))
-	for i in range(1, n - 1):
-		var a: Vector2 = P[0]; var b: Vector2 = P[i]; var c: Vector2 = P[i + 1]
-		for q in [[x0, a], [x0, c], [x0, b], [x1, a], [x1, b], [x1, c]]: st.set_color(Color(0.85, 0.85, 0.85)); st.set_uv(Vector2.ZERO); st.set_smooth_group(-1); st.add_vertex(Vector3(q[0], q[1].y, q[1].x))
-
+const ROOF := {}
 ## the garage has its own light rig, the road uses the baked city light
 func set_studio(on: bool) -> void:
 	for m in [paint_mat, paint2_mat]: if m: m.shader = load("res://shaders/car_paint_studio.gdshader" if on else "res://shaders/car_paint.gdshader")
@@ -258,7 +264,7 @@ func set_rims(c: Color) -> void:
 
 func set_lights(head: bool, brake: float, reverse: bool, signal_dir: int, running := true) -> void:
 	for m in lamp.get("head", []): m.set_shader_parameter("em_e", 5.0 if head else (1.6 if running else 0.0))
-	for m in lamp.get("tail", []): m.set_shader_parameter("em_e", lerpf(1.3 if (head or running) else 0.0, 7.5, brake))
+	for m in lamp.get("tail", []): m.set_shader_parameter("em_e", lerpf((2.0 if head else 0.34) if (head or running) else 0.0, 8.5, brake))
 	for m in lamp.get("reverse", []): m.set_shader_parameter("em_e", 4.0 if reverse else 0.0)
 	for m in lamp.get("signal", []): m.set_shader_parameter("em_e", 5.0 if signal_dir != 0 else 0.0)
 

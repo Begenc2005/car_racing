@@ -4,7 +4,7 @@ extends Node3D
 var lanes: Array = []; var L: Array[PackedVector3Array] = []; var D: Array[PackedFloat32Array] = []
 var cars: Array = []; var by_lane := {}; var focus: Node3D; var count := 34; var route := {}; var racers: Array = []; var clock := 0.0
 var near := 70.0; var far := 330.0; var rng := RandomNumberGenerator.new(); var _grid := {}
-const MIX := ["sedan10", "hatch", "suv", "sedan10", "suv", "hatch", "taxi", "compact95", "boxtruck", "pickup", "bus", "sedan80", "police", "boxpickup", "taxi"]
+const MIX := ["sedan10", "suvhd", "hatch", "taxi", "sedan86", "van", "suvhd", "compact95", "boxtruck", "wagon", "bus", "pickup2", "sedan80", "suv", "ambulance", "sedan10", "police", "boxpickup", "taxi", "pickup", "hatch", "suvhd"]
 class Car:
 	var body: RigidBody3D; var mi: MeshInstance3D; var type := ""; var lane := 0; var s := 0.0; var v := 0.0; var len := 4.5; var spin := 0.0; var dead := 0.0; var nxt := -1; var steer := 0.0; var active := false; var r := 0.31
 func _ready() -> void:
@@ -47,8 +47,8 @@ func populate(n: int) -> void:
 		var c := Car.new(); c.type = MIX[cars.size() % MIX.size()]; Props.load_traffic(c.type); var m: Dictionary = Props.tmeta[c.type]; c.len = m.size[1]; c.r = m.radius
 		var b := RigidBody3D.new(); b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC; b.freeze = true; b.mass = 1400.0 if c.len < 5.5 else 5200.0; b.collision_layer = 8; b.collision_mask = 1 | 2 | 4 | 8; b.set_meta("traffic", c)
 		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(m.size[0] * 0.92, m.size[2] * 0.75, m.size[1] * 0.98); cs.shape = bx; cs.position.y = m.size[2] * 0.52; b.add_child(cs)
-		c.mi = Props.make_car(c.type, Props.PALETTE[rng.randi() % Props.PALETTE.size()] if m.tint else Color.WHITE); b.add_child(c.mi); c.body = b; c.mi.visibility_range_end = 420.0
-		if c.type == "police": c.mi.set_instance_shader_parameter("beacon", 0.0)
+		c.mi = Props.make_car(c.type, Props.PALETTE[rng.randi() % Props.PALETTE.size()] if m.tint else Color.WHITE); b.add_child(c.mi); c.body = b; Props.car_range(c.mi, 420.0)
+		if c.type == "police": Props.car_par(c.mi, "beacon", 0.0)
 		add_child(b); b.visible = false; b.position = Vector3(0, -50 - cars.size() * 5, 0); cars.append(c)
 	while cars.size() > n: var c: Car = cars.pop_back(); _unlist(c); c.body.queue_free()
 func _list(c: Car) -> void:
@@ -91,7 +91,7 @@ func _phys(dt: float) -> void:
 			continue
 		var bp := c.body.global_position
 		if c.dead > 0.0:
-			c.dead += dt; c.mi.set_instance_shader_parameter("st", Vector4(c.spin, 0.2, 0.0, 0.0))
+			c.dead += dt; Props.car_par(c.mi, "st", Vector4(c.spin, 0.2, 0.0, 0.0))
 			if (c.dead > 7.0 and bp.distance_squared_to(fp) > 2500.0) or c.dead > 20.0 or bp.y < -20.0: c.active = false; c.body.visible = false; c.body.freeze = true; c.body.position.y = -60.0
 			continue
 		if bp.distance_squared_to(fp) > far * far * 1.3: _unlist(c); c.active = false; c.body.visible = false; c.body.position.y = -60.0; continue
@@ -121,7 +121,7 @@ func _drive(c: Car, dt: float) -> void:
 		if c.nxt < 0: _unlist(c); c.active = false; c.body.visible = false; c.body.position.y = -60.0; return
 		_unlist(c); c.s -= ll; c.lane = c.nxt; c.nxt = -1; _list(c)
 	var x := _pose(c); c.body.global_transform = x
-	var tk := int(lanes[c.lane].t); var tn := tk if tk >= 2 else (int(lanes[c.nxt].t) if c.nxt >= 0 and rem < 28.0 else 0); c.mi.set_instance_shader_parameter("st", Vector4(c.spin, c.steer, 1.0 if a < -1.2 or c.v < 0.3 else 0.0, -1.0 if tn == 2 else (1.0 if tn == 3 else 0.0)))
+	var tk := int(lanes[c.lane].t); var tn := tk if tk >= 2 else (int(lanes[c.nxt].t) if c.nxt >= 0 and rem < 28.0 else 0); Props.car_par(c.mi, "st", Vector4(c.spin, c.steer, 1.0 if a < -1.2 or c.v < 0.3 else 0.0, -1.0 if tn == 2 else (1.0 if tn == 3 else 0.0)))
 func crash(c: Car, vel: Vector3, imp: Vector3) -> void:
 	if c.dead > 0.0: return
 	Prof.mark("crash")

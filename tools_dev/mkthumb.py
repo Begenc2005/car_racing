@@ -1,5 +1,5 @@
 import cv2,numpy as np
-for id in "kestrel vulcan sovereign nocturne falcone vesper basilisk solaris".split():
+for id in "kestrel vulcan sovereign meltem akhal nocturne falcone vesper basilisk solaris".split():
     b=cv2.imread(f'/tmp/th_{id}_0.png').astype(np.float32); w=cv2.imread(f'/tmp/th_{id}_1.png').astype(np.float32); d=(w-b).max(-1); a=1-np.clip(d/max(d[5,5],1),0,1); a=np.where(a<.03,0,a); c=np.clip(b/np.maximum(a,.05)[...,None],0,255)
     c=255*np.clip(c/255*1.12,0,1)**.86; ys,xs=np.where(a>.1); x0,x1,y0,y1=xs.min()-8,xs.max()+8,ys.min()-6,ys.max()+6; W=x1-x0; H=int(W*.40); cy=(y0+y1)//2; y0=max(cy-H//2,0); y1=y0+H
     o=np.dstack([c,a*255])[y0:y1,x0:x1]; pm=o.copy(); pm[...,:3]*=o[...,3:]/255; r=cv2.resize(pm,(420,168),interpolation=cv2.INTER_AREA); r[...,:3]=r[...,:3]/np.maximum(r[...,3:]/255,.02); cv2.imwrite(f'/home/claude/game/assets/ui/car_{id}.png',np.clip(r,0,255).astype(np.uint8))

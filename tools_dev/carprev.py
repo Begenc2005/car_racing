@@ -6,6 +6,9 @@ for f in files:
     sc=bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=f)
     obs=[o for o in sc.objects if o.type=='MESH']
+    DROP=os.environ.get('DROP','').split(',') if os.environ.get('DROP') else []
+    for o in list(obs):
+        if any(d and d in o.name for d in DROP): obs.remove(o); bpy.data.objects.remove(o)
     mn=[1e9]*3; mx=[-1e9]*3
     for o in obs:
         for c in o.bound_box:
@@ -18,7 +21,7 @@ for f in files:
     e=w.node_tree.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load('/home/claude/tools/hdri/studio_small_08.hdr'); w.node_tree.links.new(e.outputs[0],w.node_tree.nodes['Background'].inputs[0])
     bpy.ops.mesh.primitive_plane_add(size=R*8,location=(C[0],C[1],mn[2])); 
     m=bpy.data.materials.new('g'); m.use_nodes=True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.12,.12,.13,1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.5; bpy.context.object.data.materials.append(m)
-    cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.lens=50
+    cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.lens=50; cam.data.clip_end=R*40; cam.data.clip_start=R*0.002
     sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.use_denoising=True; sc.cycles.max_bounces=5; sc.render.resolution_x=560; sc.render.resolution_y=320; sc.render.threads_mode='FIXED'; sc.render.threads=2; sc.view_settings.view_transform='AgX'
     lens_long_y=S[1]>=S[0]
     for k,(az,el,d) in enumerate([(35,12,1.75),(215,14,1.75)]):

@@ -12,7 +12,7 @@ const AI_NAMES := ["K. Arslan", "M. Volkov", "A. Nury", "J. Hale", "S. Okada", "
 func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	world = w; cfg = c; cam = camera; skids = Skids.new(); add_child(skids); feat = Node3D.new(); add_child(feat)
 	var free: bool = c.mode == "free"; track = Track.make(c.get("track", "marina")); laps = int(c.get("laps", 2)); time_limit = float(c.get("limit", 0.0))
-	world.set_time(c.get("time", "day"), c.get("wet", false)); var night: float = SkyEnv.P[c.get("time", "day")].night; var wet := 1.0 if c.get("wet", false) else 0.0
+	world.tidy(); world.set_time(c.get("time", "day"), c.get("wet", false)); var night: float = SkyEnv.P[c.get("time", "day")].night; var wet := 1.0 if c.get("wet", false) else 0.0
 	var no := int(c.get("opponents", 0)); player = _car(c.car, true); var slot := no       # player starts at the back
 	for i in no:
 		var pool: Array = c.get("pool", CarLibrary.ORDER); var r := RandomNumberGenerator.new(); r.seed = hash(str(c.get("seed", 1)) + str(i)); var id: String = pool[i % pool.size()]; var o := {"id": id, "up": c.get("ai_up", [0, 0, 0, 0]), "paint": RIVALS[(i * 5 + int(c.get("seed", 1))) % RIVALS.size()], "finish": [0, 0, 0, 1, 3, 0][(i + int(c.get("seed", 1))) % 6]}

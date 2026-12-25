@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://57q657albht5"
+uid="uid://c320ylpbl050c"
 path.s3tc="res://.godot/imported/basilisk_Image_1.png-590a1f45db83693933b1207a11ff5c3c.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "182a39c68718f140824a60457a97ac1a"
+"md5": "0a3b47d65b9f5724067b998f9b538bae"
 }
 
 [deps]

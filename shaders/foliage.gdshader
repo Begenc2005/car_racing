@@ -6,7 +6,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D ntex : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D bark : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
-uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 tint : source_color = vec3(1.0); uniform float vary = 1.0; uniform float sat = 0.98;
 uniform float wind = 1.0; uniform float near_cut = 0.0; uniform float mip_bias = -0.7; uniform vec3 crown = vec3(5.2, 2.9, 2.7);   // crown centre height, radius, half height
 varying float v_thru; varying vec3 wps;
 varying float leaf; varying vec3 wp; varying float rnd;
@@ -34,7 +34,7 @@ void fragment() {
 		vec4 c = textureLod(tex, UV, mip); vec3 nt = textureLod(ntex, UV, mip).rgb;
 		vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); float dt = du1.x * du2.y - du2.x * du1.y; vec3 T = normalize((dp1 * du2.y - dp2 * du1.y) * sign(dt) + 1e-6); vec3 B = normalize((dp2 * du1.x - dp1 * du2.x) * -sign(dt) + 1e-6);
 		vec2 nd = (nt.rg * 2.0 - 1.0); NORMAL = normalize(NORMAL + (T * nd.x + B * nd.y) * 0.9);
-		float lum = dot(c.rgb, vec3(0.3, 0.6, 0.1)); vec3 a = max(mix(vec3(lum), c.rgb, 0.98), 0.0) * tint * mix(vec3(0.92, 1.00, 0.80), vec3(1.30, 1.16, 0.88), rnd);
+		float lum = dot(c.rgb, vec3(0.3, 0.6, 0.1)); vec3 a = max(mix(vec3(lum), c.rgb, sat), 0.0) * tint * mix(vec3(1.0), mix(vec3(0.92, 1.00, 0.80), vec3(1.30, 1.16, 0.88), rnd), vary);
 		float ao = COLOR.g * mix(0.25, 1.0, smoothstep(0.15, 0.95, nt.b)); ALBEDO = a * mix(0.55, 0.95, COLOR.g);
 		float gz = abs(dot(normalize(cross(dp1, dp2)), VIEW)); ALPHA = clamp(c.a * (1.0 + mip * 0.16), 0.0, 1.0) * smoothstep(0.12, 0.45, gz); ALPHA_SCISSOR_THRESHOLD = 0.45; ROUGHNESS = mix(0.62, 0.35, wetness); SPECULAR = 0.12; BACKLIGHT = a * vec3(0.90, 1.0, 0.22) * 0.55;
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 gE = gi_cube(wp, normalize(wn * 0.8 + vec3(0.0, 0.35, 0.0))); IRRADIANCE = vec4(gE * mix(0.30, 1.15, ao), 1.0); RADIANCE = vec4(gE * 0.25 * ao, 0.92);

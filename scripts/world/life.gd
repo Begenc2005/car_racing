@@ -23,7 +23,19 @@ func setup(w: World) -> void:
 	for sx in [-1.0, 1.0]:
 		var l := Label3D.new(); l.text = "MERIDIAN RUSH"; l.font = load("res://assets/fonts/RussoOne-Regular.ttf"); l.font_size = 160; l.pixel_size = 0.018; l.modulate = Color(1.0, 0.33, 0.12); l.outline_size = 0; l.double_sided = false; l.shaded = false; ship.add_child(l); l.rotation.y = PI * 0.5 * sx; l.position = Vector3(7.25 * sx, 0.3, 0)
 	for c in ship.get_children(): if c is GeometryInstance3D: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.layers = 4
-	_leaves(); _steam()
+	_leaves(); _steam(); _sail()
+## yachts under way in the bay and balloons over the hills
+var fleet := []; var ball := []
+func _sail() -> void:
+	for q in [["yacht", Vector3(-60, 0.3, 640), 320.0, 95.0, 5.2], ["sail1", Vector3(230, 0.3, 560), 120.0, 60.0, 2.6], ["speedboat", Vector3(40, 0.3, 560), 260.0, 70.0, 13.0], ["sail2", Vector3(-300, 0.3, 700), 140.0, 60.0, 2.4], ["fish1", Vector3(360, 0.3, 680), 170.0, 80.0, 3.6]]:
+		var mi := MeshInstance3D.new(); mi.mesh = Props.decor_mesh(q[0], 1.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 1900.0; add_child(mi); fleet.append([mi, q[1] + Vector3(0, Props.DRAFT[q[0]], 0), q[2], q[3], q[4], rng.randf() * TAU, PI * 0.5 if q[0] in ["speedboat", "fish1"] else 0.0])
+	var bm := Props.decor_mesh("balloon")
+	for p in [Vector3(-420, 175, -640), Vector3(120, 235, -760), Vector3(470, 160, -560), Vector3(-720, 210, 120), Vector3(760, 190, 420)]:
+		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.position = p; mi.rotation.y = rng.randf() * TAU; ball.append([mi, p, rng.randf() * TAU])
+func _cruise() -> void:
+	for f in fleet:
+		var w: float = t * f[4] / (0.5 * (f[2] + f[3])) + f[5]; var p: Vector3 = f[1] + Vector3(cos(w) * f[2], 0, sin(w) * f[3]); var d := Vector3(-sin(w) * f[2], 0, cos(w) * f[3]); f[0].position = p; f[0].rotation.y = atan2(-d.x, -d.z) + f[6]
+	for b in ball: b[0].position = b[1] + Vector3(sin(t * 0.013 + b[2]) * 60.0, sin(t * 0.05 + b[2]) * 9.0, cos(t * 0.011 + b[2]) * 60.0)
 func _leaves() -> void:
 	leaves = GPUParticles3D.new(); var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(13, 3.0, 15); pm.gravity = Vector3(0.5, -0.9, 0.25); pm.direction = Vector3(0.4, -0.3, 0.2); pm.spread = 60.0; pm.initial_velocity_min = 0.3; pm.initial_velocity_max = 1.4; pm.angular_velocity_min = -220; pm.angular_velocity_max = 220; pm.angle_min = -180; pm.angle_max = 180; pm.scale_min = 0.5; pm.scale_max = 1.2; pm.turbulence_enabled = true; pm.turbulence_noise_strength = 1.4; pm.turbulence_noise_scale = 3.0; pm.turbulence_influence_min = 0.06; pm.turbulence_influence_max = 0.16
 	var g := GradientTexture1D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.20, 0.26, 0.06)); gr.set_color(1, Color(0.42, 0.24, 0.05)); g.gradient = gr; pm.color_initial_ramp = g
@@ -58,10 +70,11 @@ func _put(f: int, i: int, spread: float) -> void:
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("life.f", t0_)
 func _frame(dt: float) -> void:
 	if world == null or not world.ready_ok or world.studio: return
-	t += dt; var cam := get_viewport().get_camera_3d(); if cam == null: return
+	t += dt; _cruise(); var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var fc: Node3D = world.follow if is_instance_valid(world.follow) else cam; var p := fc.global_position; var wet := world.env.rain; var nt: float = SkyEnv.P[world.env.cur].night if world.env.cur != "" else 0.0
 	var a := t * 0.012; ship.visible = not wet; ship.position = Vector3(cos(a) * 420.0, 190.0 + sin(t * 0.1) * 4.0, sin(a) * 330.0 - 40.0); ship.rotation.y = -a + PI
 	gulls.visible = nt < 0.6 and not wet
+	for bl in ball: bl[0].visible = nt < 0.4 and not wet
 	if gulls.visible:
 		for i in 26: var h := float(i) * 2.399; var r := 18.0 + 9.0 * (i % 5); var w := (0.20 + 0.05 * (i % 4)) * (1.0 if i % 3 else -1.0); var c := Vector3(-380.0 + 260.0 * (i % 4), 24.0 + 5.0 * (i % 6), 330.0); var q := t * w + h; gulls.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -q + (0.0 if w < 0.0 else PI)) * Basis(Vector3.BACK, 0.35 * signf(w)), c + Vector3(cos(q) * r, sin(q * 1.7) * 2.0, sin(q) * r)))
 	birds.visible = track != null and not wet; leaves.emitting = not wet and track != null

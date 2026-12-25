@@ -17,7 +17,7 @@ static func build() -> Dictionary:
 	m.decal = sh("decal", {"tex": load("res://assets/tex/decals.png"), "groundmap": gm}); m.decal.render_priority = 1
 	m.sign = sh("sign", {"tex": load("res://assets/tex/signs.png")})
 	m.fac = sh("facade", {"alb": load("res://world/fac_alb.res"), "nrm": load("res://world/fac_nrm.res"), "orm": load("res://world/fac_orm.res"), "emi": load("res://world/fac_emi.res")})
-	m.terrain = sh("terrain", {"alb": aa, "nrm": an, "noise_tex": noise, "groundmap": gm})
+	m.terrain = sh("terrain", {"alb": aa, "nrm": an, "noise_tex": noise, "groundmap": gm, "cliff": load("res://assets/tex/cliff.png"), "cliff_n": load("res://assets/tex/cliff_d.png")})
 	m.water = sh("water", {"wave_tex": load("res://assets/tex/water_n.png")})
 	m.rail = sh("rail")
 	var s := StandardMaterial3D.new(); s.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shadow = s

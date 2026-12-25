@@ -24,8 +24,9 @@ func load_all() -> void:
 	life = Life.new(); add_child(life); life.setup(self)
 	ready_ok = true; loading.emit(1.0)
 
-const POLE := {"lamp1": 0.13, "lamp2": 0.17, "lamp3": 0.12, "tl_arm": 0.17, "tl_pole": 0.1, "treeA": 0.24, "treeB": 0.24, "treeC": 0.3, "palm": 0.27, "pine": 0.3}
-const KNOCK := {"bench": 60.0, "hydrant": 45.0, "ubox1": 90.0, "ubox2": 120.0, "bin": 14.0, "planter": 50.0, "cafe": 25.0}
+const POLE := {"lamp1": 0.13, "lamp2": 0.17, "lamp3": 0.12, "tl_arm": 0.17, "tl_pole": 0.1, "treeA": 0.24, "treeB": 0.26, "treeC": 0.50, "palm": 0.32, "pine": 0.3, "clocklamp": 0.12}
+const SOLID := {"busstop": Vector3(3.8, 2.4, 1.3), "statue": Vector3(2.4, 5.4, 4.4), "lion": Vector3(3.7, 2.6, 3.1), "dumpster": Vector3(4.0, 1.4, 1.5)}
+const KNOCK := {"bench": 60.0, "hydrant": 45.0, "ubox1": 90.0, "ubox2": 120.0, "bin": 14.0, "planter": 50.0, "cafe": 25.0, "escooter": 40.0, "bikes": 45.0, "meter": 16.0, "phone": 45.0, "parasol": 18.0, "urn": 60.0, "hotdog": 120.0, "icecream": 70.0, "citylight": 80.0, "bollard": 9.0, "keepright": 12.0, "beach": 10.0}
 var _rids: Array[RID] = []
 func _colliders() -> void:
 	var ps := PhysicsServer3D
@@ -33,6 +34,9 @@ func _colliders() -> void:
 	for t in POLE:
 		var s := ps.cylinder_shape_create(); ps.shape_set_data(s, {"radius": POLE[t], "height": 5.0}); _rids.append(s)
 		for i in props.data.inst.get(t, []): ps.body_add_shape(b, s, Transform3D(Basis(), Vector3(i[0], i[1] + 2.4, i[2])))
+	for t in SOLID:
+		var s := ps.box_shape_create(); ps.shape_set_data(s, SOLID[t] * 0.5); _rids.append(s)
+		for i in props.data.inst.get(t, []): ps.body_add_shape(b, s, Transform3D(Basis(Vector3.UP, i[3]), Vector3(i[0], i[1] + SOLID[t].y * 0.5, i[2])))
 	for i in props.parked.size():
 		var mi: MeshInstance3D = props.parked[i]; var k := Vector2i(floori(mi.position.x / 40.0), floori(mi.position.z / 40.0))
 		if not parked_body.has(k): parked_body[k] = []
@@ -46,6 +50,7 @@ func _exit_tree() -> void:
 	for r in _rids: PhysicsServer3D.free_rid(r)
 ## ---- baked light
 var sunmap: SunMap; var gi_tex := {}; var gi_tod := ""; var refl: PackedVector3Array; var studio := false
+const EYE := {"day": 1.0, "golden": 1.0, "overcast": 0.5, "dusk": 0.4, "night": 0.15}
 const GAIN := {"day": 1.55, "golden": 1.45, "overcast": 1.25, "dusk": 1.35, "night": 2.35}
 func _gi_setup() -> void:
 	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gi.json"))
@@ -56,6 +61,8 @@ func _gi_setup() -> void:
 	for q in J.refl: refl.append(Vector3(q[0], q[1], q[2]))
 	sunmap = SunMap.new(); fronts = Fronts.new(); fronts.name = "FrontRow"; add_child(fronts); fronts.build(J.get("fronts", []))
 var gi_h := 0
+## the eye gets used to the light: average brightness around every reflection probe, brighter exposure in shaded streets
+var refl_lum := PackedFloat32Array(); var eye := 1.0; var eye_ref := 1.0
 func _msz(w: int) -> int:
 	var n := 0
 	while w >= 1: n += maxi((w + 3) / 4, 1) ** 2 * 16; w >>= 1
@@ -68,7 +75,10 @@ func set_gi(t: String) -> void:
 	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, f.get_buffer(1024 * 1024)))
 	gi_tex.p = Texture2DArray.new(); gi_tex.p.create_from_images(L); L = []
 	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, f.get_buffer(_msz(128))))
-	gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(L)
+	gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(L); refl_lum.resize(L.size()); var sl := []
+	for i in L.size():
+		var dt: PackedByteArray = L[i].get_data(); var sm := Image.create_from_data(4, 4, false, Image.FORMAT_BPTC_RGBFU, dt.slice(dt.size() - 16)); sm.decompress(); var pc := sm.get_pixel(0, 0); refl_lum[i] = maxf(pc.get_luminance(), 0.0005); sl.append(refl_lum[i])
+	sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
 	var rs := RenderingServer; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
 ## draw the static sun shadow map for a region (track or menu shot)
 func shadow_region(box: Rect2) -> void:
@@ -82,6 +92,8 @@ func _frame(_dt: float) -> void:
 		var d := refl[i].distance_squared_to(p)
 		if d < da: db = da; b = a; da = d; a = i
 		elif d < db: db = d; b = i
+	if refl_lum.size() > maxi(a, b):
+		var lm := lerpf(refl_lum[a], refl_lum[b], 0.5 * smoothstep(0.35, 1.0, sqrt(da / maxf(db, 0.01)))); var tg := clampf(pow(eye_ref / lm, 0.55), 0.90, 1.0 + 0.95 * EYE.get(gi_tod, 1.0)); eye = tg if _dt <= 0.0 or absf(_dt) > 0.5 else lerpf(eye, tg, 1.0 - exp(-_dt * 1.5))
 	RenderingServer.global_shader_parameter_set("gi_rp", Vector4(a, b, 0.5 * smoothstep(0.35, 1.0, sqrt(da / maxf(db, 0.01))), 1.0))
 	if refl.size(): RenderingServer.global_shader_parameter_set("gi_pa", Vector4(refl[a].x, refl[a].y, refl[a].z, 0.0)); RenderingServer.global_shader_parameter_set("gi_pb", Vector4(refl[b].x, refl[b].y, refl[b].z, 0.0))
 var pb_live := {}; var pb_pool: Array[RigidBody3D] = []
@@ -121,7 +133,21 @@ func throw_prop(e: Array, vel: Vector3) -> void:
 		if c is MultiMeshInstance3D and String(c.name).begins_with(nm + "_"):
 			var mm: MultiMesh = c.multimesh
 			for i in mm.instance_count:
-				if mm.get_instance_transform(i).origin.distance_squared_to(pos) < 0.05: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), pos - Vector3.UP * 5)); _debris(mm.mesh, Transform3D(Basis(Vector3.UP, e[2]), pos), vel, KNOCK[nm]); return
+				if (mm.get_instance_transform(i).origin + c.position).distance_squared_to(pos) < 0.05:
+					_hide(mm, i); if nm == "citylight": _posters(pos)
+					_debris(mm.mesh, Transform3D(Basis(Vector3.UP, e[2]), pos), vel, KNOCK[nm]); return
+var hidden := []
+func _hide(mm: MultiMesh, i: int) -> void: hidden.append([mm, i, mm.get_instance_transform(i)]); mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3.DOWN * 40.0))
+func _posters(pos: Vector3) -> void:
+	for c in props.get_children():
+		if c is MultiMeshInstance3D and String(c.name).begins_with("ad_"):
+			for i in c.multimesh.instance_count: if Vector2(c.multimesh.get_instance_transform(i).origin.x - pos.x, c.multimesh.get_instance_transform(i).origin.z - pos.z).length() < 0.4: _hide(c.multimesh, i)
+## a new race finds the streets tidied up
+func tidy() -> void:
+	for h in hidden: h[0].set_instance_transform(h[1], h[2])
+	hidden.clear()
+	for k in kn:
+		for e in kn[k]: e[3] = false
 func _debris(mesh: Mesh, x: Transform3D, vel: Vector3, m: float) -> void:
 	var b := RigidBody3D.new(); b.mass = m; b.collision_layer = 0; b.collision_mask = 1 | 2; var ab := mesh.get_aabb(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = ab.size * 0.9; cs.shape = bx; cs.position = ab.get_center(); b.add_child(cs); var mi := MeshInstance3D.new(); mi.mesh = mesh; b.add_child(mi); add_child(b)
 	b.global_transform = x.translated(Vector3.UP * 0.1); b.linear_velocity = vel * randf_range(0.7, 1.05) + Vector3.UP * randf_range(2.0, 5.5); b.angular_velocity = Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7)); get_tree().create_timer(6.0).timeout.connect(b.queue_free)
@@ -166,9 +192,10 @@ func apply_quality(s: Dictionary) -> void:
 		if c is MultiMeshInstance3D and c.has_meta("sh"): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s.shadows >= 2 and int(c.get_meta("sh")) == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	props.tree_ranges(s.detail)
 	probe.visible = s.probe > 0; _pp = Vector3(1e9, 0, 0)
-	Props.car_lod = [0.6, 0.7, 1.0, 1.6][s.detail]
-	for mi in props.parked: mi.visibility_range_end = [95.0, 150.0, 260.0, 520.0][s.detail]; mi.lod_bias = Props.car_lod
-	for c in traffic.cars: c.mi.lod_bias = Props.car_lod
+	Props.car_lod = [0.6, 0.7, 1.0, 1.6][s.detail]; Props.car_far = [22.0, 34.0, 62.0, 130.0][s.detail]; CarVisual.far_d = [12.5, 18.0, 40.0, 90.0][s.detail]
+	for mi in props.parked: Props.car_range(mi, [95.0, 150.0, 260.0, 520.0][s.detail]); mi.lod_bias = Props.car_lod
+	for c in traffic.cars: c.mi.lod_bias = Props.car_lod; Props.car_range(c.mi, 420.0)
 	var tm: float = [0.35, 0.6, 1.2, 2.6][s.detail]
 	for c in props.get_children():
 		if c is MultiMeshInstance3D and c.name.get_slice("_", 0) in Props.SCAN: c.visibility_range_end = 85.0 * tm + 132.0
+		elif c.has_meta("dr"): var dr: float = c.get_meta("dr"); c.visibility_range_end = dr * (clampf(tm, 0.55, 1.8) if dr < 300.0 else 1.0) + (38.0 if dr < 300.0 else 240.0)

@@ -127,13 +127,27 @@ def pine(seed,lod=0):
         t.add(P,N,U,C,I)
     return t.out()
 G={'treeA':[broad(1,R['A'],lod=l,blobs=16,per=10,cs=1.72) for l in(0,1)],'treeB':[broad(2,R['B'],9.6,(2.6,3.3),2.8,17,10,1.75,lod=l) for l in(0,1)],'treeC':[broad(3,R['A'],10.8,(3.9,3.4),2.9,22,11,1.95,lod=l) for l in(0,1)],'palm':[palm(4,l) for l in(0,1)],'pine':[pine(5,l) for l in(0,1)]}
+# date palm: modelled fronds (CC0, Amanpreet Bajwa) instead of the drawn ones
+def palmload(n,s=.80):
+    z=np.load('/home/claude/build/palm%s.npz'%n); p=z['p']*s; m=z['m']; u=z['u'].copy(); nn=z['n']; leaf=m>=2; u[m==2,1]=u[m==2,1]*2/3; u[m==3,1]=2/3+np.clip(u[m==3,1],0,.4995)*2/3; u[~leaf]*=np.array([1.,1/1.6]); u[m==0]*=np.array([1.,1.]); L=p[(m==2)&(p[:,1]>7)] if ((m==2)&(p[:,1]>7)).any() else p[leaf]
+    c=(L.min(0)+L.max(0))/2; r=np.maximum((L.max(0)-L.min(0))/2,.1); q=(p-c)/r; d=np.linalg.norm(q,axis=1); e=q*r; e/=np.maximum(np.linalg.norm(e,axis=1,keepdims=True),1e-6); n2=np.where(leaf[:,None],nn*np.where((nn*(e+np.array([0,.6,0]))).sum(1,keepdims=True)<0,-1,1)*.75+e*.55+np.array([0,.35,0]),nn); n2/=np.maximum(np.linalg.norm(n2,axis=1,keepdims=True),1e-6)
+    ao=np.where(leaf,np.clip(.22+.62*np.clip(d-.12,0,1)+.18*q[:,1],.12,1),np.clip(1.05-.75*np.clip((p[:,1]-c[1]+r[1]*1.2)/r[1],0,1),.2,1)); w=np.where(leaf,np.clip(d*.75,.1,1),.25*np.clip(p[:,1]/12,0,1)**2); print('palm',n,'crown',c.round(2),r.round(2),len(z['i']))
+    return dict(p=p.astype('<f4'),n=n2.astype('<f4'),u=u.astype('<f4'),c=np.stack([leaf*1.,ao,w,np.ones(len(p))],1).astype('<f4'),i=z['i'][:,[0,2,1]].astype('<i4') if PFLIP else z['i'].astype('<i4'))
+PFLIP=False
+G['palm']=[palmload(0),palmload(1)]
+# full detail CC0 trees turned into photographed twigs (tools/treecard.py)
+RAWT={'treeA':'tA','treeB':'tB','treeC':'tC','pine':'tF'}
+for k_,n_ in RAWT.items(): G[k_]=[{a:z[a] for a in 'pnuci'} for z in (np.load('/home/claude/build/tree/%s_%d.npz'%(n_,l)) for l in(0,1))]
+TEXN={'treeA':'tA','treeB':'tB','treeC':'tC','pine':'tF','palm':'palm'}
 # IMPOSTORS: distant trees are two crossed photographs of the real mesh
 IMPT=['treeA','treeB','treeC','palm','pine']
 def impostors():
     from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
     lv=cv2.imread('/home/claude/game/assets/tex/leaves.png',-1)[...,[2,1,0,3]]; ld=cv2.imread('/home/claude/game/assets/tex/leaves_d.png',-1)[...,2::-1]; S=512; out=np.zeros((2*S,5*S,4),np.uint8); od=np.zeros((2*S,5*S,3),np.uint8); od[...]=[128,128,255]; ext={}
     lin_=(lv[...,:3]/255.)**2.2; H_,W_=lv.shape[:2]
+    LV0,LD0=lv,ld
     for t,k in enumerate(IMPT):
+        T_='/home/claude/game/assets/tex/'; lv,ld=(cv2.imread(T_+TEXN[k]+'.png',-1)[...,[2,1,0,3]],cv2.imread(T_+TEXN[k]+'_d.png',-1)[...,2::-1]); lin_=(lv[...,:3]/255.)**2.2; H_,W_=lv.shape[:2]; bk_=(cv2.imread(T_+TEXN[k]+'_bark.jpg')[...,::-1]/255.)**2.2; bk_=list(bk_.mean((0,1))*.9)
         g=G[k][0]; p=g['p'].astype(float); I=g['i']; R_=np.abs(p[:,[0,2]]).max()*1.02; Y0=0.; Y1=p[:,1].max()*1.01; ext[k]=(R_,Y1)
         for vw in(0,1):
             d_=np.array([0,0,-1.]) if vw==0 else np.array([-1.,0,0]); rt=np.array([1.,0,0]) if vw==0 else np.array([0,0,-1.]); SS=3; n=S*SS; X,Y=np.meshgrid(((np.arange(n)+.5)/n*2-1)*R_,Y1-(np.arange(n)+.5)/n*(Y1-Y0)); O=(X.reshape(-1,1)*rt+Y.reshape(-1,1)*np.array([0,1.,0])-d_*30); sc=rtcs.EmbreeScene(); TriangleMesh(sc,p[I].astype(np.float32)); act=np.arange(len(O)); o=O.astype(np.float32).copy(); acc=np.zeros((len(O),7),np.float32)
@@ -141,7 +155,7 @@ def impostors():
                 r=sc.run(o[act],np.tile(d_.astype(np.float32),(len(act),1)),output=1); h=r['primID']; ok=h>=0; act=act[ok]; 
                 if not len(act): break
                 h=h[ok]; b=np.stack([1-r['u'][ok]-r['v'][ok],r['u'][ok],r['v'][ok]],1); tf=r['tfar'][ok]; tri=I[h]; at=lambda a:(a[tri]*b[...,None]).sum(1); uv=at(g['u']); c=at(g['c']); N=at(g['n']); leaf=c[:,0]>.5
-                px=np.clip((uv[:,0]*W_).astype(int),0,W_-1); py=np.clip((uv[:,1]*H_).astype(int),0,H_-1); a=np.where(leaf,lv[py,px,3]/255.,1.); hit=a>.42; q=act[hit]; col=np.where(leaf[:,None],lin_[py,px],np.array([.085,.066,.05])); dd=ld[py,px]/255.
+                px=np.where(leaf,uv[:,0]*W_,0).astype(int)%W_; py=np.where(leaf,uv[:,1]*H_,0).astype(int)%H_; a=np.where(leaf,lv[py,px,3]/255.,1.); hit=a>.42; q=act[hit]; col=np.where(leaf[:,None],lin_[py,px],np.array(bk_)); dd=ld[py,px]/255.
                 NN=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-6); acc[q,:3]=col[hit]; acc[q,3]=1; acc[q,4]=(NN@rt)[hit]*.55+np.where(leaf,dd[:,0]*2-1,0)[hit]*.45; acc[q,5]=NN[hit,1]*.55+np.where(leaf,dd[:,1]*2-1,0)[hit]*.45; acc[q,6]=(c[:,1]*np.where(leaf,dd[:,2]*.6+.4,1))[hit]
                 g_=~hit; o[act[g_]]+=d_.astype(np.float32)*(tf[g_]+3e-3)[:,None]; act=act[g_]
                 if not len(act): break
