@@ -205,7 +205,7 @@ func apply_quality(s: Dictionary) -> void:
 	var gc: int = [4200, 9000, 30000, 74000][s.get("grass", 0)]; grass.visible = gc > 0
 	if gc > 0 and (grass.multimesh == null or grass.multimesh.instance_count != gc): grass.setup(gc, [32.0, 44.0, 74.0, 120.0][s.get("grass", 0)])
 	e.glow_enabled = s.glow > 0
-	fronts.textures(1 if s.detail == 0 else 0); fronts.ranges([[0.0, 40.0, 90.0, 210.0, 1500.0], [0.0, 55.0, 130.0, 300.0, 1600.0], [42.0, 80.0, 190.0, 480.0, 1800.0], [80.0, 150.0, 320.0, 800.0, 2200.0]][s.detail], int(s.shadows) >= 2)
+	fronts.textures(1 if s.detail == 0 else 0); fronts.ranges([[0.0, 74.0, 165.0, 320.0, 1500.0], [0.0, 95.0, 200.0, 400.0, 1600.0], [42.0, 80.0, 190.0, 480.0, 1800.0], [80.0, 150.0, 320.0, 800.0, 2200.0]][s.detail], int(s.shadows) >= 2)
 	for n in city.get_node("shadow").get_children(): n.visible = s.shadows >= 2
 	for c in props.get_children():
 		if c is MultiMeshInstance3D and c.has_meta("sh"): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s.shadows >= 2 and int(c.get_meta("sh")) == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

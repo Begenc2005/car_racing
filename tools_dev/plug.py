@@ -14,9 +14,9 @@ for c in sys.argv[1:]:
     cnt=np.zeros(N,np.uint8)
     for ax in range(3):
         a=np.maximum.accumulate(O,ax); b=np.flip(np.maximum.accumulate(np.flip(O,ax),ax),ax); cnt+=a.astype(np.uint8)+b.astype(np.uint8)
-    S=cnt>=4; S=nd.binary_closing(S,iterations=2)
+    S=(cnt>=4)&np.flip(np.maximum.accumulate(np.flip(O,1),1),1); S=nd.binary_closing(S,iterations=2)
     # hull seen from the sides and above, so that an open intake does not eat into it
-    S=nd.binary_opening(S,iterations=2); D=nd.distance_transform_edt(S)*h; E=D>0.085
+    S=nd.binary_opening(S,iterations=2); D=nd.distance_transform_edt(S)*h; E=D>(0.13 if c=='solaris' else 0.085); E&=~((np.arange(N[2])*h+lo[2])<-1.86)[None,None,:] if c=='solaris' else True
     X,Y,Z=np.meshgrid(*[lo[a]+(np.arange(N[a])+.5)*h for a in range(3)],indexing='ij'); W=m['wheels']; zf=-W['FL'][1]; zr=-W['RL'][1]; rf,rr=m['rf'],m['rr']; xf=abs(W['FL'][0]); xr=abs(W['RL'][0])
     belt=0.60
     hw=np.abs(P[:,0]).max(); keep=((Z<zf+.30)&(Y<np.where(np.abs(X)>hw*.5,0.47,0.66)))|((Z>zr-.10)&(Y<np.where(np.abs(X)>hw*.5,0.50,0.60)))|(Y<0.27)

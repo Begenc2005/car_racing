@@ -22,7 +22,8 @@ var meta := {}
 var body: Node3D
 var pivots: Array[Node3D] = []      # FL FR RL RR
 var spinners: Array[Node3D] = []
-var blur_mats: Array[ShaderMaterial] = []
+var blur_mat: ShaderMaterial; var spokes: Array[MeshInstance3D] = []; var blurs: Array[MeshInstance3D] = []; var barrels: Array[MeshInstance3D] = []
+var wheel_mi: Array[MeshInstance3D] = []; var heat := []; var _bl := [0.0, 0.0, 0.0, 0.0]; var _brk := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var steer_node: Node3D
 var steer_basis := Basis()
 var steer_axis := Vector3.UP
@@ -92,7 +93,6 @@ func setup(cid: String, opts := {}) -> CarVisual:
 		var a: Array = meta.steer.axis; steer_axis = Vector3(a[0], a[2], -a[1]).normalized()
 		var mi := MeshInstance3D.new(); mi.mesh = parts["steer"].mesh; steer_node.add_child(mi); _apply_materials(mi)
 		has_interior = true
-	var rim_tex: Texture2D = load("res://assets/cars/rims/%s_rim.png" % cid)
 	var i := 0
 	for k in ["FL", "FR", "RL", "RR"]:
 		var w: Array = meta.wheels[k]
@@ -105,20 +105,22 @@ func setup(cid: String, opts := {}) -> CarVisual:
 		var mm: MeshInstance3D = parts.get("wheel_f") if front and parts.has("wheel_f") else parts.get("wheel_r")
 		var side := Node3D.new(); sp.add_child(side)
 		if k[1] == "R": side.rotation.y = PI
-		var mi := MeshInstance3D.new(); mi.mesh = mm.mesh; side.add_child(mi); _apply_materials(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = mm.mesh; side.add_child(mi); _apply_materials(mi); wheel_mi.append(mi)
 		var cm = parts.get("cal_f") if front and parts.has("cal_f") else parts.get("cal_r")
 		if cm:
 			var ci := MeshInstance3D.new(); ci.mesh = cm.mesh; piv.add_child(ci); _apply_materials(ci)
 			if k[1] == "R": ci.scale.x = -1.0
-		# blurred rim disc
-		var ww: float = meta.wf if front else meta.wr
-		var q := QuadMesh.new(); q.size = Vector2(r * 2.0, r * 2.0)
-		var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/rim_blur.gdshader"); bm.set_shader_parameter("tex", rim_tex)
-		var bi := MeshInstance3D.new(); bi.mesh = q; bi.material_override = bm; bi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		piv.add_child(bi); bi.visible = false
-		var sgn := -1.0 if k[1] == "L" else 1.0
-		bi.position.x = sgn * (ww * 0.5 + 0.004); bi.rotation.y = sgn * PI * 0.5
-		blur_mats.append(bm); bm.set_meta("node", bi)
+			# lettering must stay readable on both sides: it is turned, not mirrored
+			var tm0 = parts.get("ctx_f" if front else "ctx_r")
+			if tm0: var ti := MeshInstance3D.new(); ti.mesh = tm0.mesh; piv.add_child(ti); _apply_materials(ti); ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var ct: float = meta.cth[0 if front else 1]; if k[1] == "R": ti.basis = Basis(Vector3(0, cos(ct), sin(ct)), PI)
+		# the spokes, and the smeared surface that stands in for them at speed
+		var sk = parts.get("spk_f" if front else "spk_r"); var bs = parts.get("blr_f" if front else "blr_r"); if sk == null: sk = parts.get("spk_r"); if bs == null: bs = parts.get("blr_r")
+		if sk: var si := MeshInstance3D.new(); si.mesh = sk.mesh; side.add_child(si); _apply_materials(si); spokes.append(si)
+		if bs:
+			if blur_mat == null: blur_mat = ShaderMaterial.new(); blur_mat.shader = load("res://shaders/rim_blur.gdshader")
+			var bi := MeshInstance3D.new(); bi.mesh = bs.mesh; bi.material_override = blur_mat; bi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; side.add_child(bi); bi.visible = false; blurs.append(bi)
+		var bl = parts.get("brl_f" if front else "brl_r")
+		if bl: var li := MeshInstance3D.new(); li.mesh = bl.mesh; side.add_child(li); _apply_materials(li); li.visible = false; barrels.append(li)
 		i += 1
 	src.free()
 	if meta.has("tailbar"): _tailbar(meta.tailbar)
@@ -156,7 +158,7 @@ static var _pmat: ShaderMaterial; static var _pn := 0
 ## lettering on the number plates: one quad laid over each blank plate of the model
 func _plates(a: Array) -> void:
 	if _pmat == null: var sm := StandardMaterial3D.new(); sm.albedo_texture = load("res://assets/tex/plates.png"); sm.roughness = 0.4; sm.metallic_specular = 0.5; _pmat = lit(sm)
-	var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var ci := ["kestrel", "vulcan", "sovereign", "nocturne", "falcone", "vesper", "basilisk", "solaris", "meltem", "akhal"].find(id); _pn += 1; var k := ci if _pn < 3 else 10 + (_pn % 6)
+	var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var ci := ["kestrel", "vulcan", "sovereign", "nocturne", "falcone", "vesper", "basilisk", "solaris", "meltem", "akhal", "toygar"].find(id); _pn += 1; var k := ci if _pn < 3 else 11 + (_pn % 5)
 	for sg in [-1.0, 1.0]:
 		var lo := Vector3(1e9, 1e9, 1e9); var hi := -lo; var nn := Vector3.ZERO; var n := 0
 		for i in P.size(): if P[i].z * sg > 0.0: lo = lo.min(P[i]); hi = hi.max(P[i]); n += 1; if N[i].z * sg > 0.55: nn += N[i]
@@ -198,8 +200,11 @@ func _canon(nm: String, im: Material) -> Material:
 		"gloss_black": return _std("gloss_black", Color(0.008, 0.008, 0.009), 0.0, 0.08)
 		"matte_black": return _std("matte_black", Color(0.02, 0.02, 0.021), 0.0, 0.62)
 		"void": return _std("void", Color(0.004, 0.004, 0.004), 0.0, 0.95)
-		"caliper": return _std("caliper", Color(0.55, 0.015, 0.01), 0.1, 0.25)
-		"disc": return _std("disc", Color(0.42, 0.42, 0.43), 1.0, 0.38)
+		"caliper": var cc: Array = CALIPER.get(id, [Color(0.55, 0.015, 0.01), 0.1]); return _std("caliper_" + id, cc[0], cc[1], 0.25)
+		"locknut": return _std("locknut", Color(0.50, 0.018, 0.012), 0.85, 0.28)
+		"disc": return _discmat()
+		"disc_bell": return _std("disc_bell", Color(0.13, 0.13, 0.135), 0.9, 0.40)
+		"caltext": return _std("caltext_" + id, Color(0.80, 0.80, 0.80) if CALIPER.get(id, [Color.RED])[0].v < 0.62 or id == "basilisk" else Color(0.02, 0.02, 0.02), 0.0, 0.4)
 		"tyre": return _std("tyre", Color(0.016, 0.016, 0.017), 0.0, 0.82)
 		"plate": return _std("plate", Color(0.75, 0.76, 0.78), 0.0, 0.35)
 		"interior": return _std("interior", Color(0.018, 0.018, 0.02), 0.0, 0.7)
@@ -237,6 +242,15 @@ func _canon(nm: String, im: Material) -> Material:
 		return _shared[key]
 	return null
 
+## brake rotors: carbon-ceramic on the fast cars, drilled steel on the others
+const CERAMIC := ["solaris", "akhal", "basilisk", "vesper", "falcone", "nocturne"]
+const CALIPER := {"kestrel": [Color(0.55, 0.015, 0.01), 0.1], "vulcan": [Color(0.80, 0.42, 0.01), 0.0], "sovereign": [Color(0.30, 0.30, 0.31), 0.85], "toygar": [Color(0.42, 0.25, 0.07), 0.9], "meltem": [Color(0.60, 0.03, 0.01), 0.1], "nocturne": [Color(0.03, 0.42, 0.30), 0.35], "falcone": [Color(0.014, 0.014, 0.015), 0.0],
+	"vesper": [Color(0.014, 0.014, 0.015), 0.0], "basilisk": [Color(0.78, 0.17, 0.01), 0.1], "solaris": [Color(0.014, 0.014, 0.015), 0.0], "akhal": [Color(0.50, 0.32, 0.10), 0.9]}
+func _discmat() -> ShaderMaterial:
+	var c := CERAMIC.has(id); var k := "disc_c" if c else "disc_s"
+	if not _shared.has(k): var m := ShaderMaterial.new(); m.shader = load("res://shaders/rotor.gdshader"); m.set_shader_parameter("ceramic", 1.0 if c else 0.0); _shared[k] = m
+	return _shared[k]
+
 func _paintmat() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/car_paint.gdshader")
 	m.set_shader_parameter("flake_tex", load("res://assets/tex/flakes.png")); m.set_shader_parameter("noise_tex", load("res://assets/tex/noise.png"))
@@ -263,6 +277,7 @@ func set_paint(c: Color, finish := 0) -> void:
 
 func set_rims(c: Color) -> void:
 	for m in rim_mats: m.set_shader_parameter("col", c)
+	if blur_mat: blur_mat.set_shader_parameter("col", c)
 
 func set_lights(head: bool, brake: float, reverse: bool, signal_dir: int, running := true) -> void:
 	for m in lamp.get("head", []): m.set_shader_parameter("em_e", 5.0 if head else (1.6 if running else 0.0))
@@ -282,7 +297,16 @@ func dent(p: Vector3, depth: float) -> void:
 	if k < 0: k = _dn % 6; _dn += 1; _dent[k] = Vector4(p.x, p.y, p.z, depth)
 	else: _dent[k].w = minf(_dent[k].w + depth * 0.4, 0.11)
 	for m in [paint_mat, paint2_mat]: if m: m.set_shader_parameter("dents", _dent)
+## a hard blow cracks the windscreen (or the rear window); the next one makes the cracks run further
+var _crack := Vector4.ZERO
+func crack(front: bool, s: float) -> void:
+	if not body.has_node("bodyglass"): return
+	var w: Array = meta.get("ws" if front else "rw", meta.get("ws", []))
+	if w.is_empty(): return
+	if _crack.w < 0.01: _crack = Vector4(randf_range(-0.40, 0.40), w[0], w[1], 0.0)
+	_crack.w = minf(_crack.w + clampf((s - 9.0) * 0.035, 0.12, 0.55), 0.95); (body.get_node("bodyglass") as MeshInstance3D).set_instance_shader_parameter("crack", _crack)
 func repair() -> void:
+	if _crack.w > 0.0 and body.has_node("bodyglass"): _crack = Vector4.ZERO; (body.get_node("bodyglass") as MeshInstance3D).set_instance_shader_parameter("crack", _crack)
 	if _dn == 0: return
 	_dn = 0; _dent.fill(Vector4.ZERO)
 	for m in [paint_mat, paint2_mat]: if m: m.set_shader_parameter("dents", _dent)
@@ -299,10 +323,12 @@ func animate(dt: float, steer: float, omega: Array, comp: Array, camber := 0.0) 
 		p.rotation = Vector3(0.0, steer if i < 2 else 0.0, (camber if i % 2 == 0 else -camber))
 		spin[i] = fposmod(spin[i] - omega[i] * dt, TAU)
 		spinners[i].rotation.x = spin[i]
-		var b: float = smoothstep(22.0, 60.0, absf(omega[i]))
-		var bi: MeshInstance3D = blur_mats[i].get_meta("node")
-		bi.visible = b > 0.02
-		if bi.visible: blur_mats[i].set_shader_parameter("amount", b)
+		if i < blurs.size():
+			var b: float = smoothstep(14.0, 46.0, absf(omega[i])); blurs[i].visible = b > 0.02; if spokes.size() > i: spokes[i].visible = b < 0.985
+			if barrels.size() > i: barrels[i].visible = b >= 0.985
+			if b > 0.02 and absf(b - _bl[i]) > 0.004: _bl[i] = b; blurs[i].set_instance_shader_parameter("amount", b)
+		var bk := Vector2(clampf((heat[i] - 330.0) / 480.0, 0.0, 1.0) if heat.size() == 4 else 0.0, smoothstep(12.0, 40.0, absf(omega[i])))
+		if bk.distance_squared_to(_brk[i]) > 1e-4: _brk[i] = bk; wheel_mi[i].set_instance_shader_parameter("brk", bk)
 	if steer_node: steer_node.basis = Basis(steer_axis, -steer * 6.0 * signf(steer_axis.z if absf(steer_axis.z) > 0.1 else 1.0))
 
 func _make_shadow() -> void:

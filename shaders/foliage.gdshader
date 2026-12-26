@@ -35,7 +35,7 @@ void fragment() {
 		vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); float dt = du1.x * du2.y - du2.x * du1.y; vec3 T = normalize((dp1 * du2.y - dp2 * du1.y) * sign(dt) + 1e-6); vec3 B = normalize((dp2 * du1.x - dp1 * du2.x) * -sign(dt) + 1e-6);
 		vec2 nd = (nt.rg * 2.0 - 1.0); NORMAL = normalize(NORMAL + (T * nd.x + B * nd.y) * 0.9);
 		// leaves right in front of the lens dissolve, so the street and the car stay in view
-		float nz = -VERTEX.z; if (nz < 5.5 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.2, 5.5, nz)) discard;
+		float nz = -VERTEX.z; if (nz < 3.4 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.9, 3.4, nz)) discard;
 		float lum = dot(c.rgb, vec3(0.3, 0.6, 0.1)); float dead = clamp((c.r - c.g * 1.04) / max(c.r, 1e-3) * 5.0, 0.0, 1.0); c.rgb = mix(c.rgb, vec3(lum) * vec3(1.00, 0.86, 0.66) * 0.62, dead * 0.8); vec3 a = max(mix(vec3(lum), c.rgb, sat), 0.0) * tint * mix(vec3(1.0), mix(vec3(0.92, 1.00, 0.80), vec3(1.30, 1.16, 0.88), rnd), vary);
 		float ao = COLOR.g * mix(0.25, 1.0, smoothstep(0.15, 0.95, nt.b)); ALBEDO = a * mix(0.55, 0.95, COLOR.g);
 		float gz = abs(dot(normalize(cross(dp1, dp2)), VIEW)); ALPHA = clamp(c.a * (1.0 + mip * 0.16), 0.0, 1.0) * smoothstep(0.12, 0.45, gz); ALPHA_SCISSOR_THRESHOLD = 0.45; ROUGHNESS = mix(0.62, 0.35, wetness); SPECULAR = 0.12; BACKLIGHT = a * vec3(0.90, 1.0, 0.22) * 0.55;

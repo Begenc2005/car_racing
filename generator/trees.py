@@ -138,14 +138,15 @@ G['palm']=[palmload(0),palmload(1)]
 # full detail CC0 trees turned into photographed twigs (tools/treecard.py)
 RAWT={'treeA':'tA','treeB':'tB','treeC':'tC','pine':'tF'}
 for k_,n_ in RAWT.items(): G[k_]=[{a:z[a] for a in 'pnuci'} for z in (np.load('/home/claude/build/tree/%s_%d.npz'%(n_,l)) for l in(0,1))]
-TEXN={'treeA':'tA','treeB':'tB','treeC':'tC','pine':'tF','palm':'palm'}
+TEXN={'treeA':'tA','treeB':'tB','treeC':'tC','pine':'tF','palm':'palm','linden':'tH','acer':'tG'}
+# better broadleaf trees; their licence keeps them out of the public source, the game falls back to treeA / treeB there
+NEW={'linden':'tH','acer':'tG'}
+for k_,n_ in NEW.items(): G[k_]=[{a:z[a] for a in 'pnuci'} for z in (np.load('/home/claude/build/tree/%s_%d.npz'%(n_,l)) for l in(0,1))]
 # IMPOSTORS: distant trees are two crossed photographs of the real mesh
 IMPT=['treeA','treeB','treeC','palm','pine']
-def impostors():
+def impostors(IMPT,NAME):
     from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
-    lv=cv2.imread('/home/claude/game/assets/tex/leaves.png',-1)[...,[2,1,0,3]]; ld=cv2.imread('/home/claude/game/assets/tex/leaves_d.png',-1)[...,2::-1]; S=512; out=np.zeros((2*S,5*S,4),np.uint8); od=np.zeros((2*S,5*S,3),np.uint8); od[...]=[128,128,255]; ext={}
-    lin_=(lv[...,:3]/255.)**2.2; H_,W_=lv.shape[:2]
-    LV0,LD0=lv,ld
+    S=512; out=np.zeros((2*S,5*S,4),np.uint8); od=np.zeros((2*S,5*S,3),np.uint8); od[...]=[128,128,255]; ext={}
     for t,k in enumerate(IMPT):
         T_='/home/claude/game/assets/tex/'; lv,ld=(cv2.imread(T_+TEXN[k]+'.png',-1)[...,[2,1,0,3]],cv2.imread(T_+TEXN[k]+'_d.png',-1)[...,2::-1]); lin_=(lv[...,:3]/255.)**2.2; H_,W_=lv.shape[:2]; bk_=(cv2.imread(T_+TEXN[k]+'_bark.jpg')[...,::-1]/255.)**2.2; bk_=list(bk_.mean((0,1))*.9)
         g=G[k][0]; p=g['p'].astype(float); I=g['i']; R_=np.abs(p[:,[0,2]]).max()*1.02; Y0=0.; Y1=p[:,1].max()*1.01; ext[k]=(R_,Y1)
@@ -155,15 +156,15 @@ def impostors():
                 r=sc.run(o[act],np.tile(d_.astype(np.float32),(len(act),1)),output=1); h=r['primID']; ok=h>=0; act=act[ok]; 
                 if not len(act): break
                 h=h[ok]; b=np.stack([1-r['u'][ok]-r['v'][ok],r['u'][ok],r['v'][ok]],1); tf=r['tfar'][ok]; tri=I[h]; at=lambda a:(a[tri]*b[...,None]).sum(1); uv=at(g['u']); c=at(g['c']); N=at(g['n']); leaf=c[:,0]>.5
-                px=np.where(leaf,uv[:,0]*W_,0).astype(int)%W_; py=np.where(leaf,uv[:,1]*H_,0).astype(int)%H_; a=np.where(leaf,lv[py,px,3]/255.,1.); hit=a>.42; q=act[hit]; col=np.where(leaf[:,None],lin_[py,px],np.array(bk_)); dd=ld[py,px]/255.
+                px=np.where(leaf,uv[:,0]*W_,0).astype(int)%W_; py=np.where(leaf,uv[:,1]*H_,0).astype(int)%H_; a=np.where(leaf,lv[py,px,3]/255.,1.); hit=a>.42; q=act[hit]; col=np.where(leaf[:,None],lin_[py,px],np.array(bk_)); dd=ld[py*ld.shape[0]//H_,px*ld.shape[1]//W_]/255.
                 NN=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-6); acc[q,:3]=col[hit]; acc[q,3]=1; acc[q,4]=(NN@rt)[hit]*.55+np.where(leaf,dd[:,0]*2-1,0)[hit]*.45; acc[q,5]=NN[hit,1]*.55+np.where(leaf,dd[:,1]*2-1,0)[hit]*.45; acc[q,6]=(c[:,1]*np.where(leaf,dd[:,2]*.6+.4,1))[hit]
                 g_=~hit; o[act[g_]]+=d_.astype(np.float32)*(tf[g_]+3e-3)[:,None]; act=act[g_]
                 if not len(act): break
             im=acc.reshape(S,SS,S,SS,7).mean((1,3)); al=im[...,3:4]; im[...,:3]/=np.maximum(al,1e-3); im[...,4:]/=np.maximum(al,1e-3); w=(al[...,0]>.2).astype(np.float32); c=np.dstack([im[...,:3],im[...,4:]])
             for kk in(3,9,27,81): bl=cv2.blur(c[...,:4]*w[...,None],(kk,kk)); b2=cv2.blur(c[...,4:]*w[...,None],(kk,kk)); q=cv2.blur(w,(kk,kk)); f_=(w<.5)&(q>1e-3); v=np.dstack([bl,b2])/np.maximum(q,1e-3)[...,None]; c[f_]=v[f_]; w=np.where(f_,1,w)
             out[vw*S:(vw+1)*S,t*S:(t+1)*S,:3]=(np.clip(c[...,:3],0,1)**(1/2.2)*255+.5)[...,::-1]; out[vw*S:(vw+1)*S,t*S:(t+1)*S,3]=np.clip(al[...,0]*1.15,0,1)*255; od[vw*S:(vw+1)*S,t*S:(t+1)*S]=(np.clip(np.dstack([c[...,5],c[...,4]*.5+.5,c[...,3]*.5+.5]),0,1)*255+.5)[...]
-    cv2.imwrite('/home/claude/game/assets/tex/trees_far.png',out); cv2.imwrite('/home/claude/game/assets/tex/trees_far_d.png',od); return ext
-def cross(k,ext):
+    cv2.imwrite('/home/claude/game/assets/tex/%s.png'%NAME,out); cv2.imwrite('/home/claude/game/assets/tex/%s_d.png'%NAME,od); return ext
+def cross(k,ext,IMPT):
     R_,Y1=ext[k]; t=IMPT.index(k); P=[];N=[];U=[];C=[];I=[]
     for vw in(0,1):
         rt=np.array([1.,0,0]) if vw==0 else np.array([0,0,-1.]); m=2
@@ -174,12 +175,18 @@ def cross(k,ext):
         for j in range(2):
             for i in range(m): q=b+j*(m+1)+i; I+=[(q,q+1,q+m+2),(q,q+m+2,q+m+1)]
     pp=np.array(P,'<f4'); pl=(np.arange(len(pp))>=len(pp)//2)*1.; x=np.where(pl<.5,pp[:,0],-pp[:,2]); return dict(p=pp,n=np.array(N,'<f4'),u=np.array(U,'<f4'),c=np.array(C,'<f4'),i=np.array(I,'<i4'),w=np.stack([x,pl],1).astype('<f4'))
-EXT=impostors()
-for k in IMPT: G[k].append(cross(k,EXT))
-f=open('/home/claude/game/build_src/props.bin','wb'); man=[]
+IMPN=['linden','acer','treeC','palm','pine']; EXT=impostors(IMPN,'trees_far2')
+import os
+if os.environ.get('OLD'): EXT.update(impostors(IMPT,'trees_far'))
+else: EXT.update({k:(np.abs(G[k][0]['p'][:,[0,2]]).max()*1.02,G[k][0]['p'][:,1].max()*1.01) for k in('treeA','treeB')})
+for k in IMPT: G[k].append(cross(k,EXT,IMPT))
+for k in NEW: G[k].append(cross(k,EXT,IMPN))
+O_='/home/claude/game/build_src/props%s'%os.environ.get('OUTN','_new'); f=open(O_+'.bin','wb'); man=[]
 def wr(name,lod,g,w=None):
     p=g['p']; ii=g['i'][:,[0,2,1]]; w=np.zeros((len(p),2),'<f4') if w is None else w; man.append(dict(name=name,lod=lod,off=f.tell(),nv=len(p),ni=ii.size)); [f.write(np.ascontiguousarray(x).tobytes()) for x in(p,g['n'],g['u'],w.astype('<f4'),g['c'],ii.astype('<i4'))]
+ONLY=os.environ.get('ONLY','linden,acer').split(',')
 for k,v in G.items():
+    if ONLY!=['all'] and k not in ONLY: continue
     for l,g in enumerate(v): wr(k,l,g,g.get('w')); print(k,l,len(g['i']))
-exec(open('/home/claude/city/props.py').read())
-f.close(); json.dump(man,open('/home/claude/game/build_src/props.json','w'))
+if ONLY==['all']: exec(open('/home/claude/city/props.py').read())
+f.close(); json.dump(man,open(O_+'.json','w'))

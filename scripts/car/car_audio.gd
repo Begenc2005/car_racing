@@ -4,7 +4,7 @@ extends Node3D
 ## use the same recordings on positional players; tyres, wind, turbo, body and road have layers of their own.
 const MIX := preload("res://scripts/car/engine_mix.gd")
 ## per engine: loudness dB, rpm scale of the recording, loudness off the throttle, how much it crackles on the overrun, turbo whistle, blow-off
-const E := {"i4t": [0.0, 1.0, 0.9, 0.9, 0.055, 0.55], "v8m": [-1.0, 0.96, 1.0, 0.55, 0.0, 0.0], "v12l": [0.0, 0.95, 1.0, 0.35, 0.0, 0.0], "v10n": [0.5, 1.05, 1.0, 0.8, 0.0, 0.0], "v10c": [0.5, 1.09, 1.0, 0.75, 0.02, 0.25], "v8tt": [0.0, 1.0, 1.0, 1.0, 0.035, 0.40], "v12n": [0.0, 1.05, 1.0, 1.0, 0.0, 0.0], "v8f": [0.0, 1.02, 1.0, 0.9, 0.02, 0.25], "evm": [-3.0, 1.0, 1.0, 0.0, 0.0, 0.0]}
+const E := {"i4t": [0.0, 1.0, 0.9, 0.9, 0.055, 0.55], "i6t": [0.0, 1.0, 1.0, 0.9, 0.050, 0.60], "v8m": [-1.0, 0.96, 1.0, 0.55, 0.0, 0.0], "v12l": [0.0, 0.95, 1.0, 0.35, 0.0, 0.0], "v10n": [0.5, 1.05, 1.0, 0.8, 0.0, 0.0], "v10c": [0.5, 1.09, 1.0, 0.75, 0.02, 0.25], "v8tt": [0.0, 1.0, 1.0, 1.0, 0.035, 0.40], "v12n": [0.0, 1.05, 1.0, 1.0, 0.0, 0.0], "v8f": [0.0, 1.02, 1.0, 0.9, 0.02, 0.25], "evm": [-3.0, 1.0, 1.0, 0.0, 0.0, 0.0]}
 var v: Vehicle; var pl := true; var id := ""; var pr: Array; var ev := false; var wet := 0.0; var tun := 0.0; var scr := 0.0; var view := 0      # view: 0 chase, 1 bonnet / bumper, 2 cockpit
 var mix; var out: AudioStreamPlayer; var P := {}; var boost_pk := 0.0; var bov_t := 0.0; var pop_t := 0.0; var over := 0.0; var ld := 0.0; var bump_t := 0.0; var sq := [0.0, 0.0, 0.0]; var rays := 0; var wl := 40.0; var wr := 40.0; var wt := 40.0; var wlp := 40.0; var wrp := 40.0; var pillar := 0.0; var was_air := 0.0; var lim_t := 0.0; var kerb := ""
 # rivals

@@ -26,8 +26,16 @@ void fragment() {
 	vec3 col = mix(base_color, edge_color, fr * 0.8) * mix(1.0, 0.75 + 0.6 * spark, flakes * fade);
 	float gn = texture(noise_tex, fuv * 0.6).r; float grime = (0.10 + dirt) * smoothstep(0.62, 0.10, opos.y) * smoothstep(0.25, 0.7, gn + 0.2);
 	col = mix(col, vec3(0.13, 0.115, 0.10), grime * 0.7);
-	float scr = smoothstep(0.55, 0.75, v_scr * 0.75 + texture(noise_tex, fuv * vec2(0.9, 5.0)).g * 0.55); col = mix(col, vec3(0.10, 0.10, 0.105), scr * 0.75);
+	float scr = smoothstep(0.66, 0.84, v_scr * 0.75 + texture(noise_tex, fuv * vec2(0.9, 5.0)).g * 0.55); col = mix(col, vec3(0.10, 0.10, 0.105), scr * 0.75);
 	vec3 tr = trim_at(opos, onrm); col = mix(col, vec3(0.007), tr.r); col = mix(col, vec3(0.42, 0.008, 0.006), tr.b); col *= 1.0 - 0.9 * tr.g;
+	if (wetness > 0.01) {   // rain on wax: beads everywhere, runs creeping down the sides
+		float dv = length(VERTEX); float nk = (1.0 - smoothstep(4.5, 13.0, dv)) * coat * wetness;
+		if (nk > 0.01) {
+			vec2 g = fuv * 46.0; vec2 ci = floor(g); float h = hash21(ci); vec2 fc2 = fract(g) - 0.5 - (vec2(h, fract(h * 37.7)) - 0.5) * 0.55; float rr = mix(0.10, 0.34, fract(h * 91.3)); float l = length(fc2); vec2 bn = step(0.30, h) * (1.0 - smoothstep(rr * 0.7, rr, l)) * fc2 / rr;
+			vec2 g2 = vec2(fuv.x * 17.0, fuv.y * 3.1); float lane = floor(g2.x); float h2 = hash21(vec2(lane, 5.0)); float yy = g2.y + TIME * mix(0.12, 0.45, h2) + h2 * 9.0; float hd = hash21(vec2(lane, floor(yy))); float fy = fract(yy); float fx = fract(g2.x) - 0.5 + 0.18 * sin(yy * 9.0 + h2 * 30.0); float run = step(0.55, hd) * a.x * smoothstep(0.0, 0.05, fy) * (1.0 - smoothstep(0.05, 0.95, fy)); bn.x += fx * 6.0 * run * (1.0 - smoothstep(0.08, 0.16, abs(fx)));
+			vec3 on = a.x > a.y && a.x > a.z ? vec3(0.0, bn.y, bn.x) : (a.y > a.z ? vec3(bn.x, 0.0, bn.y) : vec3(bn.x, bn.y, 0.0)); NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(on, 0.0)).xyz * 0.85 * nk);
+		}
+	}
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 rd = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float m = metallic * (1.0 - grime) * (1.0 - max(tr.r, tr.b)) * (1.0 - tr.g);
 	v_sun = sun_static(wp, wn); v_base = vec4(col, m); v_brough = mix(roughness, 0.85, grime);
 	vec3 dn1 = dFdx(NORMAL), dn2 = dFdy(NORMAL); float sv = min((dot(dn1, dn1) + dot(dn2, dn2)) * 0.6, 0.22);   // tight curves and panel gaps would glitter, their highlights are widened instead

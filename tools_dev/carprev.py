@@ -22,7 +22,7 @@ for f in files:
     bpy.ops.mesh.primitive_plane_add(size=R*8,location=(C[0],C[1],mn[2])); 
     m=bpy.data.materials.new('g'); m.use_nodes=True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.12,.12,.13,1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.5; bpy.context.object.data.materials.append(m)
     cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.lens=50; cam.data.clip_end=R*40; cam.data.clip_start=R*0.002
-    sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.use_denoising=True; sc.cycles.max_bounces=5; sc.render.resolution_x=560; sc.render.resolution_y=320; sc.render.threads_mode='FIXED'; sc.render.threads=2; sc.view_settings.view_transform='AgX'
+    sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.use_denoising=True; sc.cycles.max_bounces=5; sc.render.resolution_x=900; sc.render.resolution_y=500; sc.render.threads_mode='FIXED'; sc.render.threads=2; sc.view_settings.view_transform='AgX'
     lens_long_y=S[1]>=S[0]
     for k,(az,el,d) in enumerate([(35,12,1.75),(215,14,1.75)]):
         a=math.radians(az); el=math.radians(el); r=R*d

@@ -1,11 +1,12 @@
 [b]3D CARS[/b]
 Kestrel RS — "Generic Sport Sedan 2022 PL", Meltem GT — "Generic Sportscar PL" by [b]Pierre-Louis Baril[/b] (BlenderKit, Royalty Free)
 Vulcan R — "Muscle car" by [b]sadawn 322[/b] (BlenderKit, Royalty Free)
-Basilisk V12 — "Afsona – Modern Electric Vehicle", Falcone V10 — "Supercar Zudlic" by [b]gbarzu[/b] (CC BY 4.0)
+Basilisk V12 — "Afsona – Modern Electric Vehicle" by [b]gbarzu[/b] (CC BY 4.0)
+Falcone V10 — "Pt Sportscoupe", Toygar R6 — "Project One" by [b]seibold.sketchfab[/b] (CC BY 4.0)
 Akhal TK — "Selva Hypercar concept" by [b]maxhordin[/b] (CC BY 4.0)
 Nocturne E — "My Car Project" by [b]komoliddinobidov18[/b] (CC BY 4.0)
 Vesper GT — "Car Concept" by [b]Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets[/b], from an original by Unity Fan (CC BY 4.0)
-Solaris X — "Concept Car 039" by [b]unityfan777[/b] (CC BY 4.0)
+Solaris X — "Electric hypercar exterior design" by [b]MZdesignart[/b] (CC BY 4.0), wheels and lamps by Meridian Rush
 Sovereign — "Gourami – Luxury Saloon" by [b]ministephen[/b] (CC BY 4.0)
 
 [b]CITY TRAFFIC[/b]
@@ -13,7 +14,7 @@ Generic sedan 2010, Modern Hatchback, City Compact '95, 80s midsize sedan, Old T
 Generic SUV by [b]1d_inc[/b] (CC BY 4.0) · Generic Town Bus by [b]own.guest[/b] (CC BY 4.0)
 
 [b]TREES[/b]
-Ahorn tree by [b]Blendkit Community[/b] · Palm Tree Medium Dense by [b]Amanpreet Bajwa[/b] (BlenderKit, CC0) · Jacaranda and Fir by [b]Poly Haven[/b] (CC0)
+Linden Tree by [b]Jeronimo Rodriguez[/b] · European Maple Acer Campestre by [b]Digi Motion Studio (Viet Luan Tran)[/b] (BlenderKit, Royalty Free) · Palm Tree Medium Dense by [b]Amanpreet Bajwa[/b] (BlenderKit, CC0) · Jacaranda and Fir by [b]Poly Haven[/b] (CC0)
 
 [b]HARBOUR[/b]
 Yacht, Sailboat by [b]sergeif[/b] · Small Yacht by [b]miguelangelo2k[/b] · ZEFIRO, Crustacea Cape cod by [b]angeloraffaelecatalano[/b] · Fishing Boat by [b]masterjack20[/b] · Fishing Boat by [b]gozdemrl[/b] · Sailboat by [b]YevheniiDubiaha[/b] · Reykjanes Lighthouse by [b]visitreykjanes[/b] (CC BY 4.0)

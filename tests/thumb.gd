@@ -12,6 +12,9 @@ func _ready() -> void:
 		for k in 2:
 			sr.env.background_color = Color.BLACK if k == 0 else Color.WHITE
 			for i in 3: await get_tree().process_frame; sr.lvl = 1.0; sr.camera(cam); cam.fov = 32.0
-			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/th_%s_%d.png" % [id, k])
+			for j in 9:
+				cam.h_offset = (float(j % 3) - 1.0) * 0.0026; cam.v_offset = (float(j / 3) - 1.0) * 0.0026
+				await get_tree().process_frame; sr.lvl = 1.0; sr.camera(cam); cam.fov = 32.0
+				await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/th_%s_%d_%d.png" % [id, k, j])
 		print("thumb ", id)
 	OS.kill(OS.get_process_id())

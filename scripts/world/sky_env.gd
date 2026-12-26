@@ -20,7 +20,7 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 420.0; sun.directional_shadow_split_1 = 0.045; sun.directional_shadow_split_2 = 0.13; sun.directional_shadow_split_3 = 0.36
 	sun.directional_shadow_blend_splits = false; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.4; sun.light_angular_distance = 0.4; sun.directional_shadow_fade_start = 0.85
 	env.background_mode = Environment.BG_SKY; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_contrast = 1.62; env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_contrast = 1.55; env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.07; env.adjustment_saturation = 1.12
 func apply(name: String, wet := false) -> void:
 	cur = name; rain = wet

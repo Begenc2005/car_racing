@@ -8,12 +8,12 @@ uniform sampler2DArray orm : hint_default_white, filter_linear_mipmap, repeat_en
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 uniform float scales[32];
-varying vec3 wpos; varying flat float layer; varying float ny; varying vec2 muv; varying vec3 gi; varying flat vec3 gn;
+varying vec3 wpos; varying flat float layer; varying float ny; varying vec2 muv; varying vec2 mu; varying vec3 gi; varying flat vec3 gn;
 instance uniform int gi_off = 0;
 void vertex() {
 	gi = gi_vertex(gi_off, VERTEX_ID); gn = NORMAL;
 	wpos = VERTEX; layer = floor(UV2.x + 0.5); ny = NORMAL.y;
-	float s = 1.0 / scales[int(layer)];
+	float s = 1.0 / scales[int(layer)]; mu = UV;
 	if (abs(NORMAL.y) > 0.72) { muv = UV * s; TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, -1.0); }
 	else { muv = vec2(UV.x, -UV.y) * s; TANGENT = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }
 }
@@ -29,6 +29,13 @@ void fragment() {
 		float streak = texture(noise_tex, vec2((wpos.x + wpos.z) * 0.19, wpos.y * 0.016)).g;
 		c *= 1.0 - wall * 0.30 * smoothstep(0.52, 0.85, streak);
 		if (L == 17.0 && ny > 0.72) { float jn; c = paving(c, wpos.xz, texture(noise_tex, wpos.xz * 0.043).rgb, jn); }
+		vec3 nj = vec3(0.0); float jd = 0.0;
+		if (L == 5.0 && wall > 0.5) {   // rendered walls: scored like cut stone, weathered, here and there the bricks show through
+			float hs = fract(COLOR.r * 91.7 + COLOR.g * 47.3); vec2 px = fwidth(mu) + 1e-5; vec2 bs = hs < 0.35 ? vec2(1.30, 0.52) : vec2(0.86, 0.43); float row = floor(mu.y / bs.y); vec2 q = vec2(mu.x / bs.x + 0.5 * mod(row, 2.0), mu.y / bs.y); vec2 f = (0.5 - abs(fract(q) - 0.5)) * bs; vec2 id = floor(q); float w = 0.007;
+			vec2 ln = (1.0 - smoothstep(vec2(w), vec2(w) + px * 1.1, f)) * clamp(w * 2.2 / px, 0.0, 1.0); jd = max(ln.x, ln.y) * (hs < 0.35 ? 0.6 : 1.0); vec2 sd = sign(fract(q) - 0.5); nj.xy = -sd * ln * 0.8;
+			c *= 1.0 + (hash21(id) - 0.5) * (hs < 0.35 ? 0.07 : 0.13); float big = texture(noise_tex, mu * vec2(0.021, 0.017) + hs * 7.0).b + (texture(noise_tex, mu * 0.31).r - 0.5) * 0.22; float bare = smoothstep(0.735, 0.755, big) * (1.0 - smoothstep(3.0, 9.0, px.x * 100.0)); float rim = smoothstep(0.70, 0.735, big) * (1.0 - bare);
+			vec3 bk = texture(alb, vec3(mu * 0.42, 4.0)).rgb * vec3(0.62, 0.52, 0.46); c = mix(c * (1.0 - 0.20 * rim), bk, bare); jd *= 1.0 - bare; c *= 1.0 - 0.55 * jd; c *= mix(0.84, 1.05, texture(noise_tex, mu * vec2(0.11, 0.06) + 0.3).g);
+		}
 		float ao = COLOR.a;
 		c *= mix(0.80, 1.0, smoothstep(0.0, 0.55, ao));
 		if (L == 21.0) { vec3 g2 = texture(noise_tex, wpos.xz * 0.071).rgb; vec3 g3 = texture(alb, vec3(muv.yx * 0.37 + 0.21, L)).rgb; float stripe = smoothstep(-0.25, 0.25, sin((wpos.x * 0.8 + wpos.z * 0.6) * 1.35)); c = mix(c, g3, 0.4) * mix(vec3(0.78, 0.70, 0.52), vec3(0.50, 0.62, 0.42), smoothstep(0.25, 0.7, m.b)) * mix(0.72, 1.12, g2.g) * mix(0.90, 1.06, stripe) * vec3(0.60, 0.62, 0.55); }
@@ -36,7 +43,7 @@ void fragment() {
 		float wet = wetness * (0.35 + 0.65 * up);
 		float pud = wetness * up * smoothstep(0.52, 0.70, m.g);
 		ALBEDO = c * (1.0 - 0.45 * wet);
-		NORMAL_MAP = vec3(texture(nrm, vec3(muv, L)).rg, 1.0);
+		NORMAL_MAP = vec3(texture(nrm, vec3(muv, L)).rg + nj.xy * 0.35, 1.0);
 		NORMAL_MAP_DEPTH = mix(1.0, 0.25, pud);
 		ROUGHNESS = mix(mix(o.g, o.g * 0.45, wet), 0.06, pud);
 		METALLIC = o.b; SPECULAR = 0.45;

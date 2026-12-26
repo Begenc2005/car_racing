@@ -22,5 +22,6 @@ func _init() -> void:
 	for i in L.size():
 		for k in L[i].size(): var mi := MeshInstance3D.new(); mi.name = "%02d_%d" % [i, k]; mi.mesh = L[i][k]; root.add_child(mi); mi.owner = root
 	var ps := PackedScene.new(); ps.pack(root); print("save ", ResourceSaver.save(ps, "res://world/fronts.scn", ResourceSaver.FLAG_COMPRESS), " ", names.size())
+	if OS.get_environment("NOTEX") != "": quit(); return
 	var f := FileAccess.open_compressed("res://world/fronts.tex", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	pack(f, "a", 42, Image.FORMAT_DXT5); pack(f, "n", 42, Image.FORMAT_RGTC_RG, true); pack(f, "b0", names.size(), Image.FORMAT_DXT5); pack(f, "b1", names.size(), Image.FORMAT_DXT5); f.close(); quit()

@@ -40,7 +40,8 @@ void fragment() {
 	vec3 n2 = vec3(fl.xy * 0.10 * flakes * fade, 1.0);
 	NORMAL = normalize(NORMAL + (TANGENT * n2.x + BINORMAL * n2.y) * step(0.001, dot(TANGENT, TANGENT)));
 	CLEARCOAT = coat * (1.0 - grime) * (1.0 - tr.g);
-	CLEARCOAT_ROUGHNESS = mix(coat_rough, 0.35, grime);
+	vec3 dn1 = dFdx(NORMAL), dn2 = dFdy(NORMAL); float sv = min((dot(dn1, dn1) + dot(dn2, dn2)) * 0.6, 0.25); ROUGHNESS = sqrt(ROUGHNESS * ROUGHNESS + sv);   // no glitter along panel gaps
+	CLEARCOAT_ROUGHNESS = sqrt(pow(mix(coat_rough, 0.35, grime), 2.0) + sv);
 	AO = ao * (1.0 - 0.8 * tr.g);
 	AO_LIGHT_AFFECT = 0.35;
 }

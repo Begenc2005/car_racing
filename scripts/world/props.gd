@@ -2,6 +2,7 @@ class_name Props
 extends Node3D
 ## Street furniture, trees, signals, cables, lamps and parked cars. Everything is batched per cell with distance fade.
 const TREES := ["treeA", "treeB", "treeC", "palm", "pine"]
+const CROWN2 := {"treeA": Vector3(7.10, 3.22, 4.22), "treeB": Vector3(7.34, 3.46, 3.96)}; const NEW := {"treeA": "linden", "treeB": "acer"}; const NEWT := {"treeA": "tH", "treeB": "tG"}      # finer trees, not part of the public source
 const CROWN := {"treeA": Vector3(5.3, 3.2, 3.1), "treeB": Vector3(5.9, 3.35, 3.55), "treeC": Vector3(6.5, 4.8, 3.85), "palm": Vector3(9.5, 3.2, 2.5), "pine": Vector3(8.5, 2.3, 4.0)}   # centre height, radius, half height
 const BARKT := {"treeA": "tA", "treeB": "tB", "treeC": "tC", "pine": "tF", "palm": "palm"}
 const CODE := ["lamp1", "lamp2", "lamp3", "tl_arm", "tl_pole", "grate", "spire", "cable"]
@@ -90,16 +91,17 @@ func build(city: Node3D) -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/instances.json")); _decor()
 	var gm: Texture2D = load("res://assets/tex/groundmap.png")
 	prop_mat = ShaderMaterial.new(); prop_mat.shader = load("res://shaders/prop.gdshader"); prop_mat.set_shader_parameter("groundmap", gm); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png")); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png"))
-	var fol := ShaderMaterial.new(); fol.shader = load("res://shaders/foliage.gdshader"); fol.set_shader_parameter("tex", load("res://assets/tex/tA.png")); fol.set_shader_parameter("ntex", load("res://assets/tex/tA_d.png")); fol.set_shader_parameter("bark", load("res://assets/tex/tA_bark.jpg")); fol.set_shader_parameter("groundmap", gm)
-	var ff := fol.duplicate(); ff.set_shader_parameter("tex", load("res://assets/tex/trees_far.png")); ff.set_shader_parameter("ntex", load("res://assets/tex/trees_far_d.png"))
+	var fol := ShaderMaterial.new(); fol.shader = load("res://shaders/foliage.gdshader"); fol.set_shader_parameter("tex", load("res://assets/tex/tC.png")); fol.set_shader_parameter("ntex", load("res://assets/tex/tC_d.png")); fol.set_shader_parameter("bark", load("res://assets/tex/tC_bark.jpg")); fol.set_shader_parameter("groundmap", gm)
+	var fine := ResourceLoader.exists("res://world/props/linden_0.res"); var fn := "res://assets/tex/trees_far%s" % ("2" if fine else "")
+	var ff := fol.duplicate(); ff.set_shader_parameter("tex", load(fn + ".png")); ff.set_shader_parameter("ntex", load(fn + "_d.png"))
 	ff.set_shader_parameter("near_cut", 115.0)
 	var wild: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wild.json")); data.inst.palm.append_array(wild.palm); data.inst.treeC.append_array(wild.bush); _tufts(wild.tuft)
 	for t in TREES:
-		var fa := fol.duplicate(); var fb := ff.duplicate(); fa.set_shader_parameter("crown", CROWN[t]); fb.set_shader_parameter("crown", CROWN[t]); var tn: String = BARKT[t]
+		var nw: bool = fine and NEW.has(t); var fa := fol.duplicate(); var fb := ff.duplicate(); var cr: Vector3 = CROWN2[t] if nw else CROWN[t]; fa.set_shader_parameter("crown", cr); fb.set_shader_parameter("crown", cr); var tn: String = NEWT[t] if nw else BARKT[t]; var mn: String = NEW[t] if nw else t
 		fa.set_shader_parameter("tex", load("res://assets/tex/%s.png" % tn)); fa.set_shader_parameter("ntex", load("res://assets/tex/%s_d.png" % tn)); fa.set_shader_parameter("bark", load("res://assets/tex/%s_bark.jpg" % tn)); fa.set_shader_parameter("mip_bias", -0.55 if t == "palm" else -0.4); fa.set_shader_parameter("bark_tri", 1.0 if t in ["treeA", "treeB"] else 0.0)
 		var vy: float = 0.35 if t == "palm" else 0.6; fa.set_shader_parameter("vary", vy); fb.set_shader_parameter("vary", vy); var st: float = 0.78 if t in ["treeA", "treeB"] else 0.92; fa.set_shader_parameter("sat", st); fb.set_shader_parameter("sat", st); if t in ["treeA", "treeB"]: fa.set_shader_parameter("tint", Color(1.0, 0.95, 0.82)); fb.set_shader_parameter("tint", Color(1.0, 0.95, 0.82))
-		_forest(t, data.inst.get(t, []), [load("res://world/props/%s_0.res" % t), load("res://world/props/%s_1.res" % t), load("res://world/props/%s_2.res" % t)], [fa, fa, fb])
-		if wild.far.has(t): _woods(t, wild.far[t], load("res://world/props/%s_2.res" % t), fb)
+		_forest(t, data.inst.get(t, []), [load("res://world/props/%s_0.res" % mn), load("res://world/props/%s_1.res" % mn), load("res://world/props/%s_2.res" % mn)], [fa, fa, fb])
+		if wild.far.has(t): _woods(t, wild.far[t], load("res://world/props/%s_2.res" % mn), fb)
 	for t in CODE:
 		if t == "cable": _cables(data.inst.get(t, [])); continue
 		_batch(t, data.inst.get(t, []), load("res://world/props/%s_0.res" % t), load("res://world/props/%s_1.res" % t), prop_mat, 60.0, {"grate": 70.0, "spire": 3000.0, "lamp1": 420.0, "lamp2": 700.0, "tl_arm": 330.0}.get(t, 260.0), t != "grate")

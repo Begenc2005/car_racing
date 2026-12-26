@@ -19,7 +19,7 @@ static func smoke_res() -> void:
 		for c2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: V.append(Vector3(c2.x - 0.5, c2.y, 0)); U.append(c2); T.append(Vector2(0.0, 1.0) if k == 0 else Vector2((k - 1) / 8.0, 0.0))
 		I.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_TEX_UV] = U; A[Mesh.ARRAY_TEX_UV2] = T; A[Mesh.ARRAY_INDEX] = I; _flm = ArrayMesh.new(); _flm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); _flm.custom_aabb = AABB(Vector3(-0.4, -0.2, -0.4), Vector3(0.8, 3.0, 0.8))
-var spm: ShaderMaterial; var chip: GPUParticles3D; var chm: ShaderMaterial; var glass: GPUParticles3D; var gym: ShaderMaterial; var scrape: GPUParticles3D; var scm: ShaderMaterial; var discs: Array[ShaderMaterial] = []
+var spm: ShaderMaterial; var chip: GPUParticles3D; var chm: ShaderMaterial; var glass: GPUParticles3D; var gym: ShaderMaterial; var scrape: GPUParticles3D; var scm: ShaderMaterial
 func _burst(n: int, life: float, mesh: Mesh, expl: float) -> Array:
 	var p := GPUParticles3D.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/spark_p.gdshader"); p.process_material = m; p.draw_pass_1 = mesh; p.amount = n; p.lifetime = life; p.one_shot = expl > 0.0; p.explosiveness = expl; p.emitting = false; p.local_coords = false; p.interpolate = false; p.fixed_fps = 0; p.visibility_aabb = AABB(Vector3(-25, -8, -25), Vector3(50, 20, 50)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p); return [p, m]
 func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
@@ -36,9 +36,6 @@ func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
 		var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/chip.gdshader"); cm.set_shader_parameter("paint", v.vis.paint_mat.get_shader_parameter("base_color") if v.vis.paint_mat and v.vis.paint_mat.get_shader_parameter("base_color") != null else Color(0.1, 0.1, 0.1)); q = _burst(34, 2.2, _chm, 0.96); chip = q[0]; chm = q[1]; chip.material_override = cm
 		var gm := ShaderMaterial.new(); gm.shader = cm.shader; gm.set_shader_parameter("glass", 1.0); q = _burst(90, 1.8, _chm, 0.96); glass = q[0]; gym = q[1]; glass.material_override = gm
 		for cq in [chm, gym]: cq.set_shader_parameter("bounce", 0.42); cq.set_shader_parameter("drag", 0.5); cq.set_shader_parameter("vmax", 7.0); cq.set_shader_parameter("vmin", 0.8); cq.set_shader_parameter("spread", 0.9)
-	var bs: Shader = load("res://shaders/brake.gdshader")
-	for i in 4 if player else 0:
-		var dq := QuadMesh.new(); var dr: float = v._r[i] * 0.60; dq.size = Vector2(dr, dr) * 2.0; var dm := ShaderMaterial.new(); dm.shader = bs; var di := MeshInstance3D.new(); di.mesh = dq; di.material_override = dm; di.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.vis.pivots[i].add_child(di); var sg := -1.0 if i % 2 == 0 else 1.0; di.position.x = sg * 0.015; di.rotation.y = sg * PI * 0.5; di.visible = false; dm.set_meta("n", di); discs.append(dm)
 	if player:
 		spot = SpotLight3D.new(); spot.spot_range = 75.0; spot.spot_angle = 34.0; spot.spot_attenuation = 0.8; spot.spot_angle_attenuation = 0.9; spot.light_color = Color(0.92, 0.96, 1.0); spot.light_energy = 0.0; spot.light_specular = 0.6; spot.shadow_enabled = int(Game.g("lights")) > 2; spot.light_volumetric_fog_energy = 1.8; v.add_child(spot); spot.position = Vector3(0, 0.72, -L + 0.1); spot.rotation.x = deg_to_rad(-4.5)
 		flight = OmniLight3D.new(); flight.omni_range = 7.0; flight.light_specular = 0.4; flight.light_energy = 0.0; v.add_child(flight); flight.position = Vector3(0, 0.6, L + 0.8)
@@ -64,6 +61,7 @@ func _on_hit(s: float, p: Vector3, _o: Node) -> void:
 	Prof.mark("hit%d" % int(s))
 	if s > 3.5:
 		var q := v.vis.body.global_transform.affine_inverse() * p; var hx: float = v.vis.meta.size[0] * 0.5; var hz: float = v.vis.meta.size[1] * 0.5; v.vis.dent(Vector3(clampf(q.x, -hx, hx), clampf(q.y, 0.3, v.vis.meta.size[2]), clampf(q.z, -hz, hz)), clampf((s - 3.0) * 0.007, 0.012, 0.09))
+	if s > 12.0 and randf() < clampf((s - 8.0) / 16.0, 0.2, 0.9): v.vis.crack((v.global_transform.affine_inverse() * p).z < 0.0, s)
 	if s > 2.0: _throw(spark, spm, p, s)
 	if player and s > 7.0:
 		_throw(chip, chm, p, s)
@@ -111,8 +109,6 @@ func _frame(dt: float) -> void:
 		fmat.set_shader_parameter("power", popf); fmat.set_shader_parameter("core", Color(1.0, 0.92, 0.75)); fmat.set_shader_parameter("edge", Color(1.0, 0.34, 0.06)); fmat.set_shader_parameter("len", 0.16 + 0.30 * popf); fmat.set_shader_parameter("rad", 0.085 + 0.03 * popf)
 		if flight: flight.light_color = Color(1.0, 0.55, 0.2); flight.light_energy = popf * 1.3
 	elif flight: flight.light_energy = 0.0
-	for i in discs.size():
-		var h: float = clampf((v.btemp[i] - 330.0) / 480.0, 0.0, 1.0); var n: MeshInstance3D = discs[i].get_meta("n"); n.visible = h > 0.02
-		if n.visible: discs[i].set_shader_parameter("heat", h)
+	if player: v.vis.heat = v.btemp
 	for p in smoke: p.set_instance_shader_parameter("gy", v.global_position.y)
 	v.vis.set_lights(night > 0.2, 1.0 if (v.in_brake > 0.1 and not v.rev and v.enabled) else 0.0, v.rev and v.in_brake > 0.1, 0)

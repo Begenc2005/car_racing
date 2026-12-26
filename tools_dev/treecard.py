@@ -1,5 +1,5 @@
 # treecard.py : a full detail tree (every leaf modelled) -> light game tree made of photographed twigs, with real self shading
-import numpy as np,cv2,math,sys,json,os
+import numpy as np,cv2,math,sys,json,os,re
 from scipy.spatial import cKDTree
 from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
 W='/home/claude/build/tree/'
@@ -10,7 +10,16 @@ def run(name):
     B=[np.load(W+name+'/bark%d.npz'%k) for k in(0,1)]; b0=B[0]['t'][:,:,[0,2,1]]*np.array([1,1,-1.]); y0=b0[...,1].min() if 'y0' not in c else c['y0']; root=b0.reshape(-1,3); root=root[root[:,1]<y0+.25]; root=b0.reshape(-1,3); root=root[np.abs(root[:,1]-y0)<.8]; ctr=np.array([np.median(root[:,0]),y0,np.median(root[:,2])]); print("trunk at",ctr); top=max(t[...,1].max(),b0[...,1].max()); lf_=c.get('lift',0.); s=c['h']/(top-y0+lf_)
     def f(p):
         q=(p-ctr); x=np.clip(q[...,1]/c.get('lh',.9),0,1); q=q+np.array([0,1.,0])*(lf_*x*x*(3-2*x))[...,None]; return q*s
-    t=f(t).astype('f4'); lf=cv2.imread(W+c['leaf'],1); al=cv2.imread(W+c['alpha'],0) if c.get('alpha') else None
+    t=f(t).astype('f4'); mm=z['m'][L] if 'mats' in c else None
+    if mm is not None:
+        TX={}
+        for k,(pat,q) in enumerate(c['mats'].items()):
+            for i,nm in enumerate(z['mats']):
+                if re.search(pat,str(nm)) and i not in TX:
+                    if 'rgb' in q: TX[i]=(np.array(q['rgb'],float)[None,None]*np.array(q.get('tint',[1,1,1]))*(cv2.imread(W+q['mul'],0)[...,None]/128. if 'mul' in q else 1.),None)
+                    else: a_=cv2.imread(W+q['tex'],1); b_=cv2.imread(W+q['alpha'],0) if q.get('alpha') else None; TX[i]=((a_[...,::-1]/255.)**2.2*np.array(q.get('tint',[1,1,1])),None if b_ is None else cv2.resize(b_,a_.shape[1::-1]))
+        print('materials',{str(z['mats'][i]):TX[i][0].shape for i in TX})
+    lf=cv2.imread(W+c['leaf'],1); al=cv2.imread(W+c['alpha'],0) if c.get('alpha') else None
     if al is not None: al=cv2.resize(al,lf.shape[1::-1])
     lin=(lf[...,::-1]/255.)**2.2*np.array(c.get('tint',[1,1,1])); H_,W_=lf.shape[:2]
     cen=t.mean(1); ar=np.linalg.norm(np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]),axis=1)/2; print(name,'scale',round(s,3),'leaf tris',len(t),'area',round(ar.sum(),1),cen.min(0).round(2),cen.max(0).round(2))
@@ -40,13 +49,21 @@ def run(name):
     # photograph 16 typical twigs
     S=512; SS=3; G=4; at=np.zeros((S*G,S*G,4),'f4'); an=np.zeros((S*G,S*G,3),'f4'); cnt=np.array([q['cnt'] for q in CL]); med=np.percentile(cnt,70); pick=sorted(range(len(CL)),key=lambda a:abs(cnt[a]-med))[:80]; pick=list(rng.choice(pick,16,replace=False))
     for ti,a in enumerate(pick):
-        q=CL[a]; sel=np.where((own==q['j']))[0]; tt=t[sel]; uu=u[sel]; M=np.stack([q['ri'],q['up'],q['n']],1); loc=(tt-q['m'])@M; sc=rtcs.EmbreeScene(); lv=loc.reshape(-1,3).astype('f4'); TriangleMesh(sc,lv,np.arange(len(lv)).reshape(-1,3).astype('i4')); n=S*SS; ex,ey=q['er']*1.04,q['eu']*1.04
+        q=CL[a]; sel=np.where((own==q['j']))[0]; tt=t[sel]; uu=u[sel]; M=np.stack([q['ri'],q['up'],q['n']],1); loc=(tt-q['m'])@M; mq=mm[sel] if mm is not None else None; sc=rtcs.EmbreeScene(); lv=loc.reshape(-1,3).astype('f4'); TriangleMesh(sc,lv,np.arange(len(lv)).reshape(-1,3).astype('i4')); n=S*SS; ex,ey=q['er']*1.04,q['eu']*1.04
         X,Y=np.meshgrid(((np.arange(n)+.5)/n*2-1)*ex,(1-(np.arange(n)+.5)/n*2)*ey); o=np.stack([X.ravel(),Y.ravel(),np.full(n*n,3.)],1).astype('f4'); acc=np.zeros((n*n,7),'f4'); act=np.arange(n*n); dr=np.array([0,0,-1.],'f4')
         for it in range(10):
             r=sc.run(o[act],np.tile(dr,(len(act),1)),output=1); h=r['primID']; ok=h>=0; act=act[ok]
             if not len(act): break
             h=h[ok]; b=np.stack([1-r['u'][ok]-r['v'][ok],r['u'][ok],r['v'][ok]],1); tf=r['tfar'][ok]; uv=(uu[h]*b[...,None]).sum(1); px=np.clip((uv[:,0]%1*W_).astype(int),0,W_-1); py=np.clip(((1-uv[:,1]%1)*H_).astype(int),0,H_-1); hit=np.ones(len(h),bool) if al is None else al[py,px]>110
-            e1=loc[h,1]-loc[h,0]; e2=loc[h,2]-loc[h,0]; nn=nz(np.cross(e1,e2)); nn*=np.where(nn[:,2:]<0,-1,1); zz=o[act,2]-tf; dep=np.clip((q['en']-zz)/(2*q['en']),0,1); w=act[hit]; acc[w,:3]=lin[py,px][hit]; acc[w,3]=1; acc[w,4:6]=nn[hit,:2]; acc[w,6]=1-.55*dep[hit]
+            cc=None
+            if mq is not None:
+                cc=np.zeros((len(h),3)); hit=np.ones(len(h),bool)
+                for i,(tx,ta) in TX.items():
+                    y=mq[h]==i
+                    if not y.any(): continue
+                    hh,ww=tx.shape[:2]; ax=np.clip((uv[y,0]%1*ww).astype(int),0,ww-1); ay=np.clip(((1-uv[y,1]%1)*hh).astype(int),0,hh-1); cc[y]=tx[ay,ax]
+                    if ta is not None: hit[y]=ta[ay,ax]>110
+            e1=loc[h,1]-loc[h,0]; e2=loc[h,2]-loc[h,0]; nn=nz(np.cross(e1,e2)); nn*=np.where(nn[:,2:]<0,-1,1); zz=o[act,2]-tf; dep=np.clip((q['en']-zz)/(2*q['en']),0,1); w=act[hit]; acc[w,:3]=lin[py,px][hit] if cc is None else cc[hit]; acc[w,3]=1; acc[w,4:6]=nn[hit,:2]; acc[w,6]=1-.55*dep[hit]
             o[act[~hit],2]-=(tf[~hit]+2e-3); act=act[~hit]
             if not len(act): break
         im=acc.reshape(S,SS,S,SS,7).mean((1,3)); a_=im[...,3:4].copy(); im/=np.maximum(a_,1e-3); im[...,3:4]=a_; w=(a_[...,0]>.25).astype('f4'); col=im[...,[0,1,2,4,5,6]].astype('f4')

@@ -14,7 +14,7 @@ func _notification(w: int) -> void:
 		for r in [shader, samp, tex]: if r.is_valid(): rd.free_rid(r)
 func _alloc(r: int) -> void:
 	if tex.is_valid(): out.texture_rd_rid = RID(); rd.free_rid(tex)
-	var f := RDTextureFormat.new(); f.width = r; f.height = r; f.format = RenderingDevice.DATA_FORMAT_R32_SFLOAT; f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT; tex = rd.texture_create(f, RDTextureView.new()); out.texture_rd_rid = tex; res = r
+	var f := RDTextureFormat.new(); f.width = r; f.height = r; f.format = RenderingDevice.DATA_FORMAT_R16_UNORM; f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT; tex = rd.texture_create(f, RDTextureView.new()); out.texture_rd_rid = tex; res = r
 func _render_callback(_t: int, data: RenderData) -> void:
 	if not armed or not pipe.is_valid(): return
 	var rb: RenderSceneBuffersRD = data.get_render_scene_buffers(); if rb == null: return
@@ -46,7 +46,7 @@ func capture(world: Node3D, box: Rect2, y0: float, y1: float, dir: Vector3, r: i
 	vp.queue_free()
 	var ib := bs.inverse(); var k := 1.0 / ext; var d := 1.0 / (far - near)   # world -> uv, depth from the sun
 	var cx := c.x; var m := Projection(Vector4(ib.x.x * k, -ib.x.y * k, -ib.x.z * d, 0), Vector4(ib.y.x * k, -ib.y.y * k, -ib.y.z * d, 0), Vector4(ib.z.x * k, -ib.z.y * k, -ib.z.z * d, 0), Vector4(0.5 - cx * k, 0.5 + c.y * k, (top - near) * d, 1))
-	RenderingServer.global_shader_parameter_set("sun_map", out.get_rid()); RenderingServer.global_shader_parameter_set("sun_mat", m); RenderingServer.global_shader_parameter_set("sun_par", Vector4(1.0, (ext / r) * 1.1 * d + 0.12 * d, (ext / r) * 0.9, 1.0 / r))
+	RenderingServer.global_shader_parameter_set("sun_map", out.get_rid()); RenderingServer.global_shader_parameter_set("sun_mat", m); RenderingServer.global_shader_parameter_set("sun_par", Vector4(1.0, (ext / r) * 1.1 * d + 0.12 * d + 2.0 / 65535.0, (ext / r) * 0.9, 1.0 / r))
 ## the first frames of a new view can miss objects whose pipelines are still compiling: draw until nothing new turns up
 func _warm(vp: SubViewport) -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; var last := -1; var same := 0

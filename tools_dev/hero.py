@@ -67,6 +67,226 @@ CFG['falcone']=dict(genuv=1,orient=1,twoside=r'^(FrontBumperTagi|SideTagi|RearLi
   (r'\|RearLightsGlass','lamp_tail'),(r'\|RearLights$','lamp_tail'),(r'\|(FrontBumperTag|SideAirPasser)','gloss_black'),(r'\|SideAirThrough','accent'),(r'\|ExhaustPipe','chrome'),(r'\|DoorHandle','gloss_black'),(r'\|CoversAndParts','gloss_black'),
   (r'\|DiscHold','rim'),(r'\|DiscDecor','rim'),(r'\|Discs','rim_dark'),(r'\|Bolts','chrome'),(r'\|Brakes','caliper'),(r'\|','matte_black')],
   steer=r'^$',wheel=r'\|(DiscHold|DiscDecor|Discs|Bolts)$|@w',cal=r'\|Brakes')
+CFG['falcone_old']=CFG.pop('falcone')
+def kit(sc):
+    def mat(n): return bpy.data.materials.get("x_"+n) or bpy.data.materials.new("x_"+n)
+    def add(name,vs,fs,m,smooth=True):
+        me=bpy.data.meshes.new(name); me.from_pydata([tuple(float(c) for c in v) for v in vs],[],fs); me.update(); me.materials.append(mat(m))
+        for p in me.polygons: p.use_smooth=smooth
+        o=bpy.data.objects.new(name,me); sc.collection.objects.link(o)
+        bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); return o
+    def grid(name,rows,m,closed=False):
+        n=len(rows[0]); vs=[p for r in rows for p in r]; fs=[]
+        for i in range(len(rows)-1):
+            for j in range(n if closed else n-1): a=i*n+j; b=i*n+(j+1)%n; fs.append((a,b,b+n,a+n))
+        return add(name,vs,fs,m)
+    def tube(name,pts,r,m,close=True,k=8):
+        P=[Vector(p) for p in pts]; N=len(P); rows=[]
+        for i,p in enumerate(P):
+            t=((P[(i+1)%N] if close or i<N-1 else p)-(P[i-1] if close or i>0 else p)).normalized(); u=t.cross(Vector((.13,.98,.11))).normalized(); w=t.cross(u); rows.append([p+u*math.cos(a)*r+w*math.sin(a)*r for a in [2*math.pi*j/k for j in range(k)]])
+        if close: rows.append(rows[0])
+        return grid(name,rows,m,True)
+    from mathutils.bvhtree import BVHTree
+    dg=bpy.context.evaluated_depsgraph_get()
+    def bvh(names):
+        V=[];F=[]
+        for n in names:
+            o=sc.objects[n]; b=len(V); V+=[o.matrix_world@v.co for v in o.data.vertices]; F+=[[b+i for i in p.vertices] for p in o.data.polygons]
+        return BVHTree.FromPolygons(V,F)
+    def box(name,x0,x1,y0,y1,z0,z1,m,b=.05,rx=0.0):
+        bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,vec=(x1-x0,y1-y0,z1-z0),verts=bm.verts); bmesh.ops.bevel(bm,geom=bm.edges[:],offset=b,segments=3,profile=.6,affect='EDGES'); me=bpy.data.meshes.new(name); bmesh.ops.rotate(bm,verts=bm.verts,cent=(0,0,0),matrix=Matrix.Rotation(rx,3,'X')); bmesh.ops.translate(bm,verts=bm.verts,vec=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2)); bm.to_mesh(me); bm.free(); me.materials.append(mat(m)); 
+        for p in me.polygons: p.use_smooth=True
+        o=bpy.data.objects.new(name,me); sc.collection.objects.link(o); return o
+    def joinc(groups):
+        for G in groups:
+            L=[sc.objects['Object_%d'%i] for i in G]
+            for x in bpy.context.selected_objects: x.select_set(False)
+            for o in L: o.select_set(True)
+            bpy.context.view_layer.objects.active=L[0]; bpy.ops.object.join()
+    return mat,add,grid,tube,box,bvh,joinc
+def pre_falcone(sc):
+    """cabin, tail-lamp light guides and number plate for the coupe (the source has seats only); raw units, nose at -Y"""
+    mat,add,grid,tube,box,bvh,joinc=kit(sc)
+    # the source is cut into chunks of 32766 faces: put them back together first, otherwise the seams open up when the mesh is reduced
+    joinc(((20,21),(31,32),(34,35),(16,17,18),(6,7,8),(10,11,12),tuple(range(83,90)),(91,92,93),(127,128),tuple(range(146,157)),(162,163)))
+    import numpy as np
+    # dashboard: smooth section swept across the cabin, hood over the instruments
+    S=20; sec=[(-2.02,2.46),(-1.55,2.56),(-1.05,2.60),(-.78,2.58),(-.66,2.48),(-.72,2.30),(-.80,2.10),(-.72,1.98),(-.74,1.80),(-.98,1.62),(-1.12,1.25),(-1.25,.62)]
+    rows=[]
+    for i in range(49):
+        x=-2.5+5.0*i/48; h=.20*math.exp(-((x-1.3)/.52)**4); bow=.16*(abs(x)/2.5)**2; r=[]
+        for j,(y,z) in enumerate(sec): k={2:.5,3:1.,4:.95,5:.25}.get(j,0); r.append((x,y-bow+(.10 if j in(3,4) else 0)*(h/.2),z+h*k-.05*(abs(x)/2.5)**3))
+        rows.append(r)
+    d=grid('DashMain',rows,'interior'); m=d.modifiers.new('s','SUBSURF'); m.levels=1; bpy.context.view_layer.objects.active=d; bpy.ops.object.modifier_apply(modifier='s')
+    box('CabinFloor',-2.45,2.45,-1.9,3.1,.52,.64,'interior',.02); box('Console',-.40,.40,-1.05,2.5,.6,1.42,'interior',.09); box('ConsoleTop',-.33,.33,-.60,1.0,1.38,1.46,'gloss_black',.03); box('Shifter',-.075,.075,-.05,.12,1.44,1.66,'chrome',.035); box('ArmRest',-.30,.30,1.15,2.3,1.38,1.56,'interior_accent',.07)
+    box('Screen',-.62,.62,-.70,-.64,2.02,2.52,'gloss_black',.02,math.radians(-14)); box('ScreenGlow',-.57,.57,-.655,-.63,2.06,2.48,'lamp_dash',.004,math.radians(-14)); box('Cluster',.86,1.74,-.80,-.74,2.30,2.64,'lamp_dash',.004,math.radians(-14))
+    for i,x in enumerate((-2.05,-.82,.82,2.05)): tube('Vent%d'%i,[(x+.17*math.cos(a),-.70-.02*abs(x),2.36+.105*math.sin(a)) for a in [2*math.pi*k/28 for k in range(28)]],.018,'chrome')
+    # steering wheel, flat bottomed
+    c=Vector((1.3,-.02,2.13)); R=Matrix.Rotation(math.radians(-24),3,'X'); ring=[]
+    for k in range(56):
+        a=2*math.pi*k/56; x=.60*math.cos(a); z=max(.60*math.sin(a),-.47); ring.append(c+R@Vector((x,0,z)))
+    tube('SWheel',ring,.052,'interior',True,10)
+    for a in(0.05,math.pi-.05): tube('SWheelSpoke%d'%int(a),[c+R@Vector((t*math.cos(a),.02-.05*(t<.2),t*math.sin(a))) for t in(.10,.25,.42,.59)],.040,'chrome_dark',False)
+    tube('SWheelSpoke9',[c+R@Vector((0,.02,-t)) for t in(.08,.25,.47)],.040,'chrome_dark',False)
+    hub=[]
+    for r,y in((.001,.06),(.13,.055),(.17,.0),(.13,-.06)): hub.append([c+R@Vector((r*math.cos(a),y*1.0,r*math.sin(a))) for a in [2*math.pi*k/24 for k in range(24)]])
+    grid('SWheelHub',hub,'interior',True); tube('Column',[c+R@Vector((0,-.05,0)),c+R@Vector((0,-.55,-.05))],.10,'interior',False)
+    # tail lamps: three nested light guides inside the lens outline
+    o=sc.objects['Object_138']; bm=bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-4); be=[e for e in bm.edges if e.is_boundary]; print('TAIL boundary',len(be),'faces',len(bm.faces))
+    T=bvh(['Object_138'])
+    nxt={}
+    for e in be:
+        for a,b in((0,1),(1,0)): nxt.setdefault(e.verts[a],[]).append(e.verts[b])
+    left=set(nxt); nl=0
+    while left:
+        st=next(iter(left)); loop=[st]; prev=None; cur=st
+        while True:
+            q=[v for v in nxt[cur] if v is not prev]
+            if not q: break
+            prev,cur=cur,q[0]
+            if cur is st or len(loop)>400: break
+            loop.append(cur)
+        left-=set(loop); LL=[v.co.copy() for v in loop]; LL.append(LL[0]); peri=sum((LL[k+1]-LL[k]).length for k in range(len(loop))); c0=sum(LL[:-1],Vector())/len(loop); dm=[max(p[k] for p in LL)-min(p[k] for p in LL) for k in range(3)]
+        print('TAIL loop',nl,len(loop),'c',[round(v,2) for v in c0],'dims',[round(v,2) for v in dm]); nl+=1
+        if dm[0]<.3: continue
+        N=96; Q=[]; acc=0; tgt=0
+        for i in range(len(LL)-1):
+            seg=(LL[i+1]-LL[i]).length
+            while tgt<=acc+seg+1e-9 and len(Q)<N: Q.append(LL[i].lerp(LL[i+1],(tgt-acc)/max(seg,1e-9))); tgt+=peri/N
+            acc+=seg
+        ctr=Vector([(max(p[k] for p in Q)+min(p[k] for p in Q))/2 for k in range(3)])
+        for j,(k,r) in enumerate(((.86,.030),(.60,.024),(.32,.018))):
+            pts=[]
+            for p in Q: h=T.find_nearest(ctr+(p-ctr)*k)[0]; pts.append(h+Vector((0,-.07,0)))
+            tube('TailGuide%d_%d'%(nl,j),pts,r,'lamp_tail')
+    bm.free()
+    # number plate on the tail panel
+    B=bvh(['Object_67','Object_47']); vs=[];fs=[]; n=9
+    for i in range(n):
+        for jz in(0,1):
+            x=-.87+1.74*i/(n-1); z=2.30+.385*jz; h=B.ray_cast(Vector((x,12,z)),Vector((0,-1,0))); vs.append((x,h[0].y if h[0] else 7.4,z))
+    ym=max(v[1] for v in vs if v[2]<2.4),max(v[1] for v in vs if v[2]>2.4); print('PLATE y',ym)
+    y0,y1=ym[0]+.03,ym[1]+.03; pq=add('PlateQuad',[(-.87,y0,2.30),(.87,y0,2.30),(.87,y1,2.685),(-.87,y1,2.685)],[(3,2,1,0)],'plate_q',False); pq.data.update(); (pq.data.flip_normals() if pq.data.polygons[0].normal.y<0 else None); f=.045
+    tube('PlateFrame',[(-.87-f,y0,2.30-f),(.87+f,y0,2.30-f),(.87+f,y1,2.685+f),(-.87-f,y1,2.685+f)],.03,'gloss_black',True,6)
+    # the wheel-arch liner of the source comes up through the bonnet: push it below
+    H=bvh(['Object_41','Object_34','Object_20']); o=sc.objects['Object_69']; inv=o.matrix_world.inverted(); n=0
+    for v in o.data.vertices:
+        p=o.matrix_world@v.co; h=H.ray_cast(Vector((p.x,p.y,9)),Vector((0,0,-1)))[0]
+        if h and p.z>h.z-.10 and abs(p.x)<2.9: p.z=h.z-.10; v.co=inv@p; n+=1
+    print('LINER lowered',n)
+    # head lining and the inside of the rear window
+    vs=[];fs=[]
+    for nm,ok in(('Object_20',lambda q,nn: nn.z>.55 and q.z>3.25 and abs(q.x)<2.2 and -.4<q.y<4.4),('Object_53',lambda q,nn: True),('Object_41',lambda q,nn: False)):
+        o=sc.objects[nm]; M=o.matrix_world; W=[M@v.co for v in o.data.vertices]; R3=M.to_3x3(); mp={}
+        for p in o.data.polygons:
+            nn=(R3@p.normal).normalized(); q=M@p.center
+            if nn.z<0: nn=-nn
+            if not ok(q,nn): continue
+            L=[]
+            for i in p.vertices:
+                if i not in mp: mp[i]=len(vs); vs.append(W[i]+Vector((0,-.02,-.09)))
+                L.append(mp[i])
+            e1=W[p.vertices[1]]-W[p.vertices[0]]; e2=W[p.vertices[2]]-W[p.vertices[0]]; fs.append(L[::-1] if e1.cross(e2).z>0 else L)
+    me=bpy.data.meshes.new('HeadLining'); me.from_pydata([v[:] for v in vs],[],fs); me.update(); me.materials.append(mat('interior')); o=bpy.data.objects.new('HeadLining',me); sc.collection.objects.link(o); print('LINING',len(fs))
+    box('Bulkhead',-2.35,2.35,3.0,3.12,.55,2.95,'interior',.03)
+def pre_toygar(sc):
+    mat,add,grid,tube,box,bvh,joinc=kit(sc)
+    ob=lambda a,b:[i for i in range(a,b+1) if sc.objects.get('Object_%d'%i)]
+    for i in list(range(109,175)):
+        o=sc.objects.get('Object_%d'%i)
+        if o and o.type=='MESH': bpy.data.objects.remove(o)
+    joinc((ob(4,6),ob(22,26),ob(32,33),ob(45,46),ob(78,79),ob(91,92),ob(175,195),ob(197,221)))
+    B=bvh(['Object_4','Object_37','Object_14']); W=.80; H=.355; zc=1.98; y=[]
+    for z in(zc-H/2,zc+H/2): y.append(max((B.ray_cast(Vector((x*W/3,14,z)),Vector((0,-1,0)))[0] or Vector((0,5,0))).y for x in range(-3,4)))
+    m=0
+    for x in range(-6,7):
+        for k in range(9):
+            z=zc-H/2+H*k/8; h=B.ray_cast(Vector((x*W/6,14,z)),Vector((0,-1,0)))[0]
+            if h: m=max(m,h.y-(y[0]+(y[1]-y[0])*k/8))
+    print('PLATE y',y,'bulge',m); y0,y1=y[0]+m+.02,y[1]+m+.02; pq=add('PlateQuad',[(-W,y0,zc-H/2),(W,y0,zc-H/2),(W,y1,zc+H/2),(-W,y1,zc+H/2)],[(3,2,1,0)],'plate_q',False); pq.data.update(); (pq.data.flip_normals() if pq.data.polygons[0].normal.y<0 else None); f=.035
+    tube('PlateFrame',[(-W-f,y0,zc-H/2-f),(W+f,y0,zc-H/2-f),(W+f,y1,zc+H/2+f),(-W-f,y1,zc+H/2+f)],.024,'gloss_black',True,6)
+    for sx in(-1,1):   # round twin tailpipes in the diffuser
+        for x in(1.40,1.80):
+            c=lambda r,y:[(sx*x+r*math.cos(a),y,.93+r*math.sin(a)) for a in [2*math.pi*k/36 for k in range(36)]]
+            grid('Pipe%d%d'%(sx>0,int(x*10)),[c(.165,5.75),c(.165,6.27),c(.172,6.30),c(.165,6.32),c(.150,6.30),c(.146,6.20)],'chrome',True); grid('PipeIn%d%d'%(sx>0,int(x*10)),[c(.147,6.25),c(.145,5.8),c(.002,5.79)],'void',True)
+    # brakes: ventilated disc with a dark bell and a six-pot caliper block (the source wheels are empty)
+    for sx in(-1,1):
+        for nm,cy,cz,R in(('F',-4.125,1.05,.66),('R',3.915,1.075,.64)):
+            x0=2.50*sx; ring=lambda r,dx:[(x0+dx*sx,cy+r*math.cos(a),cz+r*math.sin(a)) for a in [2*math.pi*k/64 for k in range(64)]]
+            grid('BrDisc%s%d'%(nm,sx>0),[ring(R*.60,.05),ring(R*.985,.05),ring(R,.035),ring(R,-.035),ring(R*.985,-.05),ring(R*.60,-.05)],'disc',True)
+            grid('BrBell%s%d'%(nm,sx>0),[ring(.02,.13),ring(R*.42,.13),ring(R*.47,.115),ring(R*.52,.05),ring(R*.62,.045)],'matte_black',True)
+            rows=[]; A0=math.radians(20 if nm=='F' else 200)
+            for k in range(15):
+                t=k/14; a=A0+(t-.5)*1.05; e=min(1,min(t,1-t)*9)**.5; ri,ro=R*(.70-.02*e),R*(.88+.24*e); w=.075+.085*e
+                rows.append([(x0+dx*sx,cy+r*math.cos(a),cz+r*math.sin(a)) for dx,r in((w,ri),(w,(ri+ro)/2),(w*.92,ro*.965),(w*.6,ro),(-w*.6,ro),(-w,ro*.95),(-w,ri))])
+            rows=[[tuple(sum(p[i] for p in rows[0])/7 for i in range(3))]*7]+rows+[[tuple(sum(p[i] for p in rows[-1])/7 for i in range(3))]*7]
+            grid('BrCal%s%d'%(nm,sx>0),rows,'caliper',True)
+def smooth_all(obs,ang):
+    for o in obs:
+        for x in bpy.context.selected_objects: x.select_set(False)
+        o.select_set(True); bpy.context.view_layer.objects.active=o
+        if o.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5); bm.normal_update()
+        # inner walls that grow out of the skin (three faces on one edge): cut them loose, so that their shadow does not bleed onto the outside
+        T=[e for e in bm.edges if len(e.link_faces)>2]; skin=set(); wall=set()
+        for e in T:
+            L=list(e.link_faces); best=None
+            for a in range(len(L)):
+                for b in range(a+1,len(L)):
+                    d=abs(L[a].normal.dot(L[b].normal))
+                    if best is None or d>best[0]: best=(d,L[a],L[b])
+            skin.update(best[1:]); wall.update(f for f in L if f not in best[1:])
+        wall-=skin
+        if wall:
+            TS=set(T); st=list(wall); reg=set(wall)
+            while st:
+                f=st.pop()
+                for e in f.edges:
+                    if e in TS: continue
+                    for g in e.link_faces:
+                        if g not in reg and g not in skin and abs(g.normal.dot(f.normal))>.5: reg.add(g); st.append(g)
+            if len(reg)<len(bm.faces)*.6: bmesh.ops.split(bm,geom=list(reg)); print('WALL',o.name,len(T),len(reg),'of',len(bm.faces))
+        bm.to_mesh(o.data); bm.free()
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(ang))
+CFG['falcone']=dict(genuv=1,orient=1,twoside=r'^Object_(121|123|125|127|128|130|132|134|142|144)$|^(Tail|Plate|SWheel|Vent|Dash|HeadLining)',f='new/8626d3.glb',L=4.56,sx=.945,ax='-Y',front='own',key2=1,pre=pre_falcone,smooth=38,aofix=[(.46,.64,.55)],
+  drop=r'^Object_(4|95|167|79|158|159|160|117|119)\|',
+  dec=[(r'^Object_(16|17|18)\|',.10),(r'^Object_(6|7|8|10|11|12)\|',.10),(r'^Object_14\|',.25),(r'^Object_(8[3-9])\|',.10),(r'^Object_9[123]\|',.30),(r'^Object_1(4[6-9]|5[0-6])\|',.13),(r'^Object_12[78]\|',.35),(r'^Object_142\|',.4),(r'^Object_(101|115)\|',.35),(r'^Object_99\|',.5),(r'^Object_59\|',.6),(r'^Object_(20|31|34)\|',.58),(r'^Object_(49|47)\|',.62),(r'^Object_69\|',.5),(r'^Object_(65|105|136|140|71)\|',.6),(r'^DashMain',.7),(r'^HeadLining',.12)],
+  gentyre=r'^Object_(162|163|165)\|',tw=.93,rim=.815,rules=[
+  (r'^Object_(20|21|23|31|32|34|35|37|41|47|49|67)\|','paint'),(r'^Object_(45|51|25|27)\|','glass'),(r'^Object_53\|','glass_dark'),(r'^Object_77\|','gloss_black'),(r'^Object_57\|','mirror'),
+  (r'^Object_12[78]\||\|x_lamp_dash','lamp_head'),(r'^TailGuide','lamp_tail'),(r'^Object_121\|','lamp_case'),(r'^Object_138\|','glass_red'),(r'^Object_(125|134)\|','glass_clear'),(r'^Object_123\|','chrome_dark'),(r'^Object_(142|144|132)\|','chrome'),
+  (r'\|x_plate_q','plate'),(r'^Object_61\|','gloss_black'),(r'^Object_(55|73|75)\|','chrome'),(r'^Object_(29|39|43|130|136|140|65|71|103|105)\|','gloss_black'),
+  (r'^Object_(6|7|8)\|','gloss_black'),(r'^Object_(10|11|12)\|','interior_accent'),(r'^Object_(14|16|17|18)\|','interior'),(r'^Object_8[3-9]\|','disc'),(r'^Object_9[123]\|','caliper'),(r'^Object_97\|','chrome'),(r'^Object_1(4[6-9]|5[0-6])\|','rim'),
+  (r'\|x_interior_accent','interior_accent'),(r'\|x_interior','interior'),(r'\|x_gloss_black','gloss_black'),(r'\|x_chrome_dark','chrome_dark'),(r'\|x_chrome','chrome'),(r'\|','matte_black')],
+  steer=r'^SWheel',wheel=r'^Object_(8[3-9]|1(4[6-9]|5[0-6]))\||@w',cal=r'^Object_(91|92|93|97)\|')
+CFG['toygar']=dict(genuv=1,orient=1,f='new/b5d587.glb',L=4.62,sx=.87,ax='-Y',front='own',key2=1,pre=pre_toygar,smooth=38,
+  twoside=r'^Object_(39|41|43|45|66|74|78|81|83|85|87|89|94|96|98|100|102|104)$|^Plate|^Pipe',drop=r'^(Object_(76|60)|Plane)\|',
+  dec=[(r'^Object_4\|',.55),(r'^Object_22\|',.30),(r'^Object_32\|',.55),(r'^Object_12\|',.12),(r'^Object_(35|37)\|',.6),(r'^Object_78\|',.18),(r'^Object_(8|10|45)\|',.10),(r'^Object_91\|',.30),(r'^Object_68\|',.25),(r'^Object_(41|87|96|83|39|98|104|74)\|',.35),(r'^Object_(175|197)\|',.012),(r'^Object_106\|',.8),(r'^Object_(52|20|16)\|',.5)],
+  gentyre=r'^Object_108\|',tw=.95,rim=.80,rules=[
+  (r'^Object_(4|22|28|32|35|37|70)\|','paint'),(r'^Object_(30|48|56)\|','glass_dark'),(r'^Object_54\|','lamp_tail'),(r'^Object_62\|','mirror'),(r'^Object_(41|87|74)\|','glass_clear'),(r'^Object_(100|89)\|','lamp_head'),(r'^Object_43\|','lamp_signal'),(r'^Object_(78|85|96|104)\|','chrome'),
+  (r'\|x_void','void'),(r'^Pipe','chrome'),(r'\|x_disc','disc'),(r'\|x_caliper','caliper'),(r'\|x_plate_q','plate'),(r'^Object_58\|','chrome_dark'),(r'^Object_(20|12|16|18|39|45|50|52|64|66|72|81|83|91|94|98|102)\|','gloss_black'),(r'^Object_(106|223)\|','rim'),(r'^Object_(175|197|227|229|231)\|','rim_dark'),(r'^Object_225\|','chrome'),(r'\|x_gloss_black','gloss_black'),(r'\|','matte_black')],
+  steer=r'^$',wheel=r'^Object_(106|223|175|197|225|227|229|231)\||^Br(Disc|Bell)|@w',cal=r'^BrCal')
+def pre_solaris(sc):
+    """endurance-racer body (lmp.py) gets wheels: rim, disc and caliper of the coupe, new tyres"""
+    mat,add,grid,tube,box,bvh,joinc=kit(sc)
+    b0=set(sc.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/build/hero/falcone.glb'); new=[o for o in sc.objects if o not in b0]; src={o.name.split('.')[0]:o for o in new if o.type=='MESH'}
+    for o in list(new):
+        if o.type!='MESH' or not re.match(r'(wheel_r|cal_r)$',o.name.split('.')[0]): bpy.data.objects.remove(o)
+    W=src['wheel_r']; Cq=src['cal_r']
+    bm=bmesh.new(); bm.from_mesh(W.data); ti=[i for i,m in enumerate(W.data.materials) if m.name.startswith('tyre')]; bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index in ti],context='FACES'); bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERTS'); bm.to_mesh(W.data); bm.free()
+    for ob in(W,Cq):
+        ob.data.transform(ob.matrix_world); ob.matrix_world=Matrix.Identity(4); ob.parent=None
+        for i,m in enumerate(ob.data.materials): ob.data.materials[i]=mat(re.sub(r'\.\d+$','',m.name))
+    for k,(cx,cy,cz,r,w) in dict(FL=(-.835,-1.32,.243,.298,.28),FR=(.835,-1.32,.243,.298,.28),RL=(-.815,1.39,.267,.322,.34),RR=(.815,1.39,.267,.322,.34)).items():
+        q=r/.3615; sg=1 if k[1]=='L' else -1    # raw nose is at -Y, the finished car is turned by half a circle: left and right swap
+        for ob,nm in((W,'LW_'),(Cq,'LC_')):
+            c=ob.copy(); c.data=ob.data.copy(); c.name=nm+k; sc.collection.objects.link(c); S=Matrix.Diagonal((w/.234*.93*(-1 if k[1]=='R' else 1),q,q,1)); c.data.transform(S)
+            if S.determinant()<0: c.data.flip_normals()
+            c.data.transform(Matrix.Translation((cx,cy,cz)))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=r,depth=w,location=(cx,cy,cz),rotation=(0,math.pi/2,0)); t=bpy.context.object; t.name='TyreRef_'+k; t.data.materials.append(mat('tyre_ref'))
+    for o in(W,Cq): bpy.data.objects.remove(o)
+CFG['solaris_old']=CFG.pop('solaris')
+CFG['solaris']=dict(genuv=1,f='new/lmp.glb',L=4.74,sx=.935,ax='-Y',front='own',key2=1,pre=pre_solaris,smooth=30,smoothonly=r'^(L_|HeadCase)',
+  fq=r'^L_(paint|gloss)',dec=[(r'^L_paint',.60),(r'^L_gloss_black',.55),(r'^L_matte_black',.16),(r'^L_lamp_head',.5)],gentyre=r'^TyreRef',tw=1.0,rim=.80,rules=[(r'\|x_(\w+)','=')],steer=r'^$',wheel=r'^LW_|@w',cal=r'^LC_')
 CFG['akhal']=dict(orient=1,f='v3/e426a6.glb',L=4.62,ax='-Y',front='rear',key2=1,fillwin=dict(y=(-.75,.95),z=(.80,1.16),x=.50),
   under=[(r'^Object_9\|',r'\|paint',.02)],drop=r'^Object_(90|105|106|107|122|123|22|5|7)\|',dec=[(r'^Object_9\|',.4),(r'^Object_(18|19)\|',.30),(r'^Object_(101|47|61)\|',.025),(r'^Object_(16|41|55)\|',.06),(r'^Object_(96|43|57)\|',.42),(r'^Object_(15|40|54|97|44|58|99|46|60)\|',.4),(r'^Object_4\|',.95),(r'\|leather',.35),(r'^Object_(110|116|11)\|',.25),(r'^Object_(119|79|126|94|111)\|',.35),(r'^Object_2[05]\|',.7)],
   gentyre=r'\|tyre\.001$',tw=.98,rim=.79,rules=[
@@ -99,6 +319,7 @@ for cid in which:
             n=im.size[0]*im.size[1]; v=0.0 if im.name.startswith('Image_3') else 0.013
             im.pixels.foreach_set(np.tile(np.array([v,v,v,1],dtype=np.float32),n)); im.update(); im.pack()
     obs=[o for o in sc.objects if o.type=='MESH']
+    if C.get('smooth'): smooth_all([o for o in obs if re.search(C.get('smoothonly','.'),o.name)],C['smooth'])
     for o in obs:
         for i,m in enumerate(o.data.materials):
             if m is None: o.data.materials[i]=bpy.data.materials.get('none') or bpy.data.materials.new('none')
@@ -140,7 +361,8 @@ for cid in which:
         for i,m in enumerate(o.data.materials):
             key=o.name+'|'+(m.name if m else '')
             for rx,c in C['rules']:
-                if re.search(rx,key): o.data.materials[i]=cmat(c,m,o.name); break
+                g=re.search(rx,key)
+                if g: o.data.materials[i]=cmat(g.group(1) if c=='=' else c,m,o.name); break
             else: print('UNMATCHED',cid,key)
         if not o.data.materials: key=o.name+'|'
         o['key']=(o.name+'|'+o['m0']) if C.get('key2') else key
@@ -164,8 +386,20 @@ for cid in which:
         if ratio>=.98 or len(o.data.polygons)<40: return
         src=o.data.copy(); so=bpy.data.objects.new('src',src); sc.collection.objects.link(so)
         bpy.context.view_layer.objects.active=o; o.select_set(True)
-        d=o.modifiers.new('d','DECIMATE'); d.ratio=ratio; bpy.ops.object.modifier_apply(modifier='d')
+        if C.get('fq') and re.search(C['fq'],o.name) and len(o.data.materials)==1:
+            import subprocess
+            V=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',V); o.data.calc_loop_triangles(); T3=np.empty(len(o.data.loop_triangles)*3,np.int32); o.data.loop_triangles.foreach_get('vertices',T3); np.savez('/tmp/fq_i.npz',v=V.reshape(-1,3),f=T3.reshape(-1,3)); subprocess.run(['python3','/home/claude/tools/fq.py','/tmp/fq_i.npz','/tmp/fq_o.npz',str(ratio)],check=True,env={'PATH':'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin','HOME':'/root'}); z=np.load('/tmp/fq_o.npz')
+            nm=bpy.data.meshes.new(o.name+'_lo'); nm.from_pydata(z['v'].tolist(),[],z['f'].tolist()); nm.update(); nm.materials.append(o.data.materials[0]); nm.uv_layers.new(name='UVMap'); print('FQ',o.name,len(o.data.polygons),'->',len(nm.polygons)); o.data=nm
+        else: d=o.modifiers.new('d','DECIMATE'); d.ratio=ratio; bpy.ops.object.modifier_apply(modifier='d')
+        own=None
+        if C.get('smooth') and re.search(C.get('smoothonly','.'),o.name):
+            for x in bpy.context.selected_objects: x.select_set(False)
+            o.select_set(True)
+            if o.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+            bpy.ops.object.shade_smooth_by_angle(angle=math.radians(C['smooth'])); own=np.empty(len(o.data.loops)*3,np.float32); o.data.corner_normals.foreach_get('vector',own); own=own.reshape(-1,3)
         t=o.modifiers.new('t','DATA_TRANSFER'); t.object=so; t.use_loop_data=True; t.data_types_loops={'CUSTOM_NORMAL'}; t.loop_mapping='POLYINTERP_NEAREST'; bpy.ops.object.modifier_apply(modifier='t')
+        if own is not None:   # near a rim the nearest source face can be the rim itself: keep the mesh's own normal there
+            q=np.empty(len(o.data.loops)*3,np.float32); o.data.corner_normals.foreach_get('vector',q); q=q.reshape(-1,3); bad=(q*own).sum(1)<.93; q[bad]=own[bad]; o.data.normals_split_custom_set([tuple(float(v) for v in n) for n in q]); print('NRM',o.name,int(bad.sum()),'of',len(q))
         bpy.data.objects.remove(so)
     for rx,r in C.get('dec',[]):
         for o in obs:
@@ -312,6 +546,18 @@ for cid in which:
         for x in bpy.context.selected_objects: x.select_set(False)
         o.select_set(True); bpy.context.view_layer.objects.active=o; bpy.ops.object.bake(type='AO',target='VERTEX_COLORS')
     bpy.data.objects.remove(pl)
+    for y0,y1,x0 in C.get('aofix',[]):   # panels that touch without a gap: the hidden rim must not darken the outer skin
+        ca=bo.data.color_attributes[0]; pi={i for i,m in enumerate(bo.data.materials) if m.name=='paint'}; K=set()
+        for p in bo.data.polygons:
+            if p.material_index not in pi: continue
+            q=p.center
+            if abs(q.x)<x0 or not(y0-.12<q.y<y1+.12) or max(p.normal.x*(1 if q.x>0 else -1),p.normal.z)<.45: continue
+            for i in p.vertices:
+                if y0<bo.data.vertices[i].co.y<y1: K.add(i)
+        n=0
+        for i in K:
+            if ca.data[i].color[0]<.8: ca.data[i].color=(.93,.93,.93,1); n+=1
+        print('AOFIX',len(K),n)
     for o in allo:
         col=np.empty(len(o.data.vertices)*4,np.float32); o.data.color_attributes[0].data.foreach_get('color',col); col=col.reshape(-1,4)[:,0]; A={}
         for p in o.data.polygons: A.setdefault(o.data.materials[p.material_index].name,[]).append(col[p.vertices[0]])

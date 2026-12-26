@@ -1,6 +1,6 @@
 extends SceneTree
 func _init() -> void:
-	var man: Array = JSON.parse_string(FileAccess.get_file_as_string("res://build_src/props.json")); var f := FileAccess.open("res://build_src/props.bin", FileAccess.READ)
+	var man: Array = JSON.parse_string(FileAccess.get_file_as_string("res://build_src/props%s.json" % OS.get_environment("OUTN"))); var f := FileAccess.open("res://build_src/props%s.bin" % OS.get_environment("OUTN"), FileAccess.READ)
 	DirAccess.make_dir_recursive_absolute("res://world/props")
 	for e in man:
 		f.seek(int(e.off)); var nv := int(e.nv); var a := []; a.resize(Mesh.ARRAY_MAX)

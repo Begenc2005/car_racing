@@ -40,7 +40,9 @@ for c in ids:
                     kill+=L; n-=len(L)
                 print('    islands',len(I),'faces left',n); bmesh.ops.delete(bm,geom=kill,context='FACES'); bm.to_mesh(p.data); bm.free()
             for f in p.data.polygons: f.use_smooth=True
-            tr=p.modifiers.new('t','DATA_TRANSFER'); tr.object=src; tr.use_loop_data=True; tr.data_types_loops={'CUSTOM_NORMAL'}; tr.loop_mapping='POLYINTERP_NEAREST'; bpy.ops.object.modifier_apply(modifier='t'); print('  ',c,nm,p.data.materials[p.data.polygons[0].material_index].name if len(p.data.polygons) else '-',n0,'->',len(p.data.polygons))
+            if p.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+            bpy.ops.object.shade_smooth_by_angle(angle=.75); own=np.empty(len(p.data.loops)*3,np.float32); p.data.corner_normals.foreach_get('vector',own); own=own.reshape(-1,3)
+            tr=p.modifiers.new('t','DATA_TRANSFER'); tr.object=src; tr.use_loop_data=True; tr.data_types_loops={'CUSTOM_NORMAL'}; tr.loop_mapping='POLYINTERP_NEAREST'; bpy.ops.object.modifier_apply(modifier='t'); q=np.empty(len(p.data.loops)*3,np.float32); p.data.corner_normals.foreach_get('vector',q); q=q.reshape(-1,3); bad=(q*own).sum(1)<.80; q[bad]=own[bad]; p.data.normals_split_custom_set([tuple(float(v) for v in n) for n in q]); print('  ',c,nm,p.data.materials[p.data.polygons[0].material_index].name if len(p.data.polygons) else '-',n0,'->',len(p.data.polygons))
         bpy.data.objects.remove(src); bpy.ops.object.select_all(action='DESELECT'); [p.select_set(True) for p in P]; bpy.context.view_layer.objects.active=P[0]; bpy.ops.object.join(); j=bpy.context.view_layer.objects.active; j.name=new; j.data.name=new; keep.append(j); tot+=len(j.data.polygons)
     bpy.ops.object.select_all(action='DESELECT'); [k.select_set(True) for k in keep]
     bpy.ops.export_scene.gltf(filepath=G+c+'_far.glb',use_selection=True,export_format='GLB',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_animations=False,export_tangents=False,export_image_format='NONE'); print('FAR',c,tot)

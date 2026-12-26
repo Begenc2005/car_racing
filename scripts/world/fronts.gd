@@ -5,7 +5,7 @@ const TINT := [Color(1.0, 0.97, 0.90), Color(1.05, 0.98, 0.86), Color(0.98, 0.95
 const LA := 42
 var near := ShaderMaterial.new(); var far := ShaderMaterial.new(); var lod: Array = [[], [], [], [], []]; var skip := -1; var kinds := 0
 func build(offs: Array) -> void:
-	near.shader = load("res://shaders/front.gdshader"); far.shader = load("res://shaders/front_far.gdshader"); near.set_shader_parameter("noise_tex", load("res://assets/tex/noise.png"))
+	near.shader = load("res://shaders/front.gdshader"); far.shader = load("res://shaders/front_far.gdshader"); for q in [near, far]: q.set_shader_parameter("noise_tex", load("res://assets/tex/noise.png"))
 	var src: Node = load("res://world/fronts.scn").instantiate(); var mesh := {}
 	for c: MeshInstance3D in src.get_children(): mesh[String(c.name)] = c.mesh; kinds = maxi(kinds, int(String(c.name).left(2)) + 1)
 	src.free(); var F: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/fronts.json")); var M: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/fronts_meta.json"))
@@ -13,7 +13,7 @@ func build(offs: Array) -> void:
 		var e: Array = F[i]; var k := int(e[0]); var m: Dictionary = M[k]; var s := Vector3(e[4], 0, e[5]); var n := s.cross(Vector3.UP); var x := Transform3D(Basis(s * float(e[6]), Vector3.UP, n), Vector3(e[1], e[2], e[3])); var t: Color = TINT[int(e[10])]; t.a = 0.30 + 0.3 * fposmod(float(e[9]) * 7.7, 1.0)
 		for l in 5:
 			var mi := MeshInstance3D.new(); mi.mesh = mesh["%02d_%d" % [k, l]]; mi.material_override = near if l < 2 else far; mi.transform = x; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("sun", l == 2)
-			mi.set_instance_shader_parameter("gi_off", int(offs[i])); mi.set_instance_shader_parameter("mit", Vector4(e[7], e[8], m.w, e[9])); mi.set_instance_shader_parameter("grd", Vector4(m.g[0], m.g[1], m.H, e[6])); mi.set_instance_shader_parameter("tint", t)
+			mi.set_instance_shader_parameter("gi_off", int(offs[i])); mi.set_instance_shader_parameter("kind", k); mi.set_instance_shader_parameter("mit", Vector4(e[7], e[8], m.w, e[9])); mi.set_instance_shader_parameter("grd", Vector4(m.g[0], m.g[1], m.H, e[6])); mi.set_instance_shader_parameter("tint", t)
 			add_child(mi); lod[l].append(mi)
 func _arr(f: FileAccess, n: int, w: int, fmt: int, drop: int) -> Texture2DArray:
 	var L: Array[Image] = []; var sz := 0; var a := w
@@ -25,7 +25,7 @@ func _arr(f: FileAccess, n: int, w: int, fmt: int, drop: int) -> Texture2DArray:
 func textures(drop: int) -> void:
 	if drop == skip: return
 	skip = drop; var f := FileAccess.open_compressed("res://world/fronts.tex", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	near.set_shader_parameter("alb", _arr(f, LA, 1024, Image.FORMAT_DXT5, drop)); near.set_shader_parameter("nrm", _arr(f, LA, 512, Image.FORMAT_RGTC_RG, drop)); far.set_shader_parameter("b0", _arr(f, kinds, 1024, Image.FORMAT_DXT5, drop)); far.set_shader_parameter("b1", _arr(f, kinds, 1024, Image.FORMAT_DXT5, drop))
+	near.set_shader_parameter("alb", _arr(f, LA, 1024, Image.FORMAT_DXT5, drop)); near.set_shader_parameter("nrm", _arr(f, LA, 512, Image.FORMAT_RGTC_RG, drop)); far.set_shader_parameter("b0", _arr(f, kinds, 1024, Image.FORMAT_DXT5, drop)); var b1 := _arr(f, kinds, 1024, Image.FORMAT_DXT5, drop); far.set_shader_parameter("b1", b1); near.set_shader_parameter("b1", b1)
 ## distance bands for the four levels of detail
 func ranges(d: Array, cast := false) -> void:
 	var a := 0.0

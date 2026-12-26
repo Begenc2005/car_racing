@@ -4,11 +4,12 @@
 
 Kestrel RS — "Generic Sport Sedan 2022 PL", Meltem GT — "Generic Sportscar PL" by **Pierre-Louis Baril** (BlenderKit, Royalty Free)  
 Vulcan R — "Muscle car" by **sadawn 322** (BlenderKit, Royalty Free)  
-Basilisk V12 — "Afsona – Modern Electric Vehicle", Falcone V10 — "Supercar Zudlic" by **gbarzu** (CC BY 4.0)  
+Basilisk V12 — "Afsona – Modern Electric Vehicle" by **gbarzu** (CC BY 4.0)
+Falcone V10 — "Pt Sportscoupe", Toygar R6 — "Project One" by **seibold.sketchfab** (CC BY 4.0)  
 Akhal TK — "Selva Hypercar concept" by **maxhordin** (CC BY 4.0)  
 Nocturne E — "My Car Project" by **komoliddinobidov18** (CC BY 4.0)  
 Vesper GT — "Car Concept" by **Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets**, from an original by Unity Fan (CC BY 4.0)  
-Solaris X — "Concept Car 039" by **unityfan777** (CC BY 4.0)  
+Solaris X — "Electric hypercar exterior design" by **MZdesignart** (CC BY 4.0), wheels and lamps by Meridian Rush  
 Sovereign — "Gourami – Luxury Saloon" by **ministephen** (CC BY 4.0)  
 
 ## CITY TRAFFIC
@@ -18,6 +19,7 @@ Generic SUV by **1d_inc** (CC BY 4.0) · Generic Town Bus by **own.guest** (CC B
 
 ## TREES
 
+Linden Tree by **Jeronimo Rodriguez** · European Maple Acer Campestre by **Digi Motion Studio (Viet Luan Tran)** (BlenderKit, Royalty Free; used in the finished game only, the source tree falls back to the next one)  
 Ahorn tree by **Blendkit Community** · Palm Tree Medium Dense by **Amanpreet Bajwa** (BlenderKit, CC0) · Jacaranda and Fir by **Poly Haven** (CC0)  
 
 ## HARBOUR

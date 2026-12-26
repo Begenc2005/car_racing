@@ -1,7 +1,7 @@
 #!/bin/bash
 # heroin.sh id... : put freshly built hero cars into the game
 G=/home/claude/game; B=/home/claude/build/hero
-for id in "$@"; do rm -f $G/assets/cars/hero/$id.glb.import $G/assets/cars/hero/${id}_*; cp $B/$id.glb $G/assets/cars/hero/; cp $B/$id.json $G/data/hero/; cp $B/${id}_rim.png $G/assets/cars/rims/; done
+for id in "$@"; do rm -f $G/assets/cars/hero/$id.glb.import $G/assets/cars/hero/${id}_*; cp $B/$id.glb $G/assets/cars/hero/; cp $B/$id.json $G/data/hero/; done
 mkdir -p /tmp/bk1; cd /home/claude/tools; python3 - "$@" <<'P'
 import sys,re
 s=open('/home/claude/tools/blob.py').read(); s=s.replace("for glb,out,meta,hero in jobs:","ids=%r\nfor glb,out,meta,hero in [j for j in jobs if j[3] and os.path.basename(j[0])[:-4] in ids]:"%sys.argv[1:],1); open('/tmp/blob1.py','w').write(s)

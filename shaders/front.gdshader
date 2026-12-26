@@ -11,7 +11,7 @@ void fragment() {
 	if (c.a < 0.45) discard;
 	vec3 n3 = unpack_n(texture(nrm, vec3(UV, L)).rg, 1.0); vec3 nv = normalize(TANGENT * n3.x + BINORMAL * n3.y + NORMAL * n3.z); vec3 nw = normalize((INV_VIEW_MATRIX * vec4(nv, 0.0)).xyz);
 	vec3 lx = normalize(cross(vec3(0.0, 1.0, 0.0), fn)); vec3 nl = vec3(dot(nw, lx), nw.y, dot(nw, fn));
-	bool inner = flg > 0.5; vec3 irr = front_irr(nl); float a = ao; vec3 col = c.rgb;
+	bool inner = flg > 0.5; vec3 irr = front_irr(nl); float a = inner ? ao : mix(ao, texture(b1, vec3(fuv, float(kind))).b, smoothstep(0.35, 0.85, on.z)); vec3 col = c.rgb;
 	if (inner) {
 		vec3 wn = normalize(fn + vec3(sin(wpos.y * 3.1 + mit.w * 40.0), 0.0, cos(wpos.x * 2.7)) * 0.006); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 		vec3 r = reflect(normalize(wpos - CAMERA_POSITION_WORLD), wn); ALBEDO = col * (0.35 + 0.5 * a) * 0.8; EMISSION = window_glow(flg - 1.0, ly, col); ROUGHNESS = 0.04; SPECULAR = 0.62; METALLIC = 0.0;
@@ -21,9 +21,9 @@ void fragment() {
 		col *= mix(vec3(1.0), tint.rgb * mix(0.86, 1.12, m.r) * (1.0 - 0.28 * smoothstep(0.5, 0.85, st)), wall); col *= 1.0 - 0.35 * wall * exp(-ly * 1.6); float wet = wetness * (0.25 + 0.75 * max(nl.y, 0.0));
 		bool metal = L == 24.0 || L == 30.0 || L == 34.0; bool slate = L > 8.5 && L < 11.5;
 		ALBEDO = col * (1.0 - 0.4 * wet); NORMAL = nv; ROUGHNESS = mix(metal ? 0.42 : (slate ? 0.55 : 0.82), 0.2, wet * 0.7); METALLIC = 0.0; SPECULAR = metal ? 0.7 : 0.4;
-		IRRADIANCE = vec4(irr * mix(0.10, 1.0, a), 1.0); RADIANCE = vec4(irr * a, 0.72);
+		IRRADIANCE = vec4(irr * mix(0.10, 1.0, a) * AMB, 1.0); RADIANCE = vec4(irr * a * AMB, 0.72);
 	}
-	v_sun = sun_static(wpos, normalize(on.x * lx + on.y * vec3(0.0, 1.0, 0.0) + on.z * fn));
+	v_sun = sun_static(wpos + fn * 0.28, normalize(on.x * lx + on.y * vec3(0.0, 1.0, 0.0) + on.z * fn));   // the shadow map holds a coarser front: stay clear of it
 }
 
 #include "light.gdshaderinc"

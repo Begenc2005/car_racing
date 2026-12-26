@@ -14,7 +14,7 @@ static func table() -> Dictionary:
 ## the engine that really exists in this build: the professional recordings are not part of the public source code
 static func pick(id: String) -> String:
 	var e: Dictionary = table().get(id, {}); if not e.is_empty() and ResourceLoader.exists("res://assets/audio/" + e.dir + "/%s_on_0.wav" % id): return id
-	return {"i4t": "i4", "v8m": "v8", "v12l": "v12", "v10n": "v10", "v10c": "v10", "v8tt": "v6t", "v12n": "v12", "v8f": "v8t", "evm": "ev"}.get(id, "v8")
+	return {"i4t": "i4", "i6t": "v6t", "v8m": "v8", "v12l": "v12", "v10n": "v10", "v10c": "v10", "v8tt": "v6t", "v12n": "v12", "v8f": "v8t", "evm": "ev"}.get(id, "v8")
 static func stream(e: Dictionary, id: String, kk: String, i: int) -> AudioStreamWAV:
 	var s: AudioStreamWAV = load("res://assets/audio/" + e.dir + "/%s_%s_%d.wav" % [id, kk, i]); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(e[kk].n[i]); return s
 func setup(id_: String, rs := 1.0, off_gain := 1.0) -> AudioStreamGenerator:
