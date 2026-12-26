@@ -25,7 +25,7 @@ func load_all() -> void:
 	ready_ok = true; loading.emit(1.0)
 
 const POLE := {"lamp1": 0.13, "lamp2": 0.17, "lamp3": 0.12, "tl_arm": 0.17, "tl_pole": 0.1, "treeA": 0.24, "treeB": 0.26, "treeC": 0.50, "palm": 0.32, "pine": 0.3, "clocklamp": 0.12}
-const SOLID := {"busstop": Vector3(3.8, 2.4, 1.3), "statue": Vector3(2.4, 5.4, 4.4), "lion": Vector3(3.7, 2.6, 3.1), "dumpster": Vector3(4.0, 1.4, 1.5)}
+const SOLID := {"busstop": Vector3(3.8, 2.4, 1.3), "dumpster": Vector3(4.0, 1.4, 1.5)}
 const KNOCK := {"bench": 60.0, "hydrant": 45.0, "ubox1": 90.0, "ubox2": 120.0, "bin": 14.0, "planter": 50.0, "cafe": 25.0, "escooter": 40.0, "bikes": 45.0, "meter": 16.0, "phone": 45.0, "parasol": 18.0, "urn": 60.0, "hotdog": 120.0, "icecream": 70.0, "citylight": 80.0, "bollard": 9.0, "keepright": 12.0, "beach": 10.0}
 var _rids: Array[RID] = []
 func _colliders() -> void:
@@ -67,18 +67,37 @@ func _msz(w: int) -> int:
 	var n := 0
 	while w >= 1: n += maxi((w + 3) / 4, 1) ** 2 * 16; w >>= 1
 	return n
+## small corrections to the baked light (tunnel lamps) are kept in a separate file: byte ranges that replace parts of the big one
+var _fr := PackedInt32Array(); var _fd := PackedByteArray(); var _fp := 0
+func _fix_load(t: String) -> void:
+	_fr = PackedInt32Array(); _fd = PackedByteArray(); _fp = 0; var p := "res://world/gi/%s.fix" % t
+	if not FileAccess.file_exists(p): return
+	var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: return
+	var n := f.get_32(); _fr = f.get_buffer(n * 8).to_int32_array(); _fd = f.get_buffer(f.get_length() - 4 - n * 8)
+func _gi(f: FileAccess, n: int) -> PackedByteArray:
+	var b := f.get_buffer(n); var a := _fp; _fp += n; if _fr.is_empty(): return b
+	var o := PackedByteArray(); var at := 0; var q := 0
+	for i in _fr.size() / 2:
+		var s := _fr[i * 2]; var l := _fr[i * 2 + 1]
+		if s >= a + n: break
+		var x := maxi(s, a); var y := mini(s + l, a + n)
+		if x < y: o.append_array(b.slice(at, x - a)); o.append_array(_fd.slice(q + x - s, q + y - s)); at = y - a
+		q += l
+	if at == 0: return b
+	o.append_array(b.slice(at)); return o
 func set_gi(t: String) -> void:
 	if gi_tod == t: return
 	gi_tod = t; gi_tex = {}; var f := FileAccess.open_compressed("res://world/gi/%s.gi" % t, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: push_error("no baked light"); return
-	gi_tex.v = ImageTexture.create_from_image(Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, f.get_buffer(2048 * gi_h * 4)))
-	gi_tex.g = ImageTexture.create_from_image(Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, f.get_buffer(_msz(4096)))); var L: Array[Image] = []
-	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, f.get_buffer(1024 * 1024)))
+	_fix_load(t)
+	gi_tex.v = ImageTexture.create_from_image(Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, _gi(f, 2048 * gi_h * 4)))
+	gi_tex.g = ImageTexture.create_from_image(Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, _gi(f, _msz(4096)))); var L: Array[Image] = []
+	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, _gi(f, 1024 * 1024)))
 	gi_tex.p = Texture2DArray.new(); gi_tex.p.create_from_images(L); L = []
-	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, f.get_buffer(_msz(128))))
+	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, _gi(f, _msz(128))))
 	gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(L); refl_lum.resize(L.size()); var sl := []
 	for i in L.size():
 		var dt: PackedByteArray = L[i].get_data(); var sm := Image.create_from_data(4, 4, false, Image.FORMAT_BPTC_RGBFU, dt.slice(dt.size() - 16)); sm.decompress(); var pc := sm.get_pixel(0, 0); refl_lum[i] = maxf(pc.get_luminance(), 0.0005); sl.append(refl_lum[i])
-	sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
+	_fr = PackedInt32Array(); _fd = PackedByteArray(); sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
 	var rs := RenderingServer; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
 ## draw the static sun shadow map for a region (track or menu shot)
 func shadow_region(box: Rect2) -> void:
@@ -183,8 +202,8 @@ func apply_quality(s: Dictionary) -> void:
 	RenderingServer.environment_set_ssr_half_size(s.ssr < 3); RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH if s.gi > 0 and s.ssao > 2 else RenderingServer.ENV_SSIL_QUALITY_MEDIUM, false, 0.5, 4, 50.0, 300.0); RenderingServer.environment_glow_set_use_bicubic_upscale(s.detail > 1)
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s.shadows])
 	lamps.setup(props.data.lamps, [0, 0, 10, 26][s.get("lights", 0)], [0, 0, 0, 5][s.get("lights", 0)]); lights_env()
-	var gc: int = [0, 0, 26000, 74000][s.get("grass", 0)]; grass.visible = gc > 0
-	if gc > 0 and (grass.multimesh == null or grass.multimesh.instance_count != gc): grass.setup(gc, 74.0 if gc < 40000 else 120.0)
+	var gc: int = [4200, 9000, 30000, 74000][s.get("grass", 0)]; grass.visible = gc > 0
+	if gc > 0 and (grass.multimesh == null or grass.multimesh.instance_count != gc): grass.setup(gc, [32.0, 44.0, 74.0, 120.0][s.get("grass", 0)])
 	e.glow_enabled = s.glow > 0
 	fronts.textures(1 if s.detail == 0 else 0); fronts.ranges([[0.0, 40.0, 90.0, 210.0, 1500.0], [0.0, 55.0, 130.0, 300.0, 1600.0], [42.0, 80.0, 190.0, 480.0, 1800.0], [80.0, 150.0, 320.0, 800.0, 2200.0]][s.detail], int(s.shadows) >= 2)
 	for n in city.get_node("shadow").get_children(): n.visible = s.shadows >= 2

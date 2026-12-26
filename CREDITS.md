@@ -27,7 +27,7 @@ Yacht, Sailboat by **sergeif** · Small Yacht by **miguelangelo2k** · ZEFIRO, C
 ## STREET FURNITURE
 
 Bus stop, Street stall by **victorhugohc** · Ice Cream Cart by **tylerlherring** · Public Phone Booth by **BlayneIgnasiak** · Yellow bicycle by **volkovatatyana** · CC0 Bicycle Stand 4 by **plaggy** · Electric scooter by **matias.prestamo** · Patio Umbrella by **k3v1nc0** · Beach chair by **yacobverse** · Clock Street Lamp by **gozdemrl** · Garden Urn by **longtail** · Parking Meter by **ArcherSterling** · dumpster by **YJ_** · Street Bollard by **FameProductions** · Viva Balloon by **KevinAz61** (CC BY 4.0)  
-Equestrian statue by **norgeotloic** · Lion Crushing a Serpent by **rigsters** (CC BY 4.0)  
+(CC BY 4.0)  
 Blue Bicycle by **Salman Ramezani** · Digital Billboard by **Seatla Morake** · Street sign by **Nik Kottmann** (BlenderKit, CC0)  
 
 Models were found through BlenderKit, Poly Haven, the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.  
@@ -43,13 +43,16 @@ developer.nvidia.com/orca/amazon-lumberyard-bistro
 
 ## MUSIC
 
-Redline · Kinetic · Carbon Fiber · Cyberpunk Renaissance · Brazilian Street Fight · Neon Underworld · Flash Point · Code Switch · Neon Drive · Feel The Pulse · The Sound Consumes — by **Punch Deck** | soundcloud.com/punch-deck  
-Stardust · DRIVE — by **Alex-Productions** | onsound.eu  
-Music promoted by www.free-stock-music.com. Creative Commons / Attribution 3.0 Unported (CC BY 3.0), creativecommons.org/licenses/by/3.0/deed.en_US. Loudness adjusted.  
+Shockwave Drift · Phonk Execution · Racing · Fury · Ultra Lag · Metaphonk · Fight · Bass Technology · Night Drive · Digital World — by **Alex-Productions** | onsound.eu (CC BY 3.0)  
+Redline · Kinetic · Carbon Fiber · Cyberpunk Renaissance — by **Punch Deck** | soundcloud.com/punch-deck (CC BY 3.0)  
+No Chance · Incident — by **Rexlambo** (CC BY 3.0)  
+Phxntxm — by **Mehul Choudhary** (CC BY 3.0) · Reality — by **ASHUTOSH** (CC BY 3.0) · Acceleration — by **FSM Team** (CC BY 4.0)  
+Music promoted by www.free-stock-music.com. Creative Commons Attribution, creativecommons.org/licenses/by/3.0 and /by/4.0. Loudness adjusted, tracks loop in the game.  
 
 ## SOUND EFFECTS
 
-Engines are cut from real recordings. Freesound.org contributors (CC0): 183654, 496171, 438069, 177185, 241083, 585215, 651534, 457560, 112075, 273334, 797835, 490166, 563138, 481668, 76805, 592388, 237375, 332057, 321482, 385939, 805170, 679176, 325506, 812685, 404333, 629324, 394160, 640020, 391650, 348076, 728224, 571322, 676854  
+Engines, exhausts, tyres, crashes, traffic, weather, city and interface: recordings from the **Sonniss GDC Game Audio Bundles** (royalty free), among others by Pole Position Production, Coll Anderson, SoundBits, Bluezone and further studios of the bundles. Every engine is played from real on-board recordings that were cut into loops, tuned to the crankshaft and mixed live.  
+Further sounds: Freesound.org contributors (CC0)  
 
 ## FONTS
 

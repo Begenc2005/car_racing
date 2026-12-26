@@ -7,6 +7,7 @@ void vertex() { lp = VERTEX; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; UV *= 
 void fragment() {
 	vec4 c = texture(alb, UV) * col; vec3 o = texture(orm, UV).rgb; ALBEDO = c.rgb; METALLIC = metal * mix(1.0, o.b, use_orm); ROUGHNESS = clamp(rough * mix(1.0, o.g, use_orm), 0.02, 1.0); SPECULAR = spec;
 	if (nscale > 0.0) { NORMAL_MAP = texture(nrm, UV).xyz; NORMAL_MAP_DEPTH = nscale; }
+	{ vec3 dn1 = dFdx(NORMAL), dn2 = dFdy(NORMAL); ROUGHNESS = sqrt(ROUGHNESS * ROUGHNESS + min((dot(dn1, dn1) + dot(dn2, dn2)) * 0.6, 0.20)); }
 	EMISSION = em_col.rgb * texture(em_tex, UV).rgb * em_e;
 	if (led > 0.0) {   // lamps: rows of light-emitting modules behind the lens, brightest when looked at straight on
 		float k = lp.x * led; float w = clamp(1.0 - fwidth(k) * 1.6, 0.0, 1.0); float cell = smoothstep(0.50, 0.24, abs(fract(k) - 0.5)); float f = clamp(dot(NORMAL, VIEW), 0.0, 1.0);

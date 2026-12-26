@@ -45,19 +45,19 @@ func pop(t: String, col := Kit.TX, sz := 170) -> void:
 func note(t: String, col := Kit.CY) -> void: l_sub.text = t; l_sub.add_theme_color_override("font_color", col); l_sub.modulate.a = 1.0; var tw := l_sub.create_tween(); tw.tween_interval(1.4); tw.tween_property(l_sub, "modulate:a", 0.0, 0.5)
 func _ev(k: String, d: Dictionary) -> void:
 	match k:
-		"count": pop(str(d.n), Kit.TX); Snd.ui("count", -3.0)
+		"count": pop(str(d.n), Kit.TX); Snd.ui("count", -3.0, [1.0, 1.0, 0.94, 0.89][clampi(int(d.n), 0, 3)])
 		"go": if race.cfg.mode != "free": pop(Loc.t("go"), Kit.ACC2, 150); Snd.ui("go", -1.0)
-		"lap": if d.lap <= d.of: note((Loc.t("lastlap") if d.lap == d.of and d.of > 1 else "%s %d / %d" % [Loc.up("lap"), d.lap, d.of]) + "   " + Kit.ftime(d.time), Kit.TX); Snd.ui("whoosh", -6.0)
+		"lap": if d.lap <= d.of: note((Loc.t("lastlap") if d.lap == d.of and d.of > 1 else "%s %d / %d" % [Loc.up("lap"), d.lap, d.of]) + "   " + Kit.ftime(d.time), Kit.TX); Snd.ui("lap", -5.0)
 		"score":
 			var c := {"drift": Kit.ACC2, "near": Kit.CY, "air": Color(0.7, 0.85, 1.0), "knock": Kit.ACC}; var l := Kit.shadow(Kit.label("%s  +%s" % [Loc.up("p_" + d.kind), Kit.money(d.pts)], 25, c.get(d.kind, Kit.TX), Kit.font(800, true), HORIZONTAL_ALIGNMENT_RIGHT)); l.custom_minimum_size.x = 400; l.pivot_offset = Vector2(400, 16); feed.add_child(l); feed.move_child(l, 0); l.scale = Vector2(1.2, 1.2); var tw := l.create_tween(); tw.tween_property(l, "scale", Vector2.ONE, 0.2); tw.tween_interval(1.1); tw.tween_property(l, "modulate:a", 0.0, 0.4); tw.tween_callback(l.queue_free); if feed.get_child_count() > 4: feed.get_child(4).queue_free()
-		"nitro": if d.level > 0: nglow = 1.0; note(Loc.up("n%d" % d.level), [Kit.CY, Color(0.4, 0.65, 1.0), Kit.CY, Color(0.85, 0.35, 1.0)][d.level]); flash = 0.10 * d.level; fcol = [Kit.TX, Color(0.4, 0.6, 1.0), Color(0.5, 1.0, 1.0), Color(0.9, 0.5, 1.0)][d.level]; Snd.play("sfx/nitro.wav", -4.0, [1.0, 1.0, 1.12, 0.9][d.level])
+		"nitro": if d.level > 0: nglow = 1.0; note(Loc.up("n%d" % d.level), [Kit.CY, Color(0.4, 0.65, 1.0), Kit.CY, Color(0.85, 0.35, 1.0)][d.level]); flash = 0.10 * d.level; fcol = [Kit.TX, Color(0.4, 0.6, 1.0), Color(0.5, 1.0, 1.0), Color(0.9, 0.5, 1.0)][d.level]; Snd.ui("nitro%d" % d.level, -5.0 + d.level * 0.8)
 		"pickup": Snd.ui("pickup", -4.0); flash = 0.08; fcol = Kit.CY
-		"knockout": pop(Loc.up("m_takedown"), Kit.ACC, 96); note(d.name, Kit.TX); Snd.play("sfx/boom.wav", -1.0); Snd.play("sfx/crash1.wav", -2.0)
-		"eliminated": note("%s %s" % [d.name if not d.player else Loc.t("you"), Loc.t("eliminated")], Kit.ACC); Snd.play("sfx/boom.wav", -3.0)
-		"wreck": flash = 0.35; fcol = Color.WHITE; Snd.play("sfx/crash1.wav", 2.0); Snd.play("sfx/glass.wav", -2.0); Snd.play("sfx/boom.wav", 0.0)
-		"hit": var v := linear_to_db(clampf(d.s / 14.0, 0.05, 1.0)); if d.s > 2.5: Snd.play("sfx/%s.wav" % ["crash3", "crash4", "crash2"][randi() % 3], v, randf_range(0.85, 1.15))
-		"prop": Snd.play("sfx/crash4.wav", -9.0, randf_range(1.0, 1.4))
-		"land": if d.air > 0.3: Snd.play("sfx/crash3.wav", linear_to_db(clampf(d.air * 0.4, 0.05, 0.8)), 0.6)
+		"knockout": pop(Loc.up("m_takedown"), Kit.ACC, 96); note(d.name, Kit.TX); Snd.ui("takedown", -3.0); Snd.crash(20.0)
+		"eliminated": note("%s %s" % [d.name if not d.player else Loc.t("you"), Loc.t("eliminated")], Kit.ACC); Snd.ui("elim", -3.0)
+		"wreck": flash = 0.35; fcol = Color.WHITE; Snd.crash(26.0, "glass"); Snd.any("crash_h", 0.0, 0.82); Snd.play("pro/fx/groan.wav", -6.0, 0.9); Snd.ui("slow", -5.0)
+		"hit": if d.s > 1.2: Snd.crash(d.s)
+		"prop": var kn: String = d.get("kind", ""); var gl := kn in ["phone", "citylight", "busstop", "vending", "telbooth"]; Snd.any("glass" if gl else ("hit_soft" if kn in ["bin", "trash", "cone", "parasol", "urn", "keepright", "planter", "cafe", "beach", "tree", "bollard"] else "hit_metal"), -5.0, randf_range(0.92, 1.2)); if randf() < 0.4: Snd.any("debris", -15.0, randf_range(1.0, 1.25))
+		"land": pass
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("hud.f", t0_)
 func _frame(dt: float) -> void:
 	if race == null or race.player == null: return

@@ -68,6 +68,8 @@ func setup(cid: String, opts := {}) -> CarVisual:
 			var mi := MeshInstance3D.new(); mi.mesh = parts[nm].mesh; mi.name = nm; body.add_child(mi)
 			_apply_materials(mi)
 			if nm == "bodyglass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# dark inner volume: nobody looks through an air intake at the road behind the car, and the car has an underside
+	if ResourceLoader.exists("res://assets/cars/plug/%s.obj" % cid): var pg := MeshInstance3D.new(); pg.mesh = load("res://assets/cars/plug/%s.obj" % cid); pg.material_override = _std("plug", Color(0.010, 0.010, 0.011), 0.0, 0.92); pg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(pg)
 	# from a few car lengths on a light body takes over
 	if ResourceLoader.exists(DIR + cid + "_far.glb"):
 		var mats := {}; var rx := RegEx.create_from_string("\\.\\d+$")
@@ -218,7 +220,7 @@ func _canon(nm: String, im: Material) -> Material:
 		"lamp_reverse": return _lampmat("reverse", im, Color(1.0, 1.0, 1.0))
 		"tyre_g":
 			if not _shared.has("tyre_g"):
-				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/cars/tyre/tyre_a.png"); m.normal_enabled = true; m.normal_texture = load("res://assets/cars/tyre/tyre_n.png"); m.normal_scale = 1.0; m.roughness_texture = load("res://assets/cars/tyre/tyre_orm.png"); m.roughness = 1.0; m.metallic = 0.0; m.metallic_specular = 0.45; _shared["tyre_g"] = lit(m)
+				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/cars/tyre/tyre_a.png"); m.normal_enabled = true; m.normal_texture = load("res://assets/cars/tyre/tyre_n.png"); m.normal_scale = 1.0; m.roughness_texture = load("res://assets/cars/tyre/tyre_orm.png"); m.roughness = 1.0; m.metallic = 0.0; m.metallic_specular = 0.28; m.albedo_color = Color(0.55, 0.55, 0.56); _shared["tyre_g"] = lit(m)
 			return _shared["tyre_g"]
 		"tyretread", "tyreside", "tyre_t":
 			if im is StandardMaterial3D:

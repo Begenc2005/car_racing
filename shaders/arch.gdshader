@@ -21,7 +21,7 @@ void fragment() {
 	float L = floor(layer + 0.5);
 	if (L > 27.5) { ALBEDO = vec3(0.9); EMISSION = COLOR.rgb * mix(3.0, 7.0, night); IRRADIANCE = vec4(gi, 1.0); v_sun = sun_static(wpos, gn); ROUGHNESS = 0.6; }
 	else {
-		vec3 c = texture(alb, vec3(muv, L)).rgb * COLOR.rgb;
+		vec3 c = texture(alb, vec3(muv, L)).rgb * COLOR.rgb; if (L > 20.5 && L < 21.5) c = mix(vec3(dot(c, vec3(0.333))), c, 0.78) * vec3(0.72, 0.86, 0.80);
 		vec3 o = texture(orm, vec3(muv, L)).rgb;
 		vec3 m = texture(noise_tex, wpos.xz * 0.017 + wpos.y * 0.021).rgb;
 		float wall = 1.0 - smoothstep(0.3, 0.7, abs(ny));

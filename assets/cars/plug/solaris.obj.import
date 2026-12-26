@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bkb4uda36nvhv"
+path="res://.godot/imported/solaris.obj-160d582a81946f5648a1b6e1089afbda.mesh"
+
+[deps]
+
+files=["res://.godot/imported/solaris.obj-160d582a81946f5648a1b6e1089afbda.mesh"]
+
+source_file="res://assets/cars/plug/solaris.obj"
+dest_files=["res://.godot/imported/solaris.obj-160d582a81946f5648a1b6e1089afbda.mesh", "res://.godot/imported/solaris.obj-160d582a81946f5648a1b6e1089afbda.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

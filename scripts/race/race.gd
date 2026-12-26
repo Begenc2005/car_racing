@@ -4,6 +4,7 @@ extends Node3D
 signal event(kind: String, data: Dictionary)
 signal finished(result: Dictionary)
 enum S { IDLE, INTRO, COUNT, RUN, DONE }
+var fired := false
 var world: World; var cfg := {}; var track: Track; var state := S.IDLE; var racers: Array[Vehicle] = []; var info := {}; var ai: Array[AIDriver] = []; var player: Vehicle; var cam: ChaseCam; var skids: Skids; var feat: Node3D
 var t_state := 0.0; var t_race := 0.0; var laps := 2; var score := 0.0; var knock := 0; var order: Array = []; var elim_t := 0.0; var chain := 0.0; var chain_mul := 1; var air_best := 0.0; var countdown := 4; var slow := 1.0; var wrong_t := 0.0; var fxs: Array[CarFX] = []; var pick: Array = []; var auto_player: AIDriver; var last_place := 0; var near_cd := 0.0; var time_limit := 0.0; var dt_acc := 0
 ## showroom colours, spread so that no two rivals look alike
@@ -78,6 +79,7 @@ func _phys(dt: float) -> void:
 	t_state += dt; _later(dt); var P := player.global_position; near_cd = maxf(near_cd - dt, 0.0)
 	match state:
 		S.INTRO:
+			if not fired and t_state > 0.9: fired = true; if player.spec.idle > 0.0: Snd.play("pro/fx/start.wav", -5.0)   # the engine is woken up while the camera circles the car
 			if t_state > float(cfg.get("intro", 5.0)): start_now()
 		S.COUNT:
 			var k := 3 - int(t_state / 0.9)
@@ -147,6 +149,11 @@ func _finish() -> void:
 	var res := {"mode": cfg.mode, "place": pl, "time": t_race, "best": i.best, "score": int(score), "knock": knock, "air": air_best, "table": []}
 	for r in order: res.table.append({"name": info[r].name, "player": info[r].player, "time": info[r].time if info[r].done else 0.0, "id": info[r].id, "out": info[r].out})
 	player.enabled = true; player.ai = true; auto_player = AIDriver.new(player, track, 0.35, 5); auto_player.f = i.f; player.arcade = true; cam.start_special("finish"); finished.emit(res)
+	if pl <= 3 and not res.get("out", false): _confetti(track.at(i.f, 0.0))
+## strips of foil rain down over the finish line for the podium places
+func _confetti(p: Vector3) -> void:
+	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(10, 3.5, 15); m.direction = Vector3(0, 1, 0); m.spread = 75.0; m.initial_velocity_min = 0.5; m.initial_velocity_max = 3.0; m.gravity = Vector3(0.25, -2.2, 0.15); m.damping_min = 0.8; m.damping_max = 1.6; m.turbulence_enabled = true; m.turbulence_noise_strength = 1.6; m.turbulence_noise_scale = 4.0; m.turbulence_influence_min = 0.04; m.turbulence_influence_max = 0.12; m.angle_min = 0.0; m.angle_max = 360.0
+	var q := QuadMesh.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/confetti.gdshader"); q.material = sm; g.process_material = m; g.draw_pass_1 = q; g.amount = 1100; g.lifetime = 8.0; g.explosiveness = 0.35; g.one_shot = true; g.local_coords = false; g.interpolate = false; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visibility_aabb = AABB(Vector3(-30, -14, -30), Vector3(60, 24, 60)); add_child(g); g.global_position = p + Vector3.UP * 8.5; g.emitting = true
 func respawn(r: Vehicle) -> void:
 	Prof.mark("respawn"); r.vis.repair(); if r == player: event.emit("respawn", {})
 	var i: Dictionary = info[r]; var f: float = i.f; var lat := 0.0
@@ -202,6 +209,7 @@ func _on_land(s: float, a: float) -> void:
 func _on_hit(s: float, p: Vector3, o: Node, v: Vehicle) -> void:
 	if state == S.INTRO or state == S.COUNT: return
 	var pl := v == player; if pl: event.emit("hit", {"s": s, "p": p}); cam.punch(clampf(s * 0.10, 0.0, 1.8))
+	elif s > 2.5 and not (o == player) and p.distance_squared_to(cam.global_position) < 14400.0: Snd.crash(s * 0.8, "car", p)
 	if o is RigidBody3D and o.has_meta("traffic"):
 		var c = o.get_meta("traffic"); var rel := v.linear_velocity
 		if s > 2.0: world.traffic.crash(c, rel, Vector3.ZERO)

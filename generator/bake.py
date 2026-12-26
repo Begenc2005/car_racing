@@ -48,5 +48,5 @@ for x,y,z,I in S['lamps']:
     if x1<=x0 or z1<=z0: continue
     xx,zz=np.meshgrid(xs[x0:x1],xs[z0:z1]); hh=np.clip(y-gyy[z0:z1,x0:x1],2.5,14); d2=(xx-x)**2+(zz-z)**2; e=I*hh/(d2+hh*hh)**1.5*62*np.exp(-d2/500); G[z0:z1,x0:x1]+=e
 A=cv2.GaussianBlur(A,(0,0),.7); print('lamp max',G.max(),np.percentile(G[G>0],[50,90,99]))
-cv2.imwrite('/home/claude/game/assets/tex/groundmap.png',np.dstack([np.clip((gyy+10)/80,0,1)*255,np.clip(G/2.0,0,1)**.5*255,np.clip(A,0,1)*255]).astype(np.uint8)); print('maps t %.0f'%(time.time()-t0))
+cv2.imwrite('/home/claude/game/assets/tex/groundmap.png',np.dstack([np.clip((gyy+10)/80,0,1)*255,np.clip(G/2.0,0,1)**.5*255,np.clip(A,0,1)*255])[...,::-1].astype(np.uint8)); print('maps t %.0f'%(time.time()-t0))
 pickle.dump(S,open('stage2.pkl','wb'))

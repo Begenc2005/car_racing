@@ -30,9 +30,10 @@ void fragment() {
 	vec3 tr = trim_at(opos, onrm); col = mix(col, vec3(0.007), tr.r); col = mix(col, vec3(0.42, 0.008, 0.006), tr.b); col *= 1.0 - 0.9 * tr.g;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 rd = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float m = metallic * (1.0 - grime) * (1.0 - max(tr.r, tr.b)) * (1.0 - tr.g);
 	v_sun = sun_static(wp, wn); v_base = vec4(col, m); v_brough = mix(roughness, 0.85, grime);
-	ALBEDO = col * (1.0 - 0.75 * m); METALLIC = 0.0; SPECULAR = 0.5 * (1.0 - tr.g); ROUGHNESS = mix(mix(v_brough, mix(coat_rough, 0.35, grime), coat), 0.6, scr);
+	vec3 dn1 = dFdx(NORMAL), dn2 = dFdy(NORMAL); float sv = min((dot(dn1, dn1) + dot(dn2, dn2)) * 0.6, 0.22);   // tight curves and panel gaps would glitter, their highlights are widened instead
+	ALBEDO = col * (1.0 - 0.75 * m); METALLIC = 0.0; SPECULAR = mix(0.5, 0.85, coat) * (1.0 - tr.g); ROUGHNESS = sqrt(pow(mix(mix(v_brough, mix(coat_rough, 0.35, grime), coat), 0.6, scr), 2.0) + sv); v_brough = sqrt(v_brough * v_brough + sv);
 	vec3 gE = gi_cube(wp, wn) * ao; IRRADIANCE = vec4(gE, 1.0);
-	float occ = mix(0.35, 1.0, ao) * (1.0 - 0.85 * tr.g); vec3 rf = gi_reflect(rd, mix(v_brough, 0.02, coat)); RADIANCE = vec4(rf * occ, 1.0);
-	float fc = coat * (0.04 + 0.96 * pow(1.0 - ndv, 5.0)); EMISSION = gi_reflect(rd, clamp(v_brough + 0.15, 0.0, 1.0)) * col * m * occ * (1.0 - fc) * 1.35;
+	float occ = mix(0.35, 1.0, ao) * (1.0 - 0.85 * tr.g); vec3 rf = gi_reflect(rd, mix(v_brough, 0.02 + sv, coat)); RADIANCE = vec4(rf * occ, 1.0);
+	float fc = coat * (0.068 + 0.932 * pow(1.0 - ndv, 5.0)); EMISSION = gi_reflect(rd, clamp(v_brough + 0.15, 0.0, 1.0)) * col * m * occ * (1.0 - fc) * mix(1.35, 0.80, clamp(dot(col, vec3(0.45)), 0.0, 1.0));
 }
 #include "light.gdshaderinc"

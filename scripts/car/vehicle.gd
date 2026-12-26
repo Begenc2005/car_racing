@@ -37,14 +37,29 @@ var g_lat := 0.0; var g_long := 0.0; var _pv := Vector3.ZERO
 var wreck_t := 0.0; var ghost_t := 0.0
 var grip_mul := 1.0; var power_mul := 1.0
 var rev := false
+# clutch and engine as a flywheel of its own; what the ears need to know about it
+var locked := false; var cut_t := 0.0; var shift_up := true; var eng_load := 0.0; var ign_cut := false; var limiter := false; var _je := 0.16
+var draft := 0.0; var btemp := [60.0, 60.0, 60.0, 60.0]; var _sa := [0.0, 0.0, 0.0, 0.0]; var _bn := [0.0, 0.0, 0.0, 0.0]; var _dt_n := 0
+static var all: Array[Vehicle] = []; static var _rn1: FastNoiseLite; static var _rn2: FastNoiseLite
 var _k := [0.0, 0.0]; var _c := [0.0, 0.0]; var _fs := [0.0, 0.0]; var _wp: Array[Vector3] = []; var _r := [0.34, 0.34, 0.34, 0.34]
 var _q: Array[PhysicsRayQueryParameters3D] = []
-var _tqx: PackedFloat32Array; var _tqy: PackedFloat32Array
+var _tqm := 1.0; var _tqx: PackedFloat32Array; var _tqy: PackedFloat32Array
 var _iw := 1.3; var abs_active := false; var tcs_active := false; var esc_active := false
 var wheel_base := 2.6
 var _spin_dir := 1.0
 var last_dir := 1.0
 
+func _enter_tree() -> void: if not all.has(self): all.append(self)
+func _exit_tree() -> void: all.erase(self)
+## height error of a real road: long waves that move the body, short ones that work the dampers (metres)
+static func rough(p: Vector3, sf: String) -> float:
+	if _rn1 == null:
+		_rn1 = FastNoiseLite.new(); _rn1.noise_type = FastNoiseLite.TYPE_SIMPLEX; _rn1.frequency = 0.045; _rn1.fractal_octaves = 2; _rn1.seed = 11
+		_rn2 = FastNoiseLite.new(); _rn2.noise_type = FastNoiseLite.TYPE_VALUE; _rn2.frequency = 0.42; _rn2.fractal_type = FastNoiseLite.FRACTAL_NONE; _rn2.seed = 5
+	var a := 0.0085; var b := 0.0016
+	if sf == "grass": a = 0.030; b = 0.014
+	elif sf == "walk": a = 0.006; b = 0.0030
+	return _rn1.get_noise_2d(p.x, p.z) * a + _rn2.get_noise_2d(p.x, p.z) * b
 func setup(id: String, opts := {}) -> Vehicle:
 	spec = CarLibrary.tuned(id, opts.get("up", []))
 	vis = CarVisual.new(); vis.setup(id, {"paint": opts.get("paint", spec.paint), "finish": opts.get("finish", spec.finish), "rims": opts.get("rims", Color(0.62, 0.63, 0.65))})
@@ -56,7 +71,7 @@ func setup(id: String, opts := {}) -> Vehicle:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, spec.cg, cgz)
 	var L: float = s[1]; var W := minf(s[0], 2.05); var Hh: float = s[2]
 	inertia = Vector3(mass * (L * L + Hh * Hh) / 12.0 * 1.05, mass * (L * L + W * W) / 12.0 * 1.05, mass * (W * W + Hh * Hh) / 12.0 * 1.25)
-	var pm := PhysicsMaterial.new(); pm.friction = 0.12; pm.bounce = 0.12; physics_material_override = pm
+	var pm := PhysicsMaterial.new(); pm.friction = 0.17; pm.bounce = 0.10; physics_material_override = pm
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.05; can_sleep = false; continuous_cd = true; contact_monitor = true; max_contacts_reported = 4; collision_layer = 4; collision_mask = SOLID
 	var c1 := CollisionShape3D.new(); var hull := ConvexPolygonShape3D.new(); var y0 := 0.20; var y1 := Hh * 0.56; var hw := W * 0.5; var hl := L * 0.5; var b := 0.22
 	hull.points = PackedVector3Array([Vector3(-hw + b, y0, -hl), Vector3(hw - b, y0, -hl), Vector3(-hw, y0, -hl + b * 2), Vector3(hw, y0, -hl + b * 2), Vector3(-hw, y0, hl - b), Vector3(hw, y0, hl - b), Vector3(-hw + b, y0, hl), Vector3(hw - b, y0, hl), Vector3(-hw + b, y1 * 0.8, -hl + 0.1), Vector3(hw - b, y1 * 0.8, -hl + 0.1), Vector3(-hw, y1, -hl * 0.4), Vector3(hw, y1, -hl * 0.4), Vector3(-hw, y1, hl - b), Vector3(hw, y1, hl - b)])
@@ -64,11 +79,12 @@ func setup(id: String, opts := {}) -> Vehicle:
 	var c2 := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(W * 0.66, Hh * 0.42, L * 0.42); c2.shape = bx; c2.position = Vector3(0, Hh * 0.77, L * 0.04); add_child(c2)
 	var ff: float = spec.wd * mass * 9.81 * 0.5; var fr: float = (1.0 - spec.wd) * mass * 9.81 * 0.5; _fs = [ff, fr]
 	for a in 2:
-		var ms: float = _fs[a] / 9.81; var f := 2.15 if a == 0 else 2.3; _k[a] = ms * pow(TAU * f, 2.0); _c[a] = 2.0 * sqrt(_k[a] * ms)
+		var ms: float = _fs[a] / 9.81; var f: float = spec.get("sus", 2.0) * (1.0 if a == 0 else 1.08); _k[a] = ms * pow(TAU * f, 2.0); _c[a] = 2.0 * sqrt(_k[a] * ms)
 	for i in 4:
 		var q := PhysicsRayQueryParameters3D.new(); q.collision_mask = MASK; q.exclude = [get_rid()]; q.hit_back_faces = false; _q.append(q)
 	_tqx = PackedFloat32Array(); _tqy = PackedFloat32Array()
-	for p in spec.tq: _tqx.append(p[0]); _tqy.append(p[1])
+	for p in spec.tq: _tqx.append(p[0]); _tqy.append(p[1]); _tqm = maxf(_tqm, p[1])
+	_je = 0.10 + _tqm * 0.00011
 	body_entered.connect(_on_body)
 	return self
 
@@ -86,7 +102,7 @@ func ratio() -> float:
 func place(t: Transform3D, v := 0.0) -> void:
 	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; reset_physics_interpolation()
 	for i in 4: omega[i] = v / _r[i]; comp[i] = 0.0; vcomp[i] = 0.0
-	drift = false; spin_t = 0.0; wreck_t = 0.0; air_t = 0.0; _pv = linear_velocity; rev = false; gear = 1
+	drift = false; spin_t = 0.0; wreck_t = 0.0; air_t = 0.0; _pv = linear_velocity; rev = false; gear = 1; locked = false; shift_t = 0.0; cut_t = 0.0; rpm = spec.idle; _sa = [0.0, 0.0, 0.0, 0.0]
 	if auto_gear or ai:
 		while gear < spec.gears.size() and v / _r[2] * spec.gears[gear - 1] * spec.final * 9.549 > spec.red * 0.8: gear += 1
 
@@ -126,7 +142,7 @@ func _phys(dt: float) -> void:
 		var h := space.intersect_ray(q)
 		if h.is_empty():
 			contact[i] = false; comp[i] = move_toward(comp[i], -0.13, dt * 1.6); vcomp[i] = 0.0; load_n[i] = 0.0; continue
-		var d: float = (hp - h.position).length(); var x := clampf(0.42 + _r[i] - d, -0.13, 0.22); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
+		var d: float = (hp - h.position).length() - rough(h.position, surface[i]); var x := clampf(0.42 + _r[i] - d, -0.13, 0.22); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
 		var over: float = 0.42 + _r[i] - d - 0.19
 		if over > 0.0 and wreck_t <= 0.0: # hard bump stop: never let the chassis sink through steep ramps
 			var rp: Vector3 = h.position - xf.origin; var pv: float = (lv + av.cross(rp - xf.basis * center_of_mass)).dot(h.normal); var need := minf(over * 9.0, 1.4) - pv
@@ -154,21 +170,56 @@ func _phys(dt: float) -> void:
 		apply_force(cnormal[i] * FZ[i], cpoint[i] + up * 0.1 - xf.origin)
 	# --- aero
 	var q2 := 0.6 * vabs * vabs
-	if vabs > 1.0: apply_central_force(-lv / vabs * q2 * spec.cda)
+	_dt_n += 1
+	if _dt_n % 8 == 0:   # running in the hole that another car punches into the air
+		var dr := 0.0
+		if vabs > 25.0:
+			for o in all:
+				if o == self or not is_instance_valid(o) or o.wreck_t > 0.0: continue
+				var q: Vector3 = o.global_position - xf.origin; var al := q.dot(fwd)
+				if al > 2.0 and al < 32.0 and o.linear_velocity.dot(fwd) > 15.0: dr = maxf(dr, (1.0 - smoothstep(9.0, 32.0, al)) * (1.0 - smoothstep(0.9, 2.3, absf(q.dot(right)))))
+		draft = lerpf(draft, dr, 0.25)
+	if vabs > 1.0: apply_central_force(-lv / vabs * q2 * spec.cda * (1.0 - 0.42 * draft))
 	if grounded > 0: apply_force(-up * q2 * (spec.df * 1.1 + (0.9 if arcade else 0.0)), com + bs.z * (spec.wd - 0.5) * wheel_base * -0.3 - xf.origin)
 	# --- drivetrain
 	var rt := ratio(); var r2: float = _r[2]; var fshare: float = spec.front
 	var wd: float = (omega[0] + omega[1]) * 0.5 * fshare + (omega[2] + omega[3]) * 0.5 * (1.0 - fshare)
-	var tr := absf(wd * rt) * 9.549; var clutch_rpm := maxf(tr, minf(spec.idle + thr * (2600.0 if spec.idle > 0.0 else 0.0), spec.red * 0.55))
-	throttle = move_toward(throttle, thr, dt * 9.0)
-	var Tm := 0.0; var red: float = spec.red
-	if shift_t > 0.0:
-		shift_t -= dt; rpm = lerpf(rpm, clutch_rpm, 1.0 - exp(-dt * 16.0))
+	var tr := absf(wd * rt) * 9.549; var red: float = spec.red; var idle: float = spec.idle; var Tm := 0.0; ign_cut = false; limiter = false; var ie := 0.0
+	throttle = move_toward(throttle, thr, dt * 9.0); cut_t = maxf(cut_t - dt, 0.0)
+	boost = move_toward(boost, throttle if cut_t <= 0.0 else 0.4, dt * (2.4 if boost < throttle else 5.0) * clampf(rpm / 4000.0, 0.3, 1.2))
+	var pk: float = (1.0 - spec.turbo * (1.0 - boost) * 0.75) * power_mul * (1.22 if arcade else 1.0)
+	if idle <= 0.0:      # electric: one fixed gear, torque at once
+		if shift_t > 0.0: shift_t -= dt
+		rpm = lerpf(rpm, tr, 1.0 - exp(-dt * 40.0)); Tm = torque_at(tr) * throttle * pk - (0.10 * _tqm * minf(tr / 1500.0, 1.0) * (1.0 - throttle) if grounded > 0 else 0.0) * signf(wd * rt)
+		if tr > red: Tm = minf(Tm, 0.0)
+		eng_load = throttle; ie = 0.4 * 4.0
 	else:
-		rpm = lerpf(rpm, clutch_rpm, 1.0 - exp(-dt * 26.0)); boost = move_toward(boost, throttle, dt * (3.2 if boost < throttle else 5.0) * clampf(rpm / 4000.0, 0.3, 1.0))
-		var tb: float = 1.0 - spec.turbo * (1.0 - boost) * 0.75
-		Tm = torque_at(clutch_rpm) * throttle * tb * power_mul * (1.22 if arcade else 1.0) - (0.055 * _tqy[1] * tr / red * (1.0 - throttle) * 2.0 if grounded > 0 else 0.0) * signf(wd * rt)
-		if tr > red: Tm = -0.1 * _tqy[1]
+		var th := throttle; var sh := shift_t > 0.0
+		if not enabled and wreck_t <= 0.0 and not ai: th = in_throttle      # playing with the throttle on the grid
+		if sh:
+			shift_t -= dt
+			if shift_up: th = 0.0; ign_cut = true
+			else: th = 0.75 if rpm < tr * 0.99 else 0.0      # heel and toe blip
+		var top := red + 80.0 if enabled else red * 0.70
+		if rpm > top: cut_t = 0.055; _lim = 0.16
+		_lim = maxf(_lim - dt, 0.0); limiter = _lim > 0.0
+		if cut_t > 0.0: th = 0.0; ign_cut = true
+		var fr := _tqm * (0.035 + 0.085 * rpm / red); var Te := torque_at(rpm) * th * pk - fr * (1.0 - th)
+		eng_load = th
+		if locked and (sh or tr < idle * 1.12): locked = false
+		if locked:      # clutch closed: crank and gearbox turn as one
+			rpm = tr; Tm = Te * (signf(wd * rt) if th <= 0.0 else 1.0); ie = _je * rt * rt * 0.92
+			if tr > red * 1.02: Tm = minf(Tm, -0.10 * _tqm)
+		else:
+			var cl := 0.0; var bite := idle * 1.12; var cap := _tqm * pk * 1.45 + 60.0
+			if not sh and ctl: cl = 1.0 if tr > red * 0.34 else clampf((rpm - bite) / (red * (0.40 + 0.12 * thr) - bite), 0.0, 1.0)
+			if sh: rpm = lerpf(rpm, maxf(tr, idle), 1.0 - exp(-dt * 3.4 / maxf(spec.shift, 0.03)))
+			var Tc := cap * cl * clampf((rpm - tr) / 140.0, -1.0, 1.0)
+			if rpm < idle: Te += (idle - rpm) * _tqm * 0.004
+			var nr := rpm + (Te - Tc) / _je * 9.549 * dt
+			if cl > 0.0 and (rpm - tr) * (nr - tr) <= 0.0: nr = tr
+			rpm = clampf(nr, idle * 0.72, red + 260.0); Tm = Tc
+			if not sh and cl > 0.0 and absf(rpm - tr) < 70.0 and tr > idle * 1.15: locked = true
 	if speed * 3.6 > spec.vmax * (1.02 if nitro_on == 0 else 1.3): Tm = minf(Tm, 0.0)
 	tcs_active = false
 	if tcs_on and thr > 0.0:
@@ -180,13 +231,14 @@ func _phys(dt: float) -> void:
 	if auto_gear or ai: _auto_shift(tr, thr)
 	# --- tyres, sub-stepped wheel dynamics with implicit spin integration
 	var bt: float = spec.brake * mass * 9.81 * r2 * (0.78 if arcade else 0.62); var h := dt / SUBS; abs_active = false
-	var ie: float = 0.16 * pow(rt, 2.0) * 0.25 if spec.idle > 0.0 else 0.4
+	ie *= 0.25
 	for i in 4:
 		var a := 0 if i < 2 else 1; var r: float = _r[i]; var share := fshare * 0.5 if a == 0 else (1.0 - fshare) * 0.5; var T := Tax * share
 		if share > 0.0:
 			var dw: float = omega[i] - omega[i ^ 1]; T -= clampf(dw * 45.0, -1.0, 1.0) * (60.0 + absf(Tax * share) * 0.55)
 		var B := bt * brk * (0.62 if a == 0 else 0.38) * 0.5 * 2.0
 		if a == 1 and hand: B += mass * 9.81 * r * (0.35 if arcade else 0.8)
+		btemp[i] = clampf(btemp[i] + minf(B, mu_lim() * mass * 0.25 * r) * absf(omega[i]) * dt * 0.00016 - (btemp[i] - 40.0) * (0.05 + vabs * 0.0045) * dt, 20.0, 950.0)
 		var I: float = _iw + (ie * share * 2.0)
 		if not contact[i]:
 			omega[i] += T / I * dt; omega[i] = move_toward(omega[i], 0.0, (B / I + 0.4) * dt); slip[i] = 0.0; slip_long[i] = 0.0; continue
@@ -199,8 +251,9 @@ func _phys(dt: float) -> void:
 		var fy_scale := 1.0
 		if drift and arcade: fy_scale = 0.42 if a == 1 else 0.55
 		var kp := 0.105; var ap := 0.145 if a == 0 else 0.132; var vr := maxf(absf(vx), 3.0); var Fx := 0.0; var Fy := 0.0; var FD := mu * fz; var w: float = omega[i]; var sfx := 0.0; var sfy := 0.0; var ss := 0.0; var lk := 0.0
+		_sa[i] += (-vy / vr - _sa[i]) * minf(1.0, maxf(absf(vx), 2.0) * dt / 0.38); var sa: float = _sa[i]      # a tyre needs about a third of a metre to build up side force
 		for k in SUBS:
-			lk = (w * r - vx) / vr; var sx := lk / kp; var sy := -vy / vr / ap; ss = sqrt(sx * sx + sy * sy) + 1e-6
+			lk = (w * r - vx) / vr; var sx := lk / kp; var sy := sa / ap; ss = sqrt(sx * sx + sy * sy) + 1e-6
 			var m := sin(1.5 * atan(1.732 * ss)); Fx = FD * m * sx / ss; Fy = FD * m * sy / ss * fy_scale
 			var stiff := FD * 2.6 / (kp * vr) * r * minf(1.0, 1.0 / ss)
 			var bb := B
@@ -210,7 +263,7 @@ func _phys(dt: float) -> void:
 			sfx += Fx; sfy += Fy
 		omega[i] = w; Fx = sfx / SUBS; Fy = sfy / SUBS; slip_long[i] = absf(lk) / kp; slip[i] = ss
 		temp[i] = clampf(temp[i] + (absf(lk * vr) * absf(Fx) + absf(vy * Fy)) * 0.000022 * dt * 6.0 - (temp[i] - 55.0) * (0.010 + vabs * 0.0006) * dt, 25.0, 170.0)
-		apply_force(wf * Fx + ws * Fy, cpoint[i] + up * (spec.cg * (0.62 if arcade else 0.25)) - xf.origin)
+		apply_force(wf * Fx + ws * Fy, cpoint[i] + up * (spec.cg * (0.40 if arcade else 0.12)) - xf.origin)
 	# --- electronic / arcade yaw control
 	beta = atan2(vlat, maxf(sp, 0.5)) if sp > 3.0 else 0.0
 	if grounded >= 3 and wreck_t <= 0.0:
@@ -225,12 +278,27 @@ func _phys(dt: float) -> void:
 		if arcade and grounded > 0 and wreck_t <= 0.0: var tilt := up.cross(Vector3.UP); apply_torque((tilt * 7.0 - fwd * av.dot(fwd)) * inertia.y * 6.0)   # half a car on a ramp must not roll it over
 		air_t += dt
 		if wreck_t <= 0.0 and grounded == 0: _air(dt, st, up, fwd, lv, av)
-	_nitro(dt, fwd, sp, ctl)
+	_nitro(dt, fwd, sp, ctl); _scrape(dt)
 	var flip := up.y < 0.55 or wreck_t > 0.0
 	if flip != _flip and ghost_t <= 0.0: _flip = flip; collision_mask = (SOLID | 1) if flip else SOLID
 	# keep the cars from tumbling forever
 	if arcade and wreck_t <= 0.0 and up.y < 0.5: apply_torque(up.cross(Vector3.UP) * inertia.z * 9.0 - av * inertia.z * 1.5)
 
+## metal along metal: where the body rubs against a wall or another car, and how fast
+var scr_v := 0.0; var scr_p := Vector3.ZERO; var scr_d := Vector3.ZERO; var scr_n := Vector3.UP
+func _scrape(dt: float) -> void:
+	scr_v = maxf(scr_v - dt * 90.0, 0.0)
+	if get_contact_count() == 0: return
+	var st := PhysicsServer3D.body_get_direct_state(get_rid())
+	if st == null: return
+	for i in st.get_contact_count():
+		var n := st.get_contact_local_normal(i); var p := st.get_contact_collider_position(i); var r := linear_velocity + angular_velocity.cross(p - to_global(center_of_mass)) - st.get_contact_collider_velocity_at_position(i); var t := r - n * r.dot(n); var l := t.length()
+		if l > scr_v and l > 2.0: scr_v = l; scr_p = p; scr_d = t / l; scr_n = n
+		if wreck_t > 0.0: continue
+		var o := st.get_contact_collider_object(i) as RigidBody3D
+		if o and o.collision_layer & 12:   # bumper to bumper: cars shove each other aside, they do not climb on top of each other
+			linear_velocity.y = minf(linear_velocity.y, 0.8); var av := angular_velocity; var yaw := av.dot(Vector3.UP); angular_velocity = Vector3.UP * yaw + (av - Vector3.UP * yaw) * exp(-dt * 14.0)
+			if n.y > 0.55: var side := global_position - o.global_position; side.y = 0.0; linear_velocity += (side.normalized() if side.length() > 0.2 else global_transform.basis.x) * dt * 14.0
 func mu_lim() -> float: return 9.81 * spec.mu * grip_mul
 func _surf(i: int) -> float:
 	match surface[i]:
@@ -238,7 +306,7 @@ func _surf(i: int) -> float:
 		"walk": return 0.95 - 0.2 * _wet
 		"grass": return 0.62 - 0.12 * _wet
 	return 1.0
-var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0
+var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0; var _lim := 0.0; var _hp := Vector3.ZERO; var _hn := Vector3.ZERO; var _hs := 0.0
 func set_wet(v: float) -> void: _wet = v
 
 func _auto_shift(tr: float, thr: float) -> void:
@@ -256,7 +324,7 @@ func shift(d: int) -> void:
 	elif gear > 1: _shift(gear - 1)
 	elif speed < 2.0: rev = true; shifted.emit(false)
 func _shift(n: int) -> void:
-	var u := n > gear; gear = n; _since = 0.0; shift_t = spec.shift; shifted.emit(u)
+	var u := n > gear; shift_up = u; gear = n; _since = 0.0; shift_t = spec.shift; shifted.emit(u)
 
 func _arcade_yaw(dt: float, st: float, hand: bool, brk: float, thr: float, up: Vector3, right: Vector3, fwd: Vector3, lv: Vector3, av: Vector3, sp: float, vlat: float) -> void:
 	var yr := av.dot(up); var b := beta      # b > 0 : nose points left of the velocity
@@ -321,7 +389,10 @@ func _nitro(dt: float, fwd: Vector3, sp: float, ctl: bool) -> void:
 func wreck(impulse := Vector3.ZERO) -> void:
 	if wreck_t > 0.0 or ghost_t > 0.0: return
 	wreck_t = 2.4; nitro_on = 0; drift = false; nitro_level.emit(0)
-	apply_central_impulse(impulse + Vector3.UP * mass * 3.2); apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1.5, 1.5), randf_range(-1, 1)).normalized() * inertia.y * 3.4); wrecked.emit()
+	# the blow turns the car about the point that was hit; the crumpling nose lifts the tail
+	var rel := clampf(_hs, 9.0, 34.0); var arm := (_hp - to_global(center_of_mass)) if _hp != Vector3.ZERO and _hp.distance_to(global_position) < 5.0 else -global_transform.basis.z * 1.8 + global_transform.basis.x * randf_range(-0.8, 0.8); var n := _hn if _hn != Vector3.ZERO else -linear_velocity.normalized(); n.y = maxf(n.y, 0.0)
+	var tq := (arm + Vector3.DOWN * 0.35).cross(n * rel) * mass * 0.30; var lim := inertia.y * 4.2; if tq.length() > lim: tq = tq.normalized() * lim
+	apply_central_impulse(impulse + (Vector3.UP * (1.5 + rel * 0.075) + n * rel * 0.10) * mass); apply_torque_impulse(tq + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * inertia.y * 0.7); wrecked.emit()
 
 func _on_body(o: Node) -> void:
 	var st := PhysicsServer3D.body_get_direct_state(get_rid())
@@ -329,7 +400,7 @@ func _on_body(o: Node) -> void:
 	for i in st.get_contact_count():
 		if st.get_contact_collider_object(i) == o:
 			var imp := st.get_contact_impulse(i).length() / mass; var rel := (linear_velocity - st.get_contact_collider_velocity_at_position(i)).dot(st.get_contact_local_normal(i))
-			hit.emit(maxf(imp, absf(rel)), st.get_contact_collider_position(i), o); return
+			_hp = st.get_contact_collider_position(i); _hn = st.get_contact_local_normal(i); _hs = maxf(imp, absf(rel)); hit.emit(_hs, _hp, o); return
 
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("vehicle.f", t0_)
 func _frame(dt: float) -> void:

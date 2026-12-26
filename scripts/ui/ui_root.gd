@@ -36,7 +36,7 @@ func _foc(n: Node) -> Array:
 	return r
 func close() -> void: hist.clear(); name_ = ""; if scr: scr.queue_free(); scr = null
 func back() -> void:
-	Snd.ui("click", -8.0, 0.8)
+	Snd.ui("back", -9.0)
 	if hist.is_empty(): return
 	var h: Array = hist.pop_back(); name_ = h[0]; args = h[1]; rebuild()
 	main.on_screen(name_)
@@ -201,10 +201,10 @@ func _acc(id: String, up: Array) -> float: return A100[id] * (1.0 - 0.018 * up[0
 static func up_cost(id: String, l: int) -> int: return int((800 + CarLibrary.CARS[id].price * 0.012) * (l + 1) / 50.0) * 50
 func _buy_up(i: int) -> void:
 	var c: Dictionary = Game.d.cars[gsel]; var up: Array = c.get("up", [0, 0, 0, 0]); var l := int(up[i]); if l >= 5: return
-	var cost := up_cost(gsel, l); if int(Game.d.money) < cost: say(Loc.t("money_low"), Kit.ACC); Snd.ui("scrape", -14.0, 2.0); return
+	var cost := up_cost(gsel, l); if int(Game.d.money) < cost: say(Loc.t("money_low"), Kit.ACC); Snd.ui("back", -5.0, 0.7); return
 	Game.d.money = int(Game.d.money) - cost; up[i] = l + 1; c.up = up; Game.save(); Snd.ui("buy"); rebuild(true)
 func _buy_car() -> void:
-	var p: int = CarLibrary.CARS[gsel].price; if int(Game.d.money) < p: say(Loc.t("money_low"), Kit.ACC); Snd.ui("scrape", -14.0, 2.0); return
+	var p: int = CarLibrary.CARS[gsel].price; if int(Game.d.money) < p: say(Loc.t("money_low"), Kit.ACC); Snd.ui("back", -5.0, 0.7); return
 	Game.d.money = int(Game.d.money) - p; Game.d.cars[gsel] = {"up": [0, 0, 0, 0]}; Game.d.car = gsel; Game.save(); Snd.ui("buy"); Snd.ui("whoosh"); main.menu_car(); rebuild(true)
 func _cos(k: String, v, grid = null, w = null) -> void:
 	Game.d.cars[gsel][k] = v; Game.save(); main.show_room.repaint(Game.car_opts(gsel)); if gsel == Game.d.car: main.menu_car()
@@ -219,7 +219,7 @@ func _s_settings() -> void:
 	match stab:
 		"g":
 			o.call("preset", ["low", "medium", "high", "ultra", "custom"], int(S2.preset), _preset)
-			v.add_child(Row.slide(Loc.t("scale"), float(G.scale), 0.4, 1.0, 0.05, func(q): gs.call("scale", q), "%d%%", 100.0, W)); o.call("dyn", OO, int(S2.dyn), func(q): Game.s.dyn = q; Game.save(); main.dyn_scale = 0.0; Game.apply_view(get_viewport())); o.call("upscale", ["Bilinear", "FSR 1", "FSR 2"], int(G.up), func(q): gs.call("up", q)); o.call("aa", ["off", "FXAA", "SMAA", "TAA"], int(G.aa), func(q): gs.call("aa", q)); o.call("shadows", ["off", "low", "medium", "high"], int(G.shadows), func(q): gs.call("shadows", q)); o.call("detail", ["low", "medium", "high", "ultra"], int(G.detail), func(q): G.lod = [170.0, 230.0, 340.0, 800.0][q]; G.lodpx = [4.0, 2.0, 1.0, 0.5][q]; gs.call("detail", q)); o.call("refl", ["off", "medium", "ultra"], int(G.probe), func(q): gs.call("probe", q)); o.call("ssr", ["off", "low", "medium", "high"], int(G.ssr), func(q): gs.call("ssr", q)); o.call("ssao", ["off", "low", "medium", "high"], int(G.ssao), func(q): gs.call("ssao", q)); o.call("gi", ["off", "medium", "high"], int(G.gi), func(q): gs.call("gi", q)); o.call("vfog", ["off", "high", "ultra"], int(G.vfog), func(q): gs.call("vfog", q)); o.call("lights", ["off", "medium", "ultra"], maxi(int(G.lights) - 1, 0), func(q): gs.call("lights", q + 1 if q > 0 else 0)); o.call("grass", ["off", "medium", "ultra"], maxi(int(G.grass) - 1, 0), func(q): gs.call("grass", q + 1 if q > 0 else 0)); o.call("mblur", OO, int(G.mblur), func(q): gs.call("mblur", q, false)); v.add_child(Row.slide(Loc.t("mblur"), float(S2.mb_amt), 0.1, 1.0, 0.05, func(q): Game.s.mb_amt = q; Game.save(); main.apply_quality(), "%d%%", 100.0, W)); o.call("dof", OO, int(G.dof), func(q): gs.call("dof", q, false))
+			v.add_child(Row.slide(Loc.t("scale"), float(G.scale), 0.4, 1.0, 0.05, func(q): gs.call("scale", q), "%d%%", 100.0, W)); o.call("dyn", OO, int(S2.dyn), func(q): Game.s.dyn = q; Game.save(); main.dyn_scale = 0.0; Game.apply_view(get_viewport())); o.call("upscale", ["Bilinear", "FSR 1", "FSR 2"], int(G.up), func(q): gs.call("up", q)); o.call("aa", ["off", "FXAA", "SMAA", "TAA"], int(G.aa), func(q): gs.call("aa", q)); o.call("shadows", ["off", "low", "medium", "high"], int(G.shadows), func(q): gs.call("shadows", q)); o.call("detail", ["low", "medium", "high", "ultra"], int(G.detail), func(q): G.lod = [170.0, 230.0, 340.0, 800.0][q]; G.lodpx = [4.0, 2.0, 1.0, 0.5][q]; gs.call("detail", q)); o.call("refl", ["off", "medium", "ultra"], int(G.probe), func(q): gs.call("probe", q)); o.call("ssr", ["off", "low", "medium", "high"], int(G.ssr), func(q): gs.call("ssr", q)); o.call("ssao", ["off", "low", "medium", "high"], int(G.ssao), func(q): gs.call("ssao", q)); o.call("gi", ["off", "medium", "high"], int(G.gi), func(q): gs.call("gi", q)); o.call("vfog", ["off", "high", "ultra"], int(G.vfog), func(q): gs.call("vfog", q)); o.call("lights", ["off", "medium", "ultra"], maxi(int(G.lights) - 1, 0), func(q): gs.call("lights", q + 1 if q > 0 else 0)); o.call("grass", ["low", "medium", "ultra"], maxi(int(G.grass) - 1, 0), func(q): gs.call("grass", q + 1 if q > 0 else 0)); o.call("mblur", OO, int(G.mblur), func(q): gs.call("mblur", q, false)); v.add_child(Row.slide(Loc.t("mblur"), float(S2.mb_amt), 0.1, 1.0, 0.05, func(q): Game.s.mb_amt = q; Game.save(); main.apply_quality(), "%d%%", 100.0, W)); o.call("dof", OO, int(G.dof), func(q): gs.call("dof", q, false))
 			o.call("vsync", OO, int(S2.vsync), func(q): Game.s.vsync = q; Game.save(); Game.apply_window()); v.add_child(Row.option(Loc.t("fps"), [Loc.t("off"), "30", "60", "90", "120", "144"], int(S2.fps), func(q): Game.s.fps = q; Game.save(); Game.apply_window(), W)); o.call("window", ["windowed", "full"], int(S2.full), func(q): Game.s.full = q; Game.save(); Game.apply_window()); o.call("showfps", OO, int(S2.showfps), func(q): Game.s.showfps = q; Game.save())
 		"a":
 			for k in ["v_master", "v_music", "v_engine", "v_sfx"]: v.add_child(Row.slide(Loc.t(k), float(S2[k]), 0.0, 1.0, 0.05, func(q): Game.s[k] = q; Game.save(); Snd.volumes(), "%d%%", 100.0, W))
@@ -276,7 +276,7 @@ func _s_results() -> void:
 	match r.mode:
 		"race", "elim": t = "r_win" if r.place == 1 else ("r_podium" if r.place <= 3 else "r_done")
 		_: t = "r_win" if st == 3 else ("r_done" if st > 0 else "r_fail")
-	var l := Kit.shadow(Kit.label(Loc.t(t), 92, Kit.ACC2 if st == 3 else Kit.TX, Kit.title())); add(l, 60, 26); _in(l, -200, 0.05); var sr := Wid.Stars.new(0, 30.0); add(sr, 66, 146); sr.animate(st); Snd.ui("boom", -4.0)
+	var l := Kit.shadow(Kit.label(Loc.t(t), 92, Kit.ACC2 if st == 3 else Kit.TX, Kit.title())); add(l, 60, 26); _in(l, -200, 0.05); var sr := Wid.Stars.new(0, 30.0); add(sr, 66, 146); sr.animate(st); Snd.ui("result", -4.0)
 	var g := Kit.glass(20.0, 0.62); add(g, 60, 240, 620, 360); _in(g, -80, 0.2); var y := 262.0; var info := []; if r.mode in ["race", "elim"]: info.append([Loc.t("pos"), "%d" % r.place])
 	info.append([Loc.t("total"), Kit.ftime(r.time)]); if float(r.best) > 0.0: info.append([Loc.t("best"), Kit.ftime(r.best)])
 	if r.mode == "drift": info.append([Loc.t("score"), Kit.money(r.score)])

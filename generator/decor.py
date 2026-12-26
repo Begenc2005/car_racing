@@ -17,7 +17,7 @@ RAD={'treeA':.7,'treeB':.7,'treeC':.7,'palm':.6,'pine':.7,'lamp1':.35,'lamp2':.4
 for k,L in I['inst'].items():
     if k in RAD: occ+=[(q[0],q[2],q[1],RAD[k]) for q in L]
 C=np.concatenate([np.array(v['c']).reshape(-1,3) for v in TR.values()]); W=np.concatenate([np.array(v['w']) for v in TR.values()]); kt=cKDTree(C[:,[0,2]])
-R={'busstop':2.1,'citylight':.8,'phone':.5,'escooter':1.0,'hotdog':1.9,'icecream':1.3,'parasol':.6,'meter':.25,'dumpster':2.3,'skip':2.0,'barrier':1.2,'jersey':1.8,'urn':.7,'statue':2.6,'lion':2.0,'clocklamp':.5,'bollard':.25,'keepright':.35,'beach':1.8,'bikes':1.5,'cone':.3}
+R={'busstop':2.1,'citylight':.8,'phone':.5,'escooter':1.0,'hotdog':1.9,'icecream':1.3,'parasol':.6,'meter':.25,'dumpster':2.3,'skip':2.0,'barrier':1.2,'jersey':1.8,'urn':.7,'clocklamp':.5,'bollard':.25,'keepright':.35,'beach':1.8,'bikes':1.5,'cone':.3}
 grid={}
 def gk(x,z): return (int(x//6),int(z//6))
 for o in occ: grid.setdefault(gk(o[0],o[1]),[]).append(o)
@@ -91,7 +91,7 @@ def near(k,x,off,rot):
             for o2 in(off,off-1.2,off+1.2):
                 if prom(k,x+sg*d*1.0,o2,rot): return x+sg*d
     print('no room for',k,x)
-xs=near('statue',60.,8.8,math.pi); near('lion',xs-12,8.6,math.pi); near('lion',xs+12,8.6,math.pi); near('statue',-330.,8.8,math.pi); near('statue',420.,8.8,math.pi)
+# (no statues or figures anywhere in the city)
 x=X0+14; k=0
 while x<X1:
     m=k%14

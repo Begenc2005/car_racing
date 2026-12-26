@@ -43,7 +43,7 @@ static func car_par(mi: MeshInstance3D, k: String, v: Variant) -> void:
 	mi.set_instance_shader_parameter(k, v); var f: MeshInstance3D = mi.get_node_or_null("far"); if f: f.set_instance_shader_parameter(k, v)
 
 ## newer furniture, harbour and sky objects: one mesh, two maps each.  id: [view range, reacts to the waves]
-const DECOR := {"busstop": [230.0, 0], "citylight": [150.0, 0], "phone": [80.0, 0], "escooter": [70.0, 0], "hotdog": [170.0, 0], "icecream": [140.0, 0], "parasol": [120.0, 0], "meter": [70.0, 0], "dumpster": [140.0, 0], "bikes": [85.0, 0], "urn": [110.0, 0], "statue": [420.0, 0], "lion": [260.0, 0], "clocklamp": [170.0, 0], "bollard": [75.0, 0], "keepright": [110.0, 0], "beach": [130.0, 0], "pier": [900.0, 0], "speedboat": [420.0, 1], "zefiro": [420.0, 1], "capecod": [420.0, 1], "fish1": [600.0, 1], "fish2": [420.0, 1], "sail1": [1400.0, 1], "sail2": [1400.0, 1], "yacht": [1800.0, 1], "lighthouse": [4000.0, 0]}
+const DECOR := {"busstop": [230.0, 0], "citylight": [150.0, 0], "phone": [80.0, 0], "escooter": [70.0, 0], "hotdog": [170.0, 0], "icecream": [140.0, 0], "parasol": [120.0, 0], "meter": [70.0, 0], "dumpster": [140.0, 0], "bikes": [85.0, 0], "urn": [110.0, 0], "clocklamp": [170.0, 0], "bollard": [75.0, 0], "keepright": [110.0, 0], "beach": [130.0, 0], "pier": [900.0, 0], "speedboat": [420.0, 1], "zefiro": [420.0, 1], "capecod": [420.0, 1], "fish1": [600.0, 1], "fish2": [420.0, 1], "sail1": [1400.0, 1], "sail2": [1400.0, 1], "yacht": [1800.0, 1], "lighthouse": [4000.0, 0]}
 const DRAFT := {"yacht": -2.1, "speedboat": -0.75, "zefiro": -0.85, "capecod": -0.95, "fish1": -1.7, "fish2": -1.5, "sail1": -2.3, "sail2": -1.9}   # hull below the water line
 static func decor_mat(id: String, bob := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/decor.gdshader"); m.set_shader_parameter("a_tex", load("res://assets/decor/%s_a.png" % id)); m.set_shader_parameter("s_tex", load("res://assets/decor/%s_s.png" % id)); m.set_shader_parameter("bob", bob); return m
@@ -52,7 +52,7 @@ static func decor_mesh(id: String, bob := 0.0) -> Mesh:
 	for i in me.get_surface_count(): me.surface_set_material(i, decor_mat(id, bob))
 	return me
 func _decor() -> void:
-	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/decor.json"))
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/decor.json")); if D.has("beach"): D.beach.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/wild.json")).beach)
 	for id in DECOR:
 		if not D.has(id): continue
 		data.inst[id] = D[id]; var o: Array = DECOR[id]; var me := decor_mesh(id, float(o[1])); var cs := 64.0 if o[0] < 300.0 else 400.0; var cells := {}
@@ -64,6 +64,16 @@ func _decor() -> void:
 			var arr: Array = cells[k]; var c := Vector3((k.x + 0.5) * cs, arr[0][1], (k.y + 0.5) * cs); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me; mm.instance_count = arr.size()
 			for i in arr.size(): var q: Array = arr[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[4]), Vector3(q[0], q[1] + DRAFT.get(id, 0.0), q[2]) - c))
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "%s_%d_%d_d" % [id, k.x, k.y]; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("dr", o[0]); mi.visibility_range_end = o[0] + cs * 0.6; add_child(mi)
+	# blue "keep right" discs on the island beacons
+	if D.has("keepright"):
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for sd in [1.0, -1.0]:
+			for i in 24:
+				var a0 := i * TAU / 24.0; var a1 := (i + 1) * TAU / 24.0
+				for v in [Vector2.ZERO, Vector2.from_angle(a1), Vector2.from_angle(a0)]: st.set_normal(Vector3(0, 0, sd)); st.set_uv(Vector2(v.x, -v.y) * 0.5 + Vector2(0.5, 0.5)); st.add_vertex(Vector3(v.x * 0.225 * sd, 1.482 + v.y * 0.225, 0.166 * sd))
+		st.generate_tangents(); var km := MultiMesh.new(); km.transform_format = MultiMesh.TRANSFORM_3D; km.mesh = st.commit(); km.instance_count = D.keepright.size()
+		for i in D.keepright.size(): var q: Array = D.keepright[i]; km.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[4]), Vector3(q[0], q[1], q[2])))
+		var kmat := ShaderMaterial.new(); kmat.shader = load("res://shaders/decor.gdshader"); kmat.set_shader_parameter("a_tex", load("res://assets/decor/keepface.png")); kmat.set_shader_parameter("s_tex", load("res://assets/decor/flat_s.png")); var ki := MultiMeshInstance3D.new(); ki.multimesh = km; ki.name = "keepface"; ki.material_override = kmat; ki.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ki)
 	# posters behind glass, lit from inside after dark
 	var qm := QuadMesh.new(); qm.size = Vector2.ONE; var L := [[], [], []]; var n := 0
 	for id in ["busstop", "citylight"]:
@@ -83,11 +93,13 @@ func build(city: Node3D) -> void:
 	var fol := ShaderMaterial.new(); fol.shader = load("res://shaders/foliage.gdshader"); fol.set_shader_parameter("tex", load("res://assets/tex/tA.png")); fol.set_shader_parameter("ntex", load("res://assets/tex/tA_d.png")); fol.set_shader_parameter("bark", load("res://assets/tex/tA_bark.jpg")); fol.set_shader_parameter("groundmap", gm)
 	var ff := fol.duplicate(); ff.set_shader_parameter("tex", load("res://assets/tex/trees_far.png")); ff.set_shader_parameter("ntex", load("res://assets/tex/trees_far_d.png"))
 	ff.set_shader_parameter("near_cut", 115.0)
+	var wild: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wild.json")); data.inst.palm.append_array(wild.palm); data.inst.treeC.append_array(wild.bush); _tufts(wild.tuft)
 	for t in TREES:
 		var fa := fol.duplicate(); var fb := ff.duplicate(); fa.set_shader_parameter("crown", CROWN[t]); fb.set_shader_parameter("crown", CROWN[t]); var tn: String = BARKT[t]
-		fa.set_shader_parameter("tex", load("res://assets/tex/%s.png" % tn)); fa.set_shader_parameter("ntex", load("res://assets/tex/%s_d.png" % tn)); fa.set_shader_parameter("bark", load("res://assets/tex/%s_bark.jpg" % tn)); fa.set_shader_parameter("mip_bias", -0.55 if t == "palm" else -0.4)
+		fa.set_shader_parameter("tex", load("res://assets/tex/%s.png" % tn)); fa.set_shader_parameter("ntex", load("res://assets/tex/%s_d.png" % tn)); fa.set_shader_parameter("bark", load("res://assets/tex/%s_bark.jpg" % tn)); fa.set_shader_parameter("mip_bias", -0.55 if t == "palm" else -0.4); fa.set_shader_parameter("bark_tri", 1.0 if t in ["treeA", "treeB"] else 0.0)
 		var vy: float = 0.35 if t == "palm" else 0.6; fa.set_shader_parameter("vary", vy); fb.set_shader_parameter("vary", vy); var st: float = 0.78 if t in ["treeA", "treeB"] else 0.92; fa.set_shader_parameter("sat", st); fb.set_shader_parameter("sat", st); if t in ["treeA", "treeB"]: fa.set_shader_parameter("tint", Color(1.0, 0.95, 0.82)); fb.set_shader_parameter("tint", Color(1.0, 0.95, 0.82))
 		_forest(t, data.inst.get(t, []), [load("res://world/props/%s_0.res" % t), load("res://world/props/%s_1.res" % t), load("res://world/props/%s_2.res" % t)], [fa, fa, fb])
+		if wild.far.has(t): _woods(t, wild.far[t], load("res://world/props/%s_2.res" % t), fb)
 	for t in CODE:
 		if t == "cable": _cables(data.inst.get(t, [])); continue
 		_batch(t, data.inst.get(t, []), load("res://world/props/%s_0.res" % t), load("res://world/props/%s_1.res" % t), prop_mat, 60.0, {"grate": 70.0, "spire": 3000.0, "lamp1": 420.0, "lamp2": 700.0, "tl_arm": 330.0}.get(t, 260.0), t != "grate")
@@ -109,6 +121,35 @@ func build(city: Node3D) -> void:
 	for c in data.cars:
 		var mi := make_car(c[0], PALETTE[int(c[6])]); mi.position = Vector3(c[1], c[2], c[3]); mi.rotation = Vector3(asin(clampf(-c[5] * 0.5 * 0.0, -0.2, 0.2)), c[4], 0); car_range(mi, 210.0); mi.rotate_object_local(Vector3.RIGHT, atan(c[5])); add_child(mi); parked.append(mi)
 
+## woods on the hills: never seen from close by, so every tree is a single picture that turns towards the viewer
+func _woods(nm: String, L: Array, src: Mesh, mat: Material) -> void:
+	var a := src.surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var U2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var J := PackedInt32Array(); var mp := {}; var keep := []
+	for i in range(0, I.size(), 3):
+		if U2[I[i]].y > 0.5: continue
+		for k in 3:
+			var v := I[i + k]
+			if not mp.has(v): mp[v] = keep.size(); keep.append(v)
+			J.append(mp[v])
+	var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_INDEX] = J
+	for q in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR]:
+		if a[q] == null: continue
+		var o = a[q].duplicate(); o.resize(keep.size())
+		for i in keep.size(): o[i] = a[q][keep[i]]
+		b[q] = o
+	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = L.size()
+	for i in L.size(): var q: Array = L[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[4]), Vector3(q[0], q[1], q[2]))); mm.set_instance_custom_data(i, Color(1e5, 0, 0, 1))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = nm + "_woods_0_2"; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("sun", false); add_child(mi)
+## marram grass on the dunes
+func _tufts(L: Array) -> void:
+	var me := Grass.blade_mesh(15, 0.42, 0.30, 0.95, 0.012); var m := ShaderMaterial.new(); m.shader = load("res://shaders/tuft.gdshader"); var cells := {}
+	for q in L:
+		var k := Vector2i(floori(q[0] / 40.0), floori(q[2] / 40.0))
+		if not cells.has(k): cells[k] = []
+		cells[k].append(q)
+	for k in cells:
+		var arr: Array = cells[k]; var c := Vector3((k.x + 0.5) * 40.0, arr[0][1], (k.y + 0.5) * 40.0); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me; mm.instance_count = arr.size()
+		for i in arr.size(): var q: Array = arr[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[4]), Vector3(q[0], q[1], q[2]) - c))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "tuft_%d_%d" % [k.x, k.y]; mi.position = c; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 95.0; add_child(mi)
 ## trees: full mesh close by, light mesh further out, crossed photographs in the distance
 var forest: Array = [[], [], []]
 const TCELL := [64.0, 96.0, 200.0]

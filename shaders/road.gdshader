@@ -45,6 +45,17 @@ void fragment() {
 	c *= 1.0 - 0.16 * trk * (0.5 + n2.b); c *= 1.0 - 0.30 * oil; rough -= 0.13 * trk + 0.16 * oil;
 	// sealed cracks
 	float iso = abs(texture(noise_tex, wpos.xz * 0.021 + 0.2).g - 0.5); float seal = (1.0 - smoothstep(0.0025, 0.0060, iso)) * smoothstep(0.50, 0.60, nb.b) * (1.0 - fresh); c = mix(c, vec3(0.012), seal * 0.85); rough = mix(rough, 0.34, seal);
+	// utility cuts: rectangles of newer or older asphalt with a sealed seam around them, and rubber laid down where people brake
+	vec2 pc = id > 0 ? vec2(UV.x, s) : wpos.xz * mat2(vec2(0.96, 0.28), vec2(-0.28, 0.96)); vec2 cs = id > 0 ? vec2(lane, 13.0) : vec2(9.0, 11.0); vec2 cq = pc / cs; vec2 ci = floor(cq); float ch = hash21(ci + 17.3 * float(id));
+	if (ch > 0.80) {
+		float h2 = hash21(ci + 5.1), h3 = hash21(ci + 9.7); vec2 a0 = vec2(0.06 + 0.26 * h2, 0.10 + 0.30 * h3); vec2 a1 = a0 + vec2(0.30 + 0.34 * h3, 0.12 + 0.44 * h2); vec2 cd = min(fract(cq) - a0, a1 - fract(cq)) * cs; float ce = min(cd.x, cd.y); float fw = max(aw, as) * 0.6 + 0.004;
+		float inn = smoothstep(-fw, fw, ce); float seam = inn * (1.0 - smoothstep(0.045 - fw, 0.045 + fw, ce)) * clamp(0.03 / fw, 0.0, 1.0); c = mix(c, vec3(mix(0.028, 0.062, h3)) * (0.8 + 4.0 * g.g), inn * 0.72); rough = mix(rough, 0.86, inn * 0.6); c = mix(c, vec3(0.010), seam * 0.9); rough = mix(rough, 0.32, seam);
+	}
+	float rub = trk * smoothstep(0.50, 0.68, texture(noise_tex, vec2(floor(UV.x / 1.75) * 0.173, s * 0.0052)).r); c *= 1.0 - 0.42 * rub; rough -= 0.06 * rub;
+	if (id == 0) {   // junctions: polished arcs of turning tyres in pairs, oil where cars wait, a paler dusty middle
+		vec2 q0 = wpos.xz * 0.0105; float f0 = texture(noise_tex, q0).r * 9.0 + wpos.x * 0.021; float gr = max(fwidth(f0), 0.004); float a1 = 1.0 - smoothstep(0.045, 0.045 + gr * 2.0 + 0.05, abs(fract(f0) - 0.5)); float a2 = 1.0 - smoothstep(0.045, 0.045 + gr * 2.0 + 0.05, abs(fract(f0 + 0.24) - 0.5)); float f1 = texture(noise_tex, q0.yx * 1.13 + 0.41).g * 9.0 + wpos.z * 0.023; float a3 = 1.0 - smoothstep(0.045, 0.045 + max(fwidth(f1), 0.004) * 2.0 + 0.05, abs(fract(f1) - 0.5));
+		float arcs = max(max(a1, a2) * smoothstep(0.35, 0.65, n2.g), a3 * smoothstep(0.40, 0.66, n2.b)); c *= 1.0 - 0.34 * arcs; rough -= 0.10 * arcs; float dust = smoothstep(0.50, 0.75, ns.g); c = mix(c, vec3(0.105, 0.100, 0.092), dust * 0.30); float drop = smoothstep(0.66, 0.80, n2.r * 0.6 + n2.g * 0.4); c *= 1.0 - 0.35 * drop; rough -= 0.15 * drop;
+	}
 	float wear = smoothstep(0.22, 0.46, n2.b * 0.50 + n2.r * 0.25 + (1.0 - abs(ml - 0.05) * 14.0) * 0.22);
 	mk *= mix(0.25, 1.0, wear) * (1.0 - 0.35 * trk);
 	c = mix(c, mix(vec3(0.56, 0.56, 0.54), vec3(0.55, 0.33, 0.045), yel) * mix(0.75, 1.1, g.g * 9.0), mk * 0.92); rough = mix(rough, 0.55, mk);
