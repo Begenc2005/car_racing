@@ -416,4 +416,8 @@ func _on_body(o: Node) -> void:
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("vehicle.f", t0_)
 func _frame(dt: float) -> void:
 	if vis == null: return
+	vis.air = -1.0
+	if grounded == 0 and global_basis.y.y > 0.3:   # in a jump the shadow stays down on the road and grows faint
+		var o := global_position; var q := PhysicsRayQueryParameters3D.create(o + Vector3.UP * 0.6, o + Vector3.DOWN * 9.0, 1, [get_rid()]); var r := get_world_3d().direct_space_state.intersect_ray(q)
+		vis.air = 20.0 if r.is_empty() else maxf(o.y - r.position.y, 0.0); vis.air_n = Vector3.UP if r.is_empty() else r.normal
 	vis.animate(dt, steer, omega, [comp[0], comp[1], comp[2], comp[3]]); vis.lean(dt, g_lat if grounded > 1 else 0.0, g_long if grounded > 1 else 0.0)

@@ -40,9 +40,21 @@ func _studio(on: bool) -> void:
 	_studio_env()
 func _menu_scene() -> void:
 	mode = "menu"; _studio(false); if stage: stage.queue_free()
-	stage = Node3D.new(); add_child(stage); stage.process_mode = Node.PROCESS_MODE_PAUSABLE; spot = randi() % SPOTS.size() if OS.get_environment("SPOT") == "" else int(OS.get_environment("SPOT")); var s: Array = SPOTS[spot]; var t := Track.make(s[0]); var f: float = t.n * s[1]; var x := t.xf(f, s[2], 0.0); x.basis = x.basis.rotated(Vector3.UP, s[3]); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; world.set_time(s[4], s[5]); base_exp = world.env.exp0; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); world.follow = mcar; world._pp = Vector3(1e9, 0, 0); world.traffic.focus = mcar; world.traffic.racers = []; var ed := {}; for j in t.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
+	stage = Node3D.new(); add_child(stage); stage.process_mode = Node.PROCESS_MODE_PAUSABLE; spot = randi() % SPOTS.size() if OS.get_environment("SPOT") == "" else int(OS.get_environment("SPOT")); var s: Array = SPOTS[spot]; var t := Track.make(s[0]); var f: float = t.n * s[1]; var x := t.xf(f, s[2], 0.0); x.basis = x.basis.rotated(Vector3.UP, s[3]); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; world.set_time(s[4], s[5]); base_exp = world.env.exp0; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); _settle(); world.follow = mcar; world._pp = Vector3(1e9, 0, 0); world.traffic.focus = mcar; world.traffic.racers = []; var ed := {}; for j in t.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
 	world.shadow_region(Rect2(x.origin.x - 260.0, x.origin.z - 260.0, 520.0, 520.0))
 	world.life.start(null); world.traffic.close_lanes([mcar.global_position]); world.traffic.set_route(ed); world.traffic.near = 60.0; world.traffic.populate(10); world.traffic.reset(); rain.emitting = s[5]; rain.visible = s[5]; shot = 0; shot_t = 0.0; cam.v = null
+## stand the car on the real road surface: height and tilt from what is under its four tyres
+func _settle() -> void:
+	for k in 2: await get_tree().physics_frame
+	if mcar == null or not is_instance_valid(mcar) or not mcar.is_inside_tree(): return
+	var x := mcar.global_transform; var h: Array[Vector3] = []; var sp := world.get_world_3d().direct_space_state
+	for p in mcar.wheel_pos:
+		var q := PhysicsRayQueryParameters3D.create(x * Vector3(p.x, 1.5, p.z), x * Vector3(p.x, -1.5, p.z), 3); var r := sp.intersect_ray(q)
+		if r.is_empty(): return
+		h.append(r.position)
+	var n := (h[3] - h[0]).cross(h[2] - h[1]).normalized(); if n.y < 0.0: n = -n
+	if n.y < 0.9: return
+	var z := (h[2] + h[3] - h[0] - h[1]).normalized(); z = (z - n * z.dot(n)).normalized(); var w := mcar.wheel_pos; var c := (h[0] + h[1] + h[2] + h[3]) * 0.25; mcar.global_transform = Transform3D(Basis(n.cross(z), n, z), c - z * (w[0].z + w[2].z) * 0.5)
 func _menu_lamp() -> void:
 	var n: float = SkyEnv.P[SPOTS[spot][4]].night; if n < 0.3: return
 	var l := OmniLight3D.new(); l.omni_range = 9.0; l.omni_attenuation = 0.6; l.light_color = Color(1.0, 0.74, 0.48); l.light_cull_mask = 2; l.light_energy = 1.3 * n; mcar.add_child(l); l.position = Vector3(-2.4, 4.4, -2.2)

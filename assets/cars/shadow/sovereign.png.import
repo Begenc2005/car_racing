@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gg0gdklmws22"
-path.s3tc="res://.godot/imported/sovereign.png-9e8035bf4a30fd3b54152e5c232a852f.s3tc.ctex"
+path="res://.godot/imported/sovereign.png-9e8035bf4a30fd3b54152e5c232a852f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/sovereign.png"
-dest_files=["res://.godot/imported/sovereign.png-9e8035bf4a30fd3b54152e5c232a852f.s3tc.ctex"]
+dest_files=["res://.godot/imported/sovereign.png-9e8035bf4a30fd3b54152e5c232a852f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

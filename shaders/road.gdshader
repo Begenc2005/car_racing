@@ -80,5 +80,6 @@ void fragment() {
 			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wt * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
 	}
 	EMISSION = em + (c + vec3(0.012 * film)) * headbeam(wpos);
+	HAZE
 }
 #include "light.gdshaderinc"

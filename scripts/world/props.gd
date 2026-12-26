@@ -26,17 +26,17 @@ static func load_traffic(id: String) -> void:
 	var s: Node = load("res://assets/cars/traffic/%s.glb" % id).instantiate(); var mi: MeshInstance3D = s.find_children("*", "MeshInstance3D", true, false)[0]; tmesh[id] = mi.mesh; s.free()
 	var fp := "res://assets/cars/traffic/%s_far.glb" % id
 	if ResourceLoader.exists(fp): s = load(fp).instantiate(); tfar[id] = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; s.free()
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/traffic.gdshader"); m.set_shader_parameter("a_tex", load("res://assets/cars/traffic/%s_a.png" % id)); m.set_shader_parameter("m_tex", load("res://assets/cars/traffic/%s_m.png" % id)); m.set_shader_parameter("groundmap", load("res://assets/tex/groundmap.png"))
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/traffic.gdshader"); m.set_shader_parameter("a_tex", load("res://assets/cars/traffic/%s_a.png" % id)); m.set_shader_parameter("m_tex", load("res://assets/cars/traffic/%s_m.png" % id)); m.set_shader_parameter("groundmap", load("res://assets/tex/groundmap.png")); m.set_shader_parameter("plates", load("res://assets/tex/plates_t.png"))
 	var wp := PackedVector3Array()
 	for k in ["FL", "FR", "RL", "RR"]: var w: Array = meta.wheels[k]; wp.append(Vector3(w[0], w[2], -w[1]))
 	m.set_shader_parameter("wheel_pos", wp); m.set_shader_parameter("radius", meta.radius); m.set_shader_parameter("zmm", Vector2(-meta.size[1] * 0.5, meta.size[1] * 0.5)); tmat[id] = m
 	var lp: Array = LAMPS[id]; m.set_shader_parameter("lampf", Vector4(lp[0], lp[1], lp[2], lp[3])); m.set_shader_parameter("lampr", Vector4(lp[4], lp[5], lp[6], lp[7]))
-	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.albedo_texture = load("res://assets/cars/shadow/t_%s.png" % id); sm.albedo_color = Color(0, 0, 0, 0.9); sm.render_priority = -1; tmat[id + "_s"] = sm
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/cshadow.gdshader"); sm.set_shader_parameter("occ", load("res://assets/cars/shadow/t_%s.png" % id)); sm.set_shader_parameter("box", Vector3(meta.size[0] * 0.48, meta.size[2], meta.size[1] * 0.49)); sm.render_priority = -1; tmat[id + "_s"] = sm
 static func make_car(id: String, col: Color, blob := true) -> MeshInstance3D:
-	load_traffic(id); var mi := MeshInstance3D.new(); mi.layers = 4; mi.mesh = tmesh[id]; mi.material_override = tmat[id]; mi.set_instance_shader_parameter("tint", col); mi.lod_bias = car_lod
+	load_traffic(id); var mi := MeshInstance3D.new(); mi.layers = 4; mi.mesh = tmesh[id]; mi.material_override = tmat[id]; mi.set_instance_shader_parameter("tint", col); mi.set_instance_shader_parameter("pl", randf()); mi.lod_bias = car_lod
 	if tfar.has(id): var f := MeshInstance3D.new(); f.layers = 4; f.mesh = tfar[id]; f.material_override = tmat[id]; f.set_instance_shader_parameter("tint", col); f.name = "far"; mi.add_child(f)
 	if blob:
-		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(tmeta[id].size[0] + 1.4, tmeta[id].size[1] + 1.6); b.mesh = pm; b.material_override = tmat[id + "_s"]; b.position.y = 0.03; b.layers = 4; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.visibility_range_end = 90.0; mi.add_child(b)
+		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(tmeta[id].size[0] + 1.4, tmeta[id].size[1] + 1.6); b.mesh = pm; b.material_override = tmat[id + "_s"]; b.position.y = 0.005; b.extra_cull_margin = 0.5; b.layers = 4; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.visibility_range_end = 90.0; mi.add_child(b)
 	car_range(mi, 420.0); return mi
 ## the light version of a traffic car takes over in the distance
 static func car_range(mi: MeshInstance3D, r: float) -> void:

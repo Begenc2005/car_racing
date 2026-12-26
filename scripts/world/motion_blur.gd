@@ -3,7 +3,7 @@ extends CompositorEffect
 ## Per-pixel motion blur from depth reprojection: near things smear over what is behind them, the player's car stays sharp, rivals blur by their own movement.
 var strength := 0.5; var samples := 8; var car: Node3D; var car_ext := Vector3(1.3, 1.0, 2.8); var car_ctr := Vector3(0, 0.7, 0)
 var rd: RenderingDevice; var shader: RID; var pipe: RID; var shader2: RID; var pipe2: RID; var fidx := 0; var samp: RID; var buf: RID
-var prev_clip := Projection(); var prev_o := Vector3.ZERO; var has_prev := false; var car_xf := Transform3D(); var fps_scale := 1.0; var reset := false; var rivals: Array = []; var max_len := 0.042; var dbg := false
+var prev_clip := Projection(); var prev_o := Vector3.ZERO; var has_prev := false; var _rel := Vector3.ZERO; var _fw := Vector3.FORWARD; var car_xf := Transform3D(); var fps_scale := 1.0; var reset := false; var rivals: Array = []; var max_len := 0.042; var dbg := false
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT; access_resolved_color = true; access_resolved_depth = true; rd = RenderingServer.get_rendering_device(); RenderingServer.call_on_render_thread(_setup)
 func _setup() -> void:
@@ -30,6 +30,8 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var sz := rb.get_internal_size(); if sz.x == 0: return
 	var pj := sd.get_cam_projection(); var cx := sd.get_cam_transform(); var tz := pj * Vector4(0, 0, -10, 1); var zok := tz.z / tz.w < 0.5; var yok: bool = pj[1].y < 0.0; var fix := Projection(Vector4(1, 0, 0, 0), Vector4(0, 1.0 if yok else -1.0, 0, 0), Vector4(0, 0, 1.0 if zok else -0.5, 0), Vector4(0, 0, 0.0 if zok else 0.5, 1)); if not dbg: dbg = true; print("cam projection corrected: z ", zok, " y ", yok)
 	var o := cx.origin; var clip := fix * pj * Projection(Transform3D(cx.basis.inverse(), Vector3.ZERO))   # camera relative world -> clip
+	var rel := o - car_xf.origin; var fw := -cx.basis.z; if rel.distance_to(_rel) > 2.5 or fw.dot(_fw) < 0.93: reset = true   # a cut to another view is not a movement
+	_rel = rel; _fw = fw
 	if not has_prev or reset: prev_clip = clip; prev_o = o; has_prev = true; reset = false
 	var inv := clip.inverse(); var pv := prev_clip * shift(o - prev_o)
 	var u := PackedFloat32Array(); _pm(u, inv); _pm(u, pv * inv); _pm(u, pv); _pm(u, Projection(Transform3D(Basis(), -car_ctr) * car_xf.affine_inverse()) * shift(o) * inv)

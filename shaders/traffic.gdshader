@@ -7,7 +7,7 @@ uniform vec3 wheel_pos[4]; uniform float radius = 0.31; uniform vec2 zmm = vec2(
 instance uniform vec4 tint : source_color = vec4(0.5, 0.5, 0.5, 1.0);
 uniform vec4 lampf = vec4(0.6, 0.7, 0.1, 0.06); uniform vec4 lampr = vec4(0.6, 0.8, 0.1, 0.08);
 instance uniform vec4 st = vec4(0.0, 0.0, 0.0, 0.0); // spin, steer, brake + 2 with the engine running, signal (-1 / 0 / 1, 2 = both)
-instance uniform float beacon = 0.0;
+instance uniform float beacon = 0.0; instance uniform float pl = 0.37; uniform sampler2D plates : source_color, filter_linear_mipmap_anisotropic;
 varying vec3 op; varying vec3 wp; varying float whl; varying float onz;
 float lamp_mask(vec4 r, vec3 p) { vec2 q = (vec2(abs(p.x), p.y) - r.xy) / r.zw; float k = r.z / r.w; q = max(abs(q) - vec2(0.62), vec2(0.0)) * vec2(max(k, 1.0), max(1.0 / k, 1.0)); return 1.0 - smoothstep(0.30, 0.46, length(q)); }
 void vertex() {
@@ -44,6 +44,10 @@ void fragment() {
 		float side = op.x > 0.0 ? 1.0 : -1.0; em += amber * vec3(1.0, 0.42, 0.03) * 6.0 * max(step(0.5, side * st.w), step(1.5, st.w)) * step(0.45, fract(TIME * 1.4));
 	}
 	if (beacon > 0.5 && op.y > 1.36) { float f = step(0.5, fract(TIME * 2.2)); em += m.a * (op.x > 0.0 ? vec3(1.0, 0.02, 0.02) * f : vec3(0.02, 0.1, 1.0) * (1.0 - f)) * 14.0; }
+	if (UV.x > 1.5) {   // number plate: one of 64, the same in front and behind
+		vec2 u = vec2(UV.x > 3.5 ? UV.x - 4.0 : UV.x - 2.0, UV.y); vec4 r; if (UV.x < 3.5) { float n = floor(pl * 39.99); r = vec4(mod(n, 4.0) * 0.25, floor(n / 4.0) * 0.0625, 0.25, 0.0625); } else { float n = floor(pl * 23.99); r = vec4(mod(n, 6.0) * 0.166015625, 0.625 + floor(n / 6.0) * 0.09375, 0.166015625, 0.09375); }
+		vec2 q = vec2(u.x, u.y) * r.zw + r.xy; vec2 h = r.zw * 0.012; q = clamp(q, r.xy + h, r.xy + r.zw - h); float rl = op.z > 0.0 ? 1.0 : 0.0; ALBEDO = textureGrad(plates, q, dFdx(u) * r.zw, dFdy(u) * r.zw).rgb; METALLIC = 0.0; ROUGHNESS = 0.35; SPECULAR = 0.5; AO = 0.9; CLEARCOAT = 0.0; pm = 0.0; em = ALBEDO * vec3(1.0, 0.92, 0.80) * 0.55 * on * rl;
+	}
 	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); v_sun = sun_static(wp, wn); vec3 rd = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; RADIANCE = vec4(gi_reflect(rd, ROUGHNESS * (1.0 - 0.6 * pm)), gi_rp.w);
 	HAZE
 }

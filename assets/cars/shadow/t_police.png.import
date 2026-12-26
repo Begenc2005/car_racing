@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2f021y28u8v2"
-path.s3tc="res://.godot/imported/t_police.png-85d43b57725064a5007f7c829fbd384d.s3tc.ctex"
+path="res://.godot/imported/t_police.png-85d43b57725064a5007f7c829fbd384d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/t_police.png"
-dest_files=["res://.godot/imported/t_police.png-85d43b57725064a5007f7c829fbd384d.s3tc.ctex"]
+dest_files=["res://.godot/imported/t_police.png-85d43b57725064a5007f7c829fbd384d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

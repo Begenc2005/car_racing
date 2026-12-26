@@ -36,7 +36,7 @@ var radii := [0.34, 0.34, 0.34, 0.34]
 var wheel_pos: Array[Vector3] = []
 var spin := [0.0, 0.0, 0.0, 0.0]
 var has_interior := false
-var shadow_blob: MeshInstance3D
+var shadow_blob: MeshInstance3D; var _sf := 1.0; var air := -1.0; var air_n := Vector3.UP
 
 ## the public source tree leaves out three bodies whose licence does not allow loose model files: borrow another one
 static var far_d := 45.0
@@ -329,14 +329,24 @@ func animate(dt: float, steer: float, omega: Array, comp: Array, camber := 0.0) 
 			if b > 0.02 and absf(b - _bl[i]) > 0.004: _bl[i] = b; blurs[i].set_instance_shader_parameter("amount", b)
 		var bk := Vector2(clampf((heat[i] - 330.0) / 480.0, 0.0, 1.0) if heat.size() == 4 else 0.0, smoothstep(12.0, 40.0, absf(omega[i])))
 		if bk.distance_squared_to(_brk[i]) > 1e-4: _brk[i] = bk; wheel_mi[i].set_instance_shader_parameter("brk", bk)
+	if shadow_blob: lay_shadow(comp)
 	if steer_node: steer_node.basis = Basis(steer_axis, -steer * 6.0 * signf(steer_axis.z if absf(steer_axis.z) > 0.1 else 1.0))
+
+## the contact shadow lies on the road under the four wheels, however far the springs are pressed in
+func lay_shadow(c: Array) -> void:
+	var w := wheel_pos; var zf := (w[0].z + w[1].z) * 0.5; var zr := (w[2].z + w[3].z) * 0.5; var hf: float = (c[0] + c[1]) * 0.5; var hr: float = (c[2] + c[3]) * 0.5
+	var bx: float = ((c[1] - c[0]) / (w[1].x - w[0].x) + (c[3] - c[2]) / (w[3].x - w[2].x)) * 0.5; var bz := (hr - hf) / (zr - zf)
+	shadow_blob.transform = Transform3D(Vector3(1, bx, 0), Vector3(0, 1, 0), Vector3(0, bz, 1), Vector3(0, hf - bz * zf, 0))
+	var f := clampf((maxf(hf, hr) + 0.128) / 0.06, 0.0, 1.0)
+	if air >= 0.0:
+		var z := global_basis.z; z = (z - air_n * z.dot(air_n)).normalized(); f = exp(-air * 0.85) if air < 8.0 else 0.0; shadow_blob.transform = global_transform.affine_inverse() * Transform3D(Basis(air_n.cross(z), air_n, z).scaled(Vector3.ONE * (1.0 + 0.12 * air)), global_position + Vector3.DOWN * air)
+	if absf(f - _sf) > 0.01: _sf = f; shadow_blob.set_instance_shader_parameter("fade", f); shadow_blob.visible = f > 0.01
 
 func _make_shadow() -> void:
 	var tex_path := "res://assets/cars/shadow/%s.png" % id
 	if not ResourceLoader.exists(tex_path): return
 	shadow_blob = MeshInstance3D.new()
 	var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.8); shadow_blob.mesh = pm
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = load(tex_path); m.albedo_color = Color(0, 0, 0, 0.92); m.disable_receive_shadows = true; m.disable_fog = true; m.render_priority = -1
-	shadow_blob.material_override = m; shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shadow_blob.position.y = 0.02
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/cshadow.gdshader"); m.set_shader_parameter("occ", load(tex_path)); m.set_shader_parameter("box", Vector3(meta.size[0] * 0.47, meta.size[2], meta.size[1] * 0.49)); m.render_priority = -1
+	shadow_blob.material_override = m; shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shadow_blob.extra_cull_margin = 0.5
 	add_child(shadow_blob)

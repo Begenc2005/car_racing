@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjuugnvhkaujy"
-path.s3tc="res://.godot/imported/t_van.png-d37b3131d92fc739706ea71e980e3c0a.s3tc.ctex"
+path="res://.godot/imported/t_van.png-d37b3131d92fc739706ea71e980e3c0a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/t_van.png"
-dest_files=["res://.godot/imported/t_van.png-d37b3131d92fc739706ea71e980e3c0a.s3tc.ctex"]
+dest_files=["res://.godot/imported/t_van.png-d37b3131d92fc739706ea71e980e3c0a.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

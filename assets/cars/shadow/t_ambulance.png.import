@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lydqsfwgq4m0"
-path.s3tc="res://.godot/imported/t_ambulance.png-60887e22db71c37fc0d921e128d0d73b.s3tc.ctex"
+path="res://.godot/imported/t_ambulance.png-60887e22db71c37fc0d921e128d0d73b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/t_ambulance.png"
-dest_files=["res://.godot/imported/t_ambulance.png-60887e22db71c37fc0d921e128d0d73b.s3tc.ctex"]
+dest_files=["res://.godot/imported/t_ambulance.png-60887e22db71c37fc0d921e128d0d73b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6m33dv0qc3t0"
-path.s3tc="res://.godot/imported/nocturne.png-134158fe4dcc49fca6f586f56fcb59fb.s3tc.ctex"
+path="res://.godot/imported/nocturne.png-134158fe4dcc49fca6f586f56fcb59fb.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/nocturne.png"
-dest_files=["res://.godot/imported/nocturne.png-134158fe4dcc49fca6f586f56fcb59fb.s3tc.ctex"]
+dest_files=["res://.godot/imported/nocturne.png-134158fe4dcc49fca6f586f56fcb59fb.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

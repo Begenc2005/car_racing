@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4ib01cn78co6"
-path.s3tc="res://.godot/imported/t_bus.png-b20a29501436ad9ccd777a24f9021d9b.s3tc.ctex"
+path="res://.godot/imported/t_bus.png-b20a29501436ad9ccd777a24f9021d9b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/t_bus.png"
-dest_files=["res://.godot/imported/t_bus.png-b20a29501436ad9ccd777a24f9021d9b.s3tc.ctex"]
+dest_files=["res://.godot/imported/t_bus.png-b20a29501436ad9ccd777a24f9021d9b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

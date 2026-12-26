@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bunlsxdkkvn12"
-path.s3tc="res://.godot/imported/meltem.png-3244970aba454f544628edf41dc6d1d2.s3tc.ctex"
+path="res://.godot/imported/meltem.png-3244970aba454f544628edf41dc6d1d2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/meltem.png"
-dest_files=["res://.godot/imported/meltem.png-3244970aba454f544628edf41dc6d1d2.s3tc.ctex"]
+dest_files=["res://.godot/imported/meltem.png-3244970aba454f544628edf41dc6d1d2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
