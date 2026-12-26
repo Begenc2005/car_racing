@@ -67,37 +67,27 @@ func _msz(w: int) -> int:
 	var n := 0
 	while w >= 1: n += maxi((w + 3) / 4, 1) ** 2 * 16; w >>= 1
 	return n
-## small corrections to the baked light (tunnel lamps) are kept in a separate file: byte ranges that replace parts of the big one
-var _fr := PackedInt32Array(); var _fd := PackedByteArray(); var _fp := 0
-func _fix_load(t: String) -> void:
-	_fr = PackedInt32Array(); _fd = PackedByteArray(); _fp = 0; var p := "res://world/gi/%s.fix" % t
-	if not FileAccess.file_exists(p): return
-	var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: return
-	var n := f.get_32(); _fr = f.get_buffer(n * 8).to_int32_array(); _fd = f.get_buffer(f.get_length() - 4 - n * 8)
-func _gi(f: FileAccess, n: int) -> PackedByteArray:
-	var b := f.get_buffer(n); var a := _fp; _fp += n; if _fr.is_empty(): return b
-	var o := PackedByteArray(); var at := 0; var q := 0
-	for i in _fr.size() / 2:
-		var s := _fr[i * 2]; var l := _fr[i * 2 + 1]
-		if s >= a + n: break
-		var x := maxi(s, a); var y := mini(s + l, a + n)
-		if x < y: o.append_array(b.slice(at, x - a)); o.append_array(_fd.slice(q + x - s, q + y - s)); at = y - a
-		q += l
-	if at == 0: return b
-	o.append_array(b.slice(at)); return o
+## the light of one time of day lies in two files; reads n bytes across the seam
+var _gf: Array = []
+func _gi(n: int) -> PackedByteArray:
+	var b: PackedByteArray = _gf[0].get_buffer(mini(n, _gf[0].get_length() - _gf[0].get_position()))
+	if b.size() < n and _gf.size() > 1: _gf.pop_front(); b.append_array(_gf[0].get_buffer(n - b.size()))
+	return b
 func set_gi(t: String) -> void:
 	if gi_tod == t: return
-	gi_tod = t; gi_tex = {}; var f := FileAccess.open_compressed("res://world/gi/%s.gi" % t, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: push_error("no baked light"); return
-	_fix_load(t)
-	gi_tex.v = ImageTexture.create_from_image(Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, _gi(f, 2048 * gi_h * 4)))
-	gi_tex.g = ImageTexture.create_from_image(Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, _gi(f, _msz(4096)))); var L: Array[Image] = []
-	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, _gi(f, 1024 * 1024)))
+	gi_tod = t; gi_tex = {}; _gf = []
+	for q in ["a", "b"]:
+		var f := FileAccess.open_compressed("res://world/gi/%s_%s.gi" % [t, q], FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: push_error("no baked light"); return
+		_gf.append(f)
+	gi_tex.v = ImageTexture.create_from_image(Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, _gi(2048 * gi_h * 4)))
+	gi_tex.g = ImageTexture.create_from_image(Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, _gi(_msz(4096)))); var L: Array[Image] = []
+	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, _gi(1024 * 1024)))
 	gi_tex.p = Texture2DArray.new(); gi_tex.p.create_from_images(L); L = []
-	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, _gi(f, _msz(128))))
+	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, _gi(_msz(128))))
 	gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(L); refl_lum.resize(L.size()); var sl := []
 	for i in L.size():
 		var dt: PackedByteArray = L[i].get_data(); var sm := Image.create_from_data(4, 4, false, Image.FORMAT_BPTC_RGBFU, dt.slice(dt.size() - 16)); sm.decompress(); var pc := sm.get_pixel(0, 0); refl_lum[i] = maxf(pc.get_luminance(), 0.0005); sl.append(refl_lum[i])
-	_fr = PackedInt32Array(); _fd = PackedByteArray(); sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
+	_gf = []; sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
 	var rs := RenderingServer; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
 ## draw the static sun shadow map for a region (track or menu shot)
 func shadow_region(box: Rect2) -> void:
@@ -112,7 +102,7 @@ func _frame(_dt: float) -> void:
 		if d < da: db = da; b = a; da = d; a = i
 		elif d < db: db = d; b = i
 	if refl_lum.size() > maxi(a, b):
-		var lm := lerpf(refl_lum[a], refl_lum[b], 0.5 * smoothstep(0.35, 1.0, sqrt(da / maxf(db, 0.01)))); var tg := clampf(pow(eye_ref / lm, 0.55), 0.90, 1.0 + 0.95 * EYE.get(gi_tod, 1.0)); eye = tg if _dt <= 0.0 or absf(_dt) > 0.5 else lerpf(eye, tg, 1.0 - exp(-_dt * 1.5))
+		var lm := lerpf(refl_lum[a], refl_lum[b], 0.5 * smoothstep(0.35, 1.0, sqrt(da / maxf(db, 0.01)))); var tg := clampf(pow(eye_ref / lm, 0.55), 0.90, 1.0 + 1.30 * EYE.get(gi_tod, 1.0)); eye = tg if _dt <= 0.0 or absf(_dt) > 0.5 else lerpf(eye, tg, 1.0 - exp(-_dt * 1.5))
 	RenderingServer.global_shader_parameter_set("gi_rp", Vector4(a, b, 0.5 * smoothstep(0.35, 1.0, sqrt(da / maxf(db, 0.01))), 1.0))
 	if refl.size(): RenderingServer.global_shader_parameter_set("gi_pa", Vector4(refl[a].x, refl[a].y, refl[a].z, 0.0)); RenderingServer.global_shader_parameter_set("gi_pb", Vector4(refl[b].x, refl[b].y, refl[b].z, 0.0))
 var pb_live := {}; var pb_pool: Array[RigidBody3D] = []
@@ -153,8 +143,18 @@ func throw_prop(e: Array, vel: Vector3) -> void:
 			var mm: MultiMesh = c.multimesh
 			for i in mm.instance_count:
 				if (mm.get_instance_transform(i).origin + c.position).distance_squared_to(pos) < 0.05:
-					_hide(mm, i); if nm == "citylight": _posters(pos)
+					_hide(mm, i)
+					if nm == "citylight": _posters(pos)
+					elif nm == "hydrant": _geyser(pos)
 					_debris(mm.mesh, Transform3D(Basis(Vector3.UP, e[2]), pos), vel, KNOCK[nm]); return
+## a sheared hydrant: water shoots up until somebody shuts the main
+var _gm: ShaderMaterial; var gey: Array = []
+func _geyser(pos: Vector3) -> void:
+	if gey.size() > 2: gey[0].queue_free(); gey.pop_front()
+	if _gm == null: _gm = ShaderMaterial.new(); _gm.shader = load("res://shaders/spray.gdshader"); _gm.set_shader_parameter("tex", load("res://assets/fx/spray.png")); _gm.set_shader_parameter("dens", 0.55)
+	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); qm.material = _gm; var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/geyser_p.gdshader"); var g := GPUParticles3D.new(); g.process_material = pm; g.draw_pass_1 = qm; g.amount = 110; g.lifetime = 1.9; g.local_coords = false; g.visibility_aabb = AABB(Vector3(-5, -1, -5), Vector3(10, 10, 10)); g.fixed_fps = 0; add_child(g); g.global_position = pos + Vector3.UP * 0.1; g.set_instance_shader_parameter("gy", pos.y); gey.append(g)
+	if Snd.has("pro/fx/hydrant.wav"): var a := AudioStreamPlayer3D.new(); a.stream = Snd.fxloop("hydrant"); a.unit_size = 7.0; a.max_distance = 90.0; a.bus = "SFX"; g.add_child(a); a.play()
+	var tw := g.create_tween(); tw.tween_interval(22.0); tw.tween_method(func(x: float): pm.set_shader_parameter("pw", x), 1.0, 0.0, 6.0); tw.tween_callback(func(): gey.erase(g); g.queue_free())
 var hidden := []
 func _hide(mm: MultiMesh, i: int) -> void: hidden.append([mm, i, mm.get_instance_transform(i)]); mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3.DOWN * 40.0))
 func _posters(pos: Vector3) -> void:
@@ -165,6 +165,8 @@ func _posters(pos: Vector3) -> void:
 func tidy() -> void:
 	for h in hidden: h[0].set_instance_transform(h[1], h[2])
 	hidden.clear()
+	for g in gey: if is_instance_valid(g): g.queue_free()
+	gey.clear()
 	for k in kn:
 		for e in kn[k]: e[3] = false
 func _debris(mesh: Mesh, x: Transform3D, vel: Vector3, m: float) -> void:
@@ -203,7 +205,7 @@ func apply_quality(s: Dictionary) -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s.shadows])
 	lamps.setup(props.data.lamps, [0, 0, 10, 26][s.get("lights", 0)], [0, 0, 0, 5][s.get("lights", 0)]); lights_env()
 	var gc: int = [4200, 9000, 30000, 74000][s.get("grass", 0)]; grass.visible = gc > 0
-	if gc > 0 and (grass.multimesh == null or grass.multimesh.instance_count != gc): grass.setup(gc, [32.0, 44.0, 74.0, 120.0][s.get("grass", 0)])
+	if gc > 0 and (grass.multimesh == null or grass.multimesh.instance_count != gc): grass.setup(gc, [20.0, 40.0, 74.0, 120.0][s.get("grass", 0)])
 	e.glow_enabled = s.glow > 0
 	fronts.textures(1 if s.detail == 0 else 0); fronts.ranges([[0.0, 74.0, 165.0, 320.0, 1500.0], [0.0, 95.0, 200.0, 400.0, 1600.0], [42.0, 80.0, 190.0, 480.0, 1800.0], [80.0, 150.0, 320.0, 800.0, 2200.0]][s.detail], int(s.shadows) >= 2)
 	for n in city.get_node("shadow").get_children(): n.visible = s.shadows >= 2

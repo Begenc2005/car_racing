@@ -3,9 +3,10 @@ extends Node3D
 ## Everything a car can be heard doing. The player's engine runs through the phase-locked mixer (engine_mix.gd), rivals
 ## use the same recordings on positional players; tyres, wind, turbo, body and road have layers of their own.
 const MIX := preload("res://scripts/car/engine_mix.gd")
+const OVR := {"i4t": [0.28, 4235], "v8m": [0.5, 3713], "v12n": [0.36, 4455], "v8f": [0.3, 4895], "v8tt": [0.22, 4345], "i6t": [0.26, 4125]}      # share and rpm of the uneven part of the overrun
 ## per engine: loudness dB, rpm scale of the recording, loudness off the throttle, how much it crackles on the overrun, turbo whistle, blow-off
 const E := {"i4t": [0.0, 1.0, 0.9, 0.9, 0.055, 0.55], "i6t": [0.0, 1.0, 1.0, 0.9, 0.050, 0.60], "v8m": [-1.0, 0.96, 1.0, 0.55, 0.0, 0.0], "v12l": [0.0, 0.95, 1.0, 0.35, 0.0, 0.0], "v10n": [0.5, 1.05, 1.0, 0.8, 0.0, 0.0], "v10c": [0.5, 1.09, 1.0, 0.75, 0.02, 0.25], "v8tt": [0.0, 1.0, 1.0, 1.0, 0.035, 0.40], "v12n": [0.0, 1.05, 1.0, 1.0, 0.0, 0.0], "v8f": [0.0, 1.02, 1.0, 0.9, 0.02, 0.25], "evm": [-3.0, 1.0, 1.0, 0.0, 0.0, 0.0]}
-var v: Vehicle; var pl := true; var id := ""; var pr: Array; var ev := false; var wet := 0.0; var tun := 0.0; var scr := 0.0; var view := 0      # view: 0 chase, 1 bonnet / bumper, 2 cockpit
+var spl_t := 0.0; var pud0 := 0.0; var pm0 := 0.0; var v: Vehicle; var pl := true; var id := ""; var pr: Array; var ev := false; var wet := 0.0; var tun := 0.0; var scr := 0.0; var view := 0      # view: 0 chase, 1 bonnet / bumper, 2 cockpit
 var mix; var out: AudioStreamPlayer; var P := {}; var boost_pk := 0.0; var bov_t := 0.0; var pop_t := 0.0; var over := 0.0; var ld := 0.0; var bump_t := 0.0; var sq := [0.0, 0.0, 0.0]; var rays := 0; var wl := 40.0; var wr := 40.0; var wt := 40.0; var wlp := 40.0; var wrp := 40.0; var pillar := 0.0; var was_air := 0.0; var lim_t := 0.0; var kerb := ""
 # rivals
 var rl: Array = []; var ph := 0.0; var rp := 1000.0; var tb: Dictionary; var near := true
@@ -20,6 +21,7 @@ func _setup_player() -> void:
 	if pr[4] > 0.0: mix.aux("turbo", Snd.st("engine/turbo.wav").duplicate())
 	if not ev and Snd.has("pro/eng/evm_on_8.wav"): mix.aux("gear", Snd.st("pro/eng/evm_on_8.wav").duplicate())
 	for n in ["sq_light", "sq_hard", "sq_drift", "gravel", "roll_fast", "roll_slow", "roll_rough", "roll_wet", "scrape_a", "scrape_b", "wind", "cabin", "jet"]: P[n] = _mk(Snd.fxloop(n))
+	if OVR.has(MIX.pick(id)) and Snd.has("pro/eng/ovr_%s.wav" % id): mix.aux("ovr", Snd.st("pro/eng/ovr_%s.wav" % id).duplicate()); mix.ov = Vector2(OVR[id][0], OVR[id][1] * pr[1])
 	mix.t_rpm = maxf(v.rpm, 600.0); out.play(); mix.start(out.get_stream_playback())
 	v.shifted.connect(_shift); v.landed.connect(_land); v.nitro_level.connect(func(l): if l > 0: Snd.play("pro/fx/ignite.wav", -6.0 + l * 1.5, 1.05 - l * 0.08))
 func _setup_rival() -> void:
@@ -86,7 +88,10 @@ func _player(dt: float) -> void:
 	var vb := 0.9 if view < 2 else 0.75; _sv("roll_slow", g * smoothstep(1.5, 16.0, s) * (1.0 - 0.75 * smoothstep(20.0, 50.0, s)) * 0.30 * vb, 0.72 + s * 0.016); _sv("roll_fast", g * smoothstep(12.0, 62.0, s) * 0.42 * vb * (1.0 - 0.4 * wet), 0.72 + s * 0.0065)
 	var vc := 0.0
 	for i in 4: vc = maxf(vc, absf(v.vcomp[i]))
-	_sv("roll_rough", (rg * 0.5 + clampf(vc - 0.12, 0.0, 0.5) * 0.35) * clampf(s / 18.0, 0.0, 1.0) * g, 0.75 + s * 0.008); _sv("roll_wet", wet * g * clampf(s / 34.0, 0.0, 1.0) * 0.50, 0.78 + s * 0.006)
+	_sv("roll_rough", (rg * 0.5 + clampf(vc - 0.12, 0.0, 0.5) * 0.35) * clampf(s / 18.0, 0.0, 1.0) * g, 0.75 + s * 0.008); _sv("roll_wet", wet * g * clampf(s / 34.0, 0.0, 1.0) * (0.44 + 0.34 * pm0), 0.78 + s * 0.006)
+	var pm := maxf(v.pud[0], v.pud[1]); spl_t -= dt
+	if pm > 0.45 and pud0 <= 0.45 and spl_t <= 0.0 and s > 7.0: spl_t = 0.28; Snd.any("splash", linear_to_db(clampf(s / 42.0, 0.12, 1.0) * pm) - 5.0, randf_range(0.88, 1.14))      # into a puddle
+	pud0 = pm; pm0 = lerpf(pm0, pm, 1.0 - exp(-dt * 9.0))
 	if bump_t <= 0.0 and s > 4.0 and vc > 0.55 and v.air_t <= 0.0: bump_t = 0.16; Snd.any("bump", linear_to_db(clampf((vc - 0.35) * 0.55, 0.05, 0.9)) - 3.0, randf_range(0.85, 1.15) * (1.0 + 0.1 * clampf(s / 60.0, 0.0, 1.0)))
 	scr = move_toward(scr, clampf(v.scr_v / 14.0, 0.0, 1.0) if v.scr_v > 2.0 else 0.0, dt * (14.0 if v.scr_v > 2.0 else 6.0)); _sv("scrape_a", scr * clampf(s / 25.0, 0.0, 1.0) * 0.50, 0.85 + s * 0.005); _sv("scrape_b", scr * scr * clampf(s / 45.0, 0.0, 1.0) * 0.35, 0.9 + s * 0.003)
 	# --- air, nitro

@@ -1,5 +1,5 @@
 import cv2,numpy as np
-a=cv2.imread('/home/claude/assets/raw/sky/k07_4k.hdr',-1).astype(np.float32); h,w=a.shape[:2]; a=np.roll(a,int(round((130/360+.5-.5996)*w)),1)
+a=cv2.imread('/home/claude/assets/raw/sky/k07_4k.hdr',-1).astype(np.float32); h,w=a.shape[:2]; a=np.roll(a,int(round((130/360-.5996)*w)),1)
 el=(90-(np.arange(h)+.5)/h*180)[:,None]; l=a.mean(-1); f=(np.maximum(l,.02)/.31)**.85   # more depth between cloud and open sky
 b=a*f[...,None]/.31*.0098; g=b.mean(-1,keepdims=True); b=g+(b-g)*1.25; b*=np.array([1.12,1.0,.86])   # BGR: cooler
 glow=np.exp(-np.maximum(el,0)/7.5)[...,None]*np.array([.0060,.0066,.0088])*(.75+.5*np.clip(cv2.GaussianBlur(l,(0,0),25)/.31,0,1.6)[...,None]); b=b+glow

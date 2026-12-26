@@ -12,7 +12,7 @@ void fragment() {
 	if (kind == 1) em = LAMP_COL * mix(0.0, 14.0, smoothstep(0.05, 0.4, night));
 	else if (kind >= 2 && kind <= 4) {
 		float g = mod(cst.x, 2.0); float ph = fract((sig_time + floor(cst.x * 0.5) * 3.7) / 26.0 + g * 0.5);
-		int st = ph < 0.40 ? 4 : (ph < 0.48 ? 3 : 2); float on = kind == st ? 1.0 : 0.0; em = c * on * 7.0; c *= 0.10 + 0.3 * on;
+		int st = ph < 0.40 ? 4 : (ph < 0.48 ? 3 : 2); float on = kind == st ? 1.0 : 0.0; em = c * on * 3.4; c *= 0.10 + 0.3 * on;
 	} else if (kind == 5) em = c * 8.0 * step(0.5, fract(TIME * 0.6)) * (0.15 + night);
 	else if (kind == 6) { // tread plate, hazard edges, running light arrows
 		vec2 q = vec2(UV.x * 7.2, UV.y); vec2 t = q * 9.0; vec2 ti = floor(t); vec2 tf = fract(t) - 0.5; float dg = mod(ti.x + ti.y, 2.0) > 0.5 ? 1.0 : -1.0; vec2 tr = vec2(tf.x + tf.y * dg, tf.y - tf.x * dg) * 0.7071; float px = clamp(length(fwidth(t)), 0.0, 1.0);
@@ -28,6 +28,7 @@ void fragment() {
 	else if (kind >= 13) { vec3 t = texture(tun_tex, UV).rgb; c = t * (kind == 14 ? 0.85 : 0.25); em = t * (kind == 13 ? 0.95 : (kind == 15 ? 5.0 : 0.0)); }   // tunnel: lit boxes, painted steel, lane signals
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = metal; SPECULAR = 0.5;
 	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); float tn = in_tunnel(wp); if (tn > 0.01) RADIANCE = vec4(gi_cube(wp, (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz) * 0.8, tn); v_sun = sun_static(wp, wn);
+	HAZE
 }
 
 #include "light.gdshaderinc"

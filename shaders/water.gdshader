@@ -25,5 +25,6 @@ void fragment() {
 	float cap = smoothstep(0.70, 0.80, a.z * 0.55 + b.z * 0.45) * smoothstep(0.45, 0.65, gust) * smoothstep(0.35, 0.6, c.z) * (1.0 - smoothstep(60.0, 500.0, d));
 	EMISSION = mix(mix(body, sky, clamp(F, 0.0, 1.0)), (amb + sun_color.rgb * sunl * 0.3) * 0.8, cap * 0.7);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALBEDO = vec3(0.0); METALLIC = 0.0; SPECULAR = 0.5; ROUGHNESS = clamp(0.16 + sig * 0.9, 0.16, 0.45); IRRADIANCE = vec4(0.0, 0.0, 0.0, 1.0); RADIANCE = vec4(0.0, 0.0, 0.0, 1.0); v_sun = 1.0;
+	HAZE
 }
 #include "light.gdshaderinc"

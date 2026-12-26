@@ -18,8 +18,9 @@ void vertex() {
 	vn = NORMAL; if (s < 0.02) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 }
 void fragment() {
-	NORMAL = normalize(vn); vec3 c = tint * mix(0.62, 1.35, hh); ALBEDO = c * (1.0 - 0.25 * wetness); ROUGHNESS = mix(0.75, 0.4, wetness); SPECULAR = 0.25; BACKLIGHT = c * 0.55; AO = mix(0.6, 1.0, hh); AO_LIGHT_AFFECT = 0.3;
-	IRRADIANCE = vec4(gi_ground_at(wp) * mix(0.6, 1.0, hh), 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0));
+	NORMAL = normalize(vn); vec3 c = mix(vec3(dot(tint, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.0, 0.86), tint, 0.78) * mix(0.62, 1.35, hh); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, mix(1.0, 0.62, night)); ALBEDO = c * (1.0 - 0.25 * wetness); ROUGHNESS = mix(0.75, 0.4, wetness); SPECULAR = 0.10; BACKLIGHT = c * 0.55; AO = mix(0.6, 1.0, hh); AO_LIGHT_AFFECT = 0.3;
+	vec3 gE = gi_ground_at(wp); IRRADIANCE = vec4(gE * mix(0.6, 1.0, hh), 1.0); RADIANCE = vec4(gE * 0.25 * hh, 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0));
+	HAZE BACKLIGHT *= hz_.w;
 }
 
 #include "light.gdshaderinc"

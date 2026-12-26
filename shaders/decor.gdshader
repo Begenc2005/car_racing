@@ -20,6 +20,7 @@ void fragment() {
 	ROUGHNESS = clamp(s.b * (1.0 - 0.45 * wetness), 0.05, 1.0); METALLIC = s.a; SPECULAR = 0.5;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 rd = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; vec3 gE = gi_cube(wp, wn);
 	IRRADIANCE = vec4(gE * ao, 1.0); RADIANCE = vec4(mix(gi_reflect(rd, ROUGHNESS), gE * 0.8, smoothstep(0.35, 0.8, ROUGHNESS)) * ao, 1.0); v_sun = sun_static(wp, wn);
+	HAZE
 }
 
 #include "light.gdshaderinc"

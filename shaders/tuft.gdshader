@@ -10,7 +10,8 @@ void vertex() {
 	NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * normalize(vec3(0.0, 1.0, 0.0) + (wp - o) * 0.35));
 }
 void fragment() {
-	if (!FRONT_FACING) NORMAL = -NORMAL; NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.6)); vec3 c = tint * mix(0.45, 1.25, hh); ALBEDO = c; ROUGHNESS = 0.7; SPECULAR = 0.25; BACKLIGHT = c * 0.6;
-	IRRADIANCE = vec4(gi_cube(wp, vec3(0.0, 1.0, 0.0)) * mix(0.45, 1.0, hh), 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0));
+	if (!FRONT_FACING) NORMAL = -NORMAL; NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.6)); vec3 c = tint * mix(0.45, 1.25, hh); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, mix(1.0, 0.62, night)); ALBEDO = c; ROUGHNESS = 0.7; SPECULAR = 0.10; BACKLIGHT = c * 0.6;
+	vec3 gE = gi_cube(wp, vec3(0.0, 1.0, 0.0)); IRRADIANCE = vec4(gE * mix(0.45, 1.0, hh), 1.0); RADIANCE = vec4(gE * 0.25 * hh, 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0));
+	HAZE BACKLIGHT *= hz_.w;
 }
 #include "light.gdshaderinc"

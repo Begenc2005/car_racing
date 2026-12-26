@@ -16,6 +16,7 @@ void fragment() {
 	vec3 r = reflect(normalize(wpos - CAMERA_POSITION_WORLD), fn); float open = smoothstep(-0.02, 0.45, r.y + (wpos.y - 14.0) * 0.007);
 	IRRADIANCE = vec4(irr * mix(0.10, 1.0, a) * AMB, 1.0); RADIANCE = vec4(mix(irr * a * AMB, g_out * mix(0.32, 0.5, night), win), mix(0.72, (1.0 - open) * 0.92, win)); EMISSION = window_glow(d.a, ly, col) * win;
 	v_sun = sun_static(wpos + fn * 0.28, nw);
+	HAZE
 }
 
 #include "light.gdshaderinc"

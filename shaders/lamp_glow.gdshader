@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform sampler2D pool_tex : filter_linear_mipmap, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 lf = vec4(0.6, 0.65, -2.0, 0.0);   // head lamps: half distance, height, z, power
 instance uniform vec4 lr = vec4(0.6, 0.75, 2.0, 0.0);    // tail lamps
+instance uniform float gnd = 1.0;   // 0 in the air or upside down: nothing to mirror in
 varying vec2 q; varying flat float amp; varying flat float kind; varying flat vec3 col; varying vec2 nw;
 void vertex() {
 	int k = int(UV2.x + 0.5); bool back = (k % 4) >= 2; vec4 L = back ? lr : lf; float sx = k % 2 == 0 ? -1.0 : 1.0; q = UV * 2.0 - 1.0; vec3 cam = CAMERA_POSITION_WORLD;
@@ -17,10 +18,11 @@ void vertex() {
 		} else if (k < 8) {
 			kind = 1.0; vec3 cl = (inverse(MODEL_MATRIX) * vec4(cam, 1.0)).xyz; float e = max(cl.y, 0.3); vec2 dv = cl.xz - pl.xz; float D = max(length(dv), 0.1); vec2 u = dv / D; float f = L.y / (e + L.y); float h = clamp(0.45 + 0.13 * D, 0.5, 9.0); float w = 0.20 + 0.0050 * D;
 			float c = max(D * f, 0.15 + h * 0.55); vec2 g = pl.xz + u * (c + q.y * h) + vec2(-u.y, u.x) * q.x * w; o = (MODEL_MATRIX * vec4(g.x, 0.035, g.y, 1.0)).xyz;
-			float gz = atan(e, D * (1.0 - f)); amp = wetness * (1.0 - in_tunnel(pw)) * min(L.w, 3.5) * smoothstep(0.0, 0.5, face) * (0.05 + 0.95 * pow(1.0 - clamp(sin(gz), 0.0, 1.0), 3.0)) * (back ? 0.27 * smoothstep(1.0, 14.0, D + 4.0) : 0.70);
+			float gz = atan(e, D * (1.0 - f)); amp = gnd * wetness * (1.0 - in_tunnel(pw)) * min(L.w, 3.5) * smoothstep(0.0, 0.5, face) * (0.05 + 0.95 * pow(1.0 - clamp(sin(gz), 0.0, 1.0), 3.0)) * (back ? 0.27 * smoothstep(1.0, 14.0, D + 4.0) : 0.70);
 		}
 	}
-	if (k == 8 && lf.w > 0.01) { kind = 2.0; o = (MODEL_MATRIX * vec4(q.x * 4.2, 0.05, lf.z + 0.3 - (0.5 - q.y * 0.5) * 16.0, 1.0)).xyz; amp = lf.w * 0.060 * (1.0 - 0.35 * wetness); col = vec3(1.0, 0.95, 0.82); }
+	if (k == 8 && lf.w > 0.01) { kind = 2.0; o = (MODEL_MATRIX * vec4(q.x * 4.2, 0.05, lf.z + 0.3 - (0.5 - q.y * 0.5) * 16.0, 1.0)).xyz; amp = gnd * lf.w * 0.060 * (1.0 - 0.35 * wetness); col = vec3(1.0, 0.95, 0.82); }
+	if (k >= 4) amp *= smoothstep(0.86, 0.96, normalize(MODEL_MATRIX[1].xyz).y);   // a car on its side has no road below its lamps
 	nw = o.xz; VERTEX = amp > 0.001 ? o : vec3(0.0, -500.0, 0.0);
 }
 void fragment() {

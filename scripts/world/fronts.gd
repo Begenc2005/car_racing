@@ -10,7 +10,7 @@ func build(offs: Array) -> void:
 	for c: MeshInstance3D in src.get_children(): mesh[String(c.name)] = c.mesh; kinds = maxi(kinds, int(String(c.name).left(2)) + 1)
 	src.free(); var F: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/fronts.json")); var M: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/fronts_meta.json"))
 	for i in F.size():
-		var e: Array = F[i]; var k := int(e[0]); var m: Dictionary = M[k]; var s := Vector3(e[4], 0, e[5]); var n := s.cross(Vector3.UP); var x := Transform3D(Basis(s * float(e[6]), Vector3.UP, n), Vector3(e[1], e[2], e[3])); var t: Color = TINT[int(e[10])]; t.a = 0.30 + 0.3 * fposmod(float(e[9]) * 7.7, 1.0)
+		var e: Array = F[i]; var k := int(e[0]); var m: Dictionary = M[k]; var s := Vector3(e[4], 0, e[5]); var n := s.cross(Vector3.UP); var x := Transform3D(Basis(s * float(e[6]), Vector3.UP * (float(e[11]) if e.size() > 11 else 1.0), n), Vector3(e[1], e[2], e[3])); var t: Color = TINT[int(e[10])]; t.a = 0.30 + 0.3 * fposmod(float(e[9]) * 7.7, 1.0)
 		for l in 5:
 			var mi := MeshInstance3D.new(); mi.mesh = mesh["%02d_%d" % [k, l]]; mi.material_override = near if l < 2 else far; mi.transform = x; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("sun", l == 2)
 			mi.set_instance_shader_parameter("gi_off", int(offs[i])); mi.set_instance_shader_parameter("kind", k); mi.set_instance_shader_parameter("mit", Vector4(e[7], e[8], m.w, e[9])); mi.set_instance_shader_parameter("grd", Vector4(m.g[0], m.g[1], m.H, e[6])); mi.set_instance_shader_parameter("tint", t)

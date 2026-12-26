@@ -34,9 +34,9 @@ Do=np.zeros((nq,3)); np.add.at(Do,inv,D); Do/=np.bincount(inv,minlength=nq)[:,No
 S_BIS=S['BIS']; print('verts',len(P),'unique',nq,'%.0fs'%(time.time()-t0))
 nt=sum(map(len,I)); pas=[np.zeros(nt,np.float32)]; vmap=[inv.astype(np.uint32)]; Vs=[P]
 # trees as semi transparent occluders
-pj=json.load(open(G+'build_src/props.json')); pb=open(G+'build_src/props.bin','rb').read(); inst=json.load(open(G+'data/instances.json'))['inst']; nv=len(P)
+pj=json.load(open(G+'build_src/props.json')); pb=open(G+'build_src/props.bin','rb').read(); pjn=json.load(open(G+'build_src/props_new.json')); pbn=open(G+'build_src/props_new.bin','rb').read(); inst=json.load(open(G+'data/instances.json'))['inst']; nv=len(P)
 for t,a in(('treeA',(.10,.15,.045)),('treeB',(.10,.15,.045)),('treeC',(.10,.15,.045)),('palm',(.10,.13,.05)),('pine',(.05,.09,.035))):
-    e=[x for x in pj if x['name']==t and x['lod']==1][0]; o=e['off']; b=np.frombuffer(pb,np.float32,e['nv']*3,o).reshape(-1,3); ii=np.frombuffer(pb,np.int32,e['ni'],o+e['nv']*56).reshape(-1,3); L=np.array([x[:5] for x in inst[t]]); c,s=np.cos(L[:,3]),np.sin(L[:,3])
+    pj_,pb_,t_=(pj,pb,t) if t not in('treeA','treeB') else (pjn,pbn,{'treeA':'linden','treeB':'acer'}[t]); e=[x for x in pj_ if x['name']==t_ and x['lod']==1][0]; o=e['off']; b=np.frombuffer(pb_,np.float32,e['nv']*3,o).reshape(-1,3); ii=np.frombuffer(pb_,np.int32,e['ni'],o+e['nv']*56).reshape(-1,3); L=np.array([x[:5] for x in inst[t]]); c,s=np.cos(L[:,3]),np.sin(L[:,3])
     X=np.stack([b[None,:,0]*c[:,None]+b[None,:,2]*s[:,None],np.broadcast_to(b[None,:,1],(len(L),len(b))),-b[None,:,0]*s[:,None]+b[None,:,2]*c[:,None]],-1)*L[:,4][:,None,None]+L[:,None,:3]
     T=(ii[None]+np.arange(len(L))[:,None,None]*len(b)).reshape(-1,3)+nv; Vs.append(X.reshape(-1,3).astype(np.float32)); I.append(T); nv+=len(L)*len(b); vmap.append(np.full(len(L)*len(b),0xffffffff,np.uint32)); alb.append(np.tile(a,(len(T),1))); emi.append(np.zeros((len(T),3))); pas.append(np.full(len(T),.48,np.float32)); print(t,len(L),len(T))
 # FRONTS: town house fronts, lit through a coarse per-instance grid
@@ -45,9 +45,9 @@ FM=[]
 for m in BM:
     q=BD[m['name']]['l2']; t=cv2.cvtColor(cv2.imread('/home/claude/bistro/out/%s_t0.png'%m['name'],-1),cv2.COLOR_BGRA2RGBA); t=cv2.resize(t,(64,64),interpolation=cv2.INTER_AREA)/255.; uc=q['uv'][q['I']].mean(1); px=t[np.clip((uc[:,1]*64).astype(int),0,63),np.clip((uc[:,0]*64).astype(int),0,63)]; mask=np.clip((px[:,3]-.5)*2,0,1); cc=lin(px[:,:3]); y=q['p'][q['I']].mean(1)[:,1]
     FM.append((q['p'],q['I'],cc*(1-.3*mask[:,None]),mask[:,None]*np.where(y<4.4,1.1,.30)[:,None]*(cc+.08)*np.array([1.,.74,.45])))
-for b in S['BIS']:
-    k,ox,oy,oz,sx,sz,r,tl,tr,sd,ti=b; m=BM[k]; w,H=m['w'],m['H']; gx,gy=m['g']; zg=np.array(m['zg']); S_=np.array([sx,0,sz]); N_=np.cross(S_,[0,1,0]); O_=np.array([ox,oy,oz])
-    def tow(p): u=np.clip(p[:,0]/w,0,1); x=p[:,0]*r+p[:,2]*(tr*u-tl*(1-u)); return O_+x[:,None]*S_+p[:,1:2]*np.array([0,1.,0])+p[:,2:3]*N_
+for b in json.load(open(G+'data/fronts.json')):
+    k,ox,oy,oz,sx,sz,r,tl,tr,sd,ti=b[:11]; vs=b[11] if len(b)>11 else 1.; m=BM[k]; w,H=m['w'],m['H']; gx,gy=m['g']; zg=np.array(m['zg']); S_=np.array([sx,0,sz]); N_=np.cross(S_,[0,1,0]); O_=np.array([ox,oy,oz])
+    def tow(p): u=np.clip(p[:,0]/w,0,1); x=p[:,0]*r+p[:,2]*(tr*u-tl*(1-u)); return O_+x[:,None]*S_+p[:,1:2]*np.array([0,vs,0])+p[:,2:3]*N_
     X,Y=np.meshgrid(np.linspace(0,w,gx),np.linspace(0,H,gy)); X=np.clip(X,.35,w-.35); Y=np.clip(Y,.5,None); gp=tow(np.column_stack([X.ravel(),Y.ravel(),zg.ravel()])); fo.append(nv0+ng)
     gP+=[gp]*3; gN+=[np.tile(N_,(len(gp),1)),np.tile([0,1.,0],(len(gp),1)),np.tile([0,-1.,0],(len(gp),1))]
     p,i_,a,e=FM[k]; V_=tow(p); gi_=np.clip(np.round(p[:,0]/w*(gx-1)),0,gx-1).astype(int)+gx*np.clip(np.round(p[:,1]/H*(gy-1)),0,gy-1).astype(int); Vs.append(V_.astype(np.float32)); I.append(i_+nv); nv+=len(p); vmap.append((nq+ng+gi_).astype(np.uint32)); alb.append(a); emi.append(e); pas.append(np.zeros(len(i_),np.float32)); ng+=3*gx*gy
@@ -66,7 +66,7 @@ for fp in S['footprints']:
     q=np.asarray(fp[0],float)
     cv2.fillPoly(bm,[np.round((q[:,:2]+W)/(2*W)*RES).astype(np.int32)],1)
 near=cv2.dilate(((hr>-50)|(hw>-50)).astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(121,121))); inner=cv2.erode(bm,np.ones((3,3),np.uint8)); mask=(near>0)&(inner==0)&(h>-50)
-ea=np.concatenate(emi).astype(np.float32); tc_=V[I].mean(1); ix_=np.clip(((tc_[:,0]+W)/(2*W)*RES).astype(int),0,RES-1); iz_=np.clip(((tc_[:,2]+W)/(2*W)*RES).astype(int),0,RES-1); on_=(ea.max(1)>3.)&(ht[iz_,ix_]>tc_[:,1]+.8); ea[on_]*=-1.; print('ALWAYS on lights',int(on_.sum()))
+ea=np.concatenate(emi).astype(np.float32); tc_=V[I].mean(1); ix_=np.clip(((tc_[:,0]+W)/(2*W)*RES).astype(int),0,RES-1); iz_=np.clip(((tc_[:,2]+W)/(2*W)*RES).astype(int),0,RES-1); on_=(ea.max(1)>3.)&((ht[iz_,ix_]>tc_[:,1]+.8)|((tc_[:,2]<-880)&(np.abs(tc_[:,0])<262)&(tc_[:,1]>47))); ea[on_]*=-1.; print('ALWAYS on lights',int(on_.sum()))
 print('ground texels',mask.sum()/1e6,'M tunnel',tun.sum(),'%.0fs'%(time.time()-t0))
 gi=np.flatnonzero(mask); Pg=np.column_stack([X_.ravel()[gi],h.ravel()[gi]+.05,Z_.ravel()[gi]]).astype(np.float32)
 hb=np.where(h>-50,h,0); PR=1024; h1=cv2.resize(hb,(PR,PR),interpolation=cv2.INTER_NEAREST); m1=cv2.resize(mask.astype(np.uint8),(PR,PR),interpolation=cv2.INTER_NEAREST)>0; b1=cv2.resize(bm,(PR,PR),interpolation=cv2.INTER_NEAREST)>0; m1&=~b1; xp=((np.arange(PR)+.5)/PR*2*W-W); XP,ZP=np.meshgrid(xp,xp); pi=np.flatnonzero(m1); Pp=np.column_stack([XP.ravel()[pi],h1.ravel()[pi]+.8,ZP.ravel()[pi]]).astype(np.float32)
@@ -80,7 +80,7 @@ Pr=np.array(pts,np.float32)+np.array([0,1.3,0],np.float32); print('probes',len(P
 sky=[]; P_=dict(day=(214.3,48.,(1,.955,.88),3.1,1.,0.),golden=(218.5,11.,(1,.74,.5),2.7,.78,0.),overcast=(212.5,42.,(.9,.95,1),.55,.8,.12),dusk=(217.4,9.,(1,.66,.56),.5,.42,.75),night=(130.,42.,(.55,.68,1),.16,1.5,1.)); sun=[];nf=[]
 for t in TOD:
     im=cv2.imread(G+'assets/hdri/sky_%s.hdr'%t,-1)[...,::-1]; lum=im.max(-1,keepdims=True); im=im*np.minimum(1,20./np.maximum(lum,1e-6)); im=cv2.resize(im,(512,256),interpolation=cv2.INTER_AREA); az,el,c,e,se,ni=P_[t]; sky.append((im*se).astype(np.float32)); a,b=np.radians(az),np.radians(el); sun.append([np.sin(a)*np.cos(b),np.sin(b),-np.cos(a)*np.cos(b)]+[float(q)**1.0*e for q in lin(np.array(c))]); nf.append(ni)
-Lm=np.array([l[:4] for l in S['lamps']],np.float32)
+Lm=np.array([l[:4] for l in json.load(open(G+'data/instances.json'))['lamps']],np.float32); print('lamps',len(Lm),'before',len(S['lamps']))
 with open('in.bin','wb') as f:
     np.array([len(V),len(I),nq,len(Pg),len(Pp),len(Pr),len(Lm)],np.int32).tofile(f); V.tofile(f); I.tofile(f); np.concatenate(vmap).tofile(f); np.concatenate(alb).astype(np.float32).tofile(f); ea.tofile(f); np.concatenate(pas).tofile(f); Pq.tofile(f); Nq.tofile(f); Pg.tofile(f); Pp.tofile(f); Pr.tofile(f); Lm.tofile(f); np.array(sky,np.float32).tofile(f); np.array(sun,np.float32).tofile(f); np.array(nf,np.float32).tofile(f)
 pickle.dump(dict(inv=inv,order=order,gi=gi,pi=pi,h=hb,Pr=Pr,mask=mask,bm=bm,fronts=fo),open('meta.pkl','wb')); print('done %.0fs'%(time.time()-t0),len(V),len(I))

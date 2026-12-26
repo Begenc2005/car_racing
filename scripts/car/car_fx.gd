@@ -37,8 +37,8 @@ func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
 		var gm := ShaderMaterial.new(); gm.shader = cm.shader; gm.set_shader_parameter("glass", 1.0); q = _burst(90, 1.8, _chm, 0.96); glass = q[0]; gym = q[1]; glass.material_override = gm
 		for cq in [chm, gym]: cq.set_shader_parameter("bounce", 0.42); cq.set_shader_parameter("drag", 0.5); cq.set_shader_parameter("vmax", 7.0); cq.set_shader_parameter("vmin", 0.8); cq.set_shader_parameter("spread", 0.9)
 	if player:
-		spot = SpotLight3D.new(); spot.spot_range = 75.0; spot.spot_angle = 34.0; spot.spot_attenuation = 0.8; spot.spot_angle_attenuation = 0.9; spot.light_color = Color(0.92, 0.96, 1.0); spot.light_energy = 0.0; spot.light_specular = 0.6; spot.shadow_enabled = int(Game.g("lights")) > 2; spot.light_volumetric_fog_energy = 1.8; v.add_child(spot); spot.position = Vector3(0, 0.72, -L + 0.1); spot.rotation.x = deg_to_rad(-4.5)
-		flight = OmniLight3D.new(); flight.omni_range = 7.0; flight.light_specular = 0.4; flight.light_energy = 0.0; v.add_child(flight); flight.position = Vector3(0, 0.6, L + 0.8)
+		spot = SpotLight3D.new(); spot.spot_range = 75.0; spot.spot_angle = 34.0; spot.spot_attenuation = 0.8; spot.spot_angle_attenuation = 1.3; spot.light_color = Color(0.92, 0.96, 1.0); spot.light_energy = 0.0; spot.light_specular = 0.6; spot.shadow_enabled = int(Game.g("lights")) > 2; spot.light_volumetric_fog_energy = 1.8; v.add_child(spot); spot.position = Vector3(0, 0.72, -L + 0.1); spot.rotation.x = deg_to_rad(-9.0)
+		flight = OmniLight3D.new(); flight.omni_range = 5.0; flight.light_specular = 0.4; flight.light_energy = 0.0; v.add_child(flight); flight.position = Vector3(0, 0.5, L + 0.45)
 	var lh: Array = v.vis.meta.get("lh", [0.7, 0.6, -L]); var lt: Array = v.vis.meta.get("lt", [0.7, 0.8, L]); glow = LampGlow.make(v, Vector3(lh[0], lh[1], lh[2] - 0.12), Vector3(lt[0], lt[1], lt[2] + 0.10))
 	lampl = OmniLight3D.new(); lampl.omni_range = 7.5; lampl.omni_attenuation = 0.6; lampl.light_color = Color(1.0, 0.70, 0.42); lampl.light_cull_mask = 2; lampl.light_energy = 0.0; lampl.light_size = 0.25; add_child(lampl); lampl.visible = false
 	if _gm == null: _gm = (load("res://assets/tex/groundmap.png") as Texture2D).get_image(); if _gm and _gm.is_compressed(): _gm.decompress()
@@ -63,7 +63,7 @@ func set_env(n: float, w: float) -> void:
 	if w > 0.5 and spr == null: _spray()
 	if player and n <= 0.2: RenderingServer.global_shader_parameter_set("head_p", Vector4.ZERO)
 	night = n; wet = w; v.set_wet(w)
-	if spot: spot.light_energy = 5.5 * smoothstep(0.2, 0.8, n); spot.visible = n > 0.2
+	if spot: spot.light_energy = 3.4 * smoothstep(0.35, 1.0, n); spot.visible = n > 0.2
 	dark = LampGlow.dark(n, w); lampl.visible = n > 0.3
 func _on_hit(s: float, p: Vector3, _o: Node) -> void:
 	Prof.mark("hit%d" % int(s))
@@ -90,7 +90,7 @@ func _phys(_dt: float) -> void:
 		if skids: skids.mark(key + w, v.cpoint[w], v.cnormal[w], 0.27, s * 0.8 if v.contact[w] else 0.0)
 	if spr:
 		var sv := v.linear_velocity.length(); var gr: bool = v.contact[2] or v.contact[3]; spr.emitting = gr and sv > 6.0 and not in_tun
-		if spr.emitting: spr.amount_ratio = clampf(sv / 45.0, 0.25, 1.0); sprm.set_shader_parameter("pw", smoothstep(6.0, 52.0, sv)); sprm.set_shader_parameter("base_v", v.linear_velocity)
+		if spr.emitting: spr.amount_ratio = clampf(sv / 45.0, 0.25, 1.0); sprm.set_shader_parameter("pw", smoothstep(6.0, 52.0, sv)); sprm.set_shader_parameter("base_v", v.linear_velocity); sprm.set_shader_parameter("pud", Vector4(v.pud[0], v.pud[1], v.pud[2], v.pud[3]))
 	if scrape:
 		var on := v.scr_v > 5.0; scrape.emitting = on
 		if on: scrape.global_position = v.scr_p; scrape.amount_ratio = clampf(v.scr_v / 45.0, 0.12, 1.0); scm.set_shader_parameter("dir", v.scr_d * 0.9 + v.scr_n * 0.35 + Vector3.UP * 0.25); scm.set_shader_parameter("base_v", v.linear_velocity * 0.35); scm.set_shader_parameter("floor_y", v.global_position.y)
@@ -115,7 +115,7 @@ func _frame(dt: float) -> void:
 	if on:
 		var c: Array = NCOL[maxi(v.nitro_on, 1)]; fmat.set_shader_parameter("power", fpow); fmat.set_shader_parameter("core", c[0]); fmat.set_shader_parameter("edge", c[1])
 		fmat.set_shader_parameter("len", [0.7, 0.85, 1.25, 1.8][v.nitro_on] * (0.4 + 0.6 * fpow)); fmat.set_shader_parameter("rad", [0.06, 0.075, 0.085, 0.10][v.nitro_on])
-		if flight: flight.light_color = c[1].lerp(Color.WHITE, 0.3); flight.light_energy = fpow * 1.5
+		if flight: flight.light_color = c[1].lerp(Color.WHITE, 0.3); flight.light_energy = fpow * lerpf(0.14, 0.75, clampf(night * 1.2, 0.0, 1.0))
 	elif pp:
 		fmat.set_shader_parameter("power", popf); fmat.set_shader_parameter("core", Color(1.0, 0.92, 0.75)); fmat.set_shader_parameter("edge", Color(1.0, 0.34, 0.06)); fmat.set_shader_parameter("len", 0.16 + 0.30 * popf); fmat.set_shader_parameter("rad", 0.085 + 0.03 * popf)
 		if flight: flight.light_color = Color(1.0, 0.55, 0.2); flight.light_energy = popf * 1.3
@@ -123,11 +123,11 @@ func _frame(dt: float) -> void:
 	if player:
 		v.vis.heat = v.btemp
 		if night > 0.2:
-			var fx := v.global_transform; var fw := -fx.basis.z; RenderingServer.global_shader_parameter_set("head_p", Vector4(0, 0, 0, HEAD * smoothstep(0.2, 0.8, night)) + _v4(fx * Vector3(0, 0.66, 0.15 - float(v.vis.meta.size[1]) * 0.5))); RenderingServer.global_shader_parameter_set("head_d", _v4(fw))
+			var fx := v.global_transform; var fw := -fx.basis.z; RenderingServer.global_shader_parameter_set("head_p", Vector4(0, 0, 0, HEAD * smoothstep(0.2, 1.0, night) * 0.85) + _v4(fx * Vector3(0, 0.66, 0.15 - float(v.vis.meta.size[1]) * 0.5))); RenderingServer.global_shader_parameter_set("head_d", _v4(fw))
 	for p in smoke: p.set_instance_shader_parameter("gy", v.global_position.y)
 	if player: _cam_v = v.linear_velocity
 	if spr:
 		var gx := v.get_global_transform_interpolated(); var bl := v.in_brake > 0.1 and not v.rev and v.enabled
 		spr.set_instance_shader_parameter("gy", gx.origin.y); spr.set_instance_shader_parameter("cv", _cam_v); spr.set_instance_shader_parameter("tl", _v4(gx * Vector3(0, 0.72, float(v.vis.meta.size[1]) * 0.5 + 0.1)) + Vector4(0, 0, 0, (0.055 if night > 0.2 else 0.0) + (0.22 if bl else 0.0)))
-	var bk := v.in_brake > 0.1 and not v.rev and v.enabled; glow.power(0.0 if player else dark, dark * (2.8 if bk else 1.0))
+	var bk := v.in_brake > 0.1 and not v.rev and v.enabled; glow.power(0.0 if player else dark, dark * (2.8 if bk else 1.0), 1.0 if v.grounded >= 2 and v.global_transform.basis.y.y > 0.93 else 0.0)
 	v.vis.set_lights(night > 0.1, 1.0 if (v.in_brake > 0.1 and not v.rev and v.enabled) else 0.0, v.rev and v.in_brake > 0.1, 0)

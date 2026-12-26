@@ -50,6 +50,7 @@ void fragment() {
 		v_sun = sun_static(wpos, gn); IRRADIANCE = vec4(gi * mix(0.55, 1.0, min(o.r, 1.0)), 1.0); RADIANCE = vec4(gi * 0.7, max(0.75 - 0.6 * wet, in_tunnel(wpos))); if (L == 21.0) { SPECULAR = 0.04; RADIANCE = vec4(gi * 0.15, 0.95); }
 		if (ny > 0.72) EMISSION = ALBEDO * headbeam(wpos);
 	}
+	HAZE
 }
 
 #include "light.gdshaderinc"

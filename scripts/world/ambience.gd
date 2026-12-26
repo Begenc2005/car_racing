@@ -2,7 +2,7 @@ class_name Ambience
 extends Node3D
 ## The sound of the place: city, park at night, surf, harbour, hills, tunnels, rain on the road or on the roof, thunder,
 ## and the air that other cars push past the player.
-const PK := [1.72, 1.60, 1.37]; const PKW := [2.10, 1.83]      # moment of the closest point inside the pass-by recordings
+const PK := [1.72, 1.60, 1.37]; const PKW := [2.10, 3.94, 4.92]      # moment of the closest point inside the pass-by recordings
 var B := {}; var world: World; var under := 0.0; var wet := false; var menu := true; var mute := false; var cockpit := false; var th := 12.0; var fl := []; var done := {}; signal flash(a: float)
 func setup(w: World) -> void:
 	world = w; process_mode = Node.PROCESS_MODE_ALWAYS

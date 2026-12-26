@@ -12,6 +12,7 @@ void fragment() {
 	vec3 uv = vec3(UV.x, -UV.y, floor(layer + 0.5)); vec3 c = texture(alb, uv).rgb; vec3 o = texture(orm, uv).rgb;
 	ALBEDO = c; NORMAL_MAP = vec3(texture(nrm, uv).rg, 1.0); ROUGHNESS = max(o.g, 0.05); METALLIC = o.b; SPECULAR = 0.6;
 	EMISSION = texture(emi, uv).rgb * night * 1.5; IRRADIANCE = vec4(gi, 1.0); v_sun = sun_static(wpos, gn);
+	HAZE
 }
 
 #include "light.gdshaderinc"

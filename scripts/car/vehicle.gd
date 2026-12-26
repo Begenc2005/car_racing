@@ -41,6 +41,15 @@ var rev := false
 var locked := false; var cut_t := 0.0; var shift_up := true; var eng_load := 0.0; var ign_cut := false; var limiter := false; var _je := 0.16
 var draft := 0.0; var btemp := [60.0, 60.0, 60.0, 60.0]; var _sa := [0.0, 0.0, 0.0, 0.0]; var _bn := [0.0, 0.0, 0.0, 0.0]; var _dt_n := 0
 static var all: Array[Vehicle] = []; static var _rn1: FastNoiseLite; static var _rn2: FastNoiseLite
+var pud := [0.0, 0.0, 0.0, 0.0]; static var _pn := PackedByteArray()
+## standing water under a wheel, 0..1: the same pattern the road shader paints
+static func puddle(p: Vector3) -> float:
+	if _pn.is_empty():
+		var im: Image = (load("res://assets/tex/noise.png") as Texture2D).get_image(); if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGB8); var d := im.get_data(); var n := im.get_width() * im.get_height(); _pn.resize(n); for i in n: _pn[i] = d[i * 3 + 1]
+	if p.z < -903.0 and absf(p.x) < 250.0 and p.y < 53.0: return 0.0
+	var a := _pn[(int(floorf(p.z * 6.144)) & 511) * 512 + (int(floorf(p.x * 6.144)) & 511)]; var b := _pn[(int(floorf(p.z * 56.32)) & 511) * 512 + (int(floorf(p.x * 56.32)) & 511)]
+	return smoothstep(0.58, 0.74, (a * 0.7 + b * 0.3) / 255.0)
 var _k := [0.0, 0.0]; var _c := [0.0, 0.0]; var _fs := [0.0, 0.0]; var _wp: Array[Vector3] = []; var _r := [0.34, 0.34, 0.34, 0.34]
 var _q: Array[PhysicsRayQueryParameters3D] = []
 var _tqm := 1.0; var _tqx: PackedFloat32Array; var _tqy: PackedFloat32Array
@@ -141,7 +150,7 @@ func _phys(dt: float) -> void:
 		var a := 0 if i < 2 else 1; var hp := xf * (_wp[i] + Vector3(0, 0.42, 0)); var q := _q[i]; q.from = hp; q.to = hp - up * (0.42 + _r[i] + 0.13)
 		var h := space.intersect_ray(q)
 		if h.is_empty():
-			contact[i] = false; comp[i] = move_toward(comp[i], -0.13, dt * 1.6); vcomp[i] = 0.0; load_n[i] = 0.0; continue
+			contact[i] = false; pud[i] = 0.0; comp[i] = move_toward(comp[i], -0.13, dt * 1.6); vcomp[i] = 0.0; load_n[i] = 0.0; continue
 		var d: float = (hp - h.position).length() - rough(h.position, surface[i]); var x := clampf(0.42 + _r[i] - d, -0.13, 0.22); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
 		var over: float = 0.42 + _r[i] - d - 0.19
 		if over > 0.0 and wreck_t <= 0.0: # hard bump stop: never let the chassis sink through steep ramps
@@ -149,6 +158,7 @@ func _phys(dt: float) -> void:
 			if need > 0.0: apply_impulse(h.normal * need * mass * 0.26, rp)
 		comp[i] = x; vcomp[i] = vx; contact[i] = true; cpoint[i] = h.position; cnormal[i] = h.normal; grounded += 1; nx[i] = x
 		surface[i] = h.collider.get_meta("surface", "road") if h.collider else "road"
+		pud[i] = lerpf(pud[i], puddle(h.position), minf(1.0, dt * 40.0)) if _wet > 0.5 and surface[i] == "road" else 0.0
 	if grounded == 0 and up.y > 0.2:   # safety net: a chassis that got below the road surface is put back on it
 		var qs := PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 2.4, xf.origin + Vector3.UP * 0.05, MASK, [get_rid()]); qs.hit_back_faces = false; var hs := space.intersect_ray(qs)
 		if not hs.is_empty() and hs.normal.y > 0.5: global_position.y = hs.position.y + 0.06; linear_velocity.y = maxf(linear_velocity.y, 0.0)
@@ -263,6 +273,7 @@ func _phys(dt: float) -> void:
 			sfx += Fx; sfy += Fy
 		omega[i] = w; Fx = sfx / SUBS; Fy = sfy / SUBS; slip_long[i] = absf(lk) / kp; slip[i] = ss
 		temp[i] = clampf(temp[i] + (absf(lk * vr) * absf(Fx) + absf(vy * Fy)) * 0.000022 * dt * 6.0 - (temp[i] - 55.0) * (0.010 + vabs * 0.0006) * dt, 25.0, 170.0)
+		if pud[i] > 0.02 and vabs > 3.0: Fx -= signf(vx) * minf(float(pud[i]) * 0.62 * vx * vx * (1.0 if a == 0 else 0.45), 2600.0) * (0.7 if arcade else 1.0)      # ploughing through standing water: a tug at the wheel
 		apply_force(wf * Fx + ws * Fy, cpoint[i] + up * (spec.cg * (0.40 if arcade else 0.12)) - xf.origin)
 	# --- electronic / arcade yaw control
 	beta = atan2(vlat, maxf(sp, 0.5)) if sp > 3.0 else 0.0
@@ -302,7 +313,7 @@ func _scrape(dt: float) -> void:
 func mu_lim() -> float: return 9.81 * spec.mu * grip_mul
 func _surf(i: int) -> float:
 	match surface[i]:
-		"road": return 1.0 - 0.22 * _wet
+		"road": return 1.0 - 0.22 * _wet - float(pud[i]) * (0.18 if arcade else 0.38) * smoothstep(17.0, 45.0, absf(speed))      # the tyre starts to float
 		"walk": return 0.95 - 0.2 * _wet
 		"grass": return 0.62 - 0.12 * _wet
 	return 1.0

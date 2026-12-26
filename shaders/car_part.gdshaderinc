@@ -41,4 +41,5 @@ void fragment() {
 	#ifdef TRANS
 	ALPHA = c.a; if (crack.w > 0.01) { float ck = cracks(lp); ALPHA = max(ALPHA, ck * 0.85); ALBEDO = mix(ALBEDO, vec3(0.62, 0.68, 0.68), ck); ROUGHNESS = mix(ROUGHNESS, 0.45, ck); }
 	#endif
+	HAZE
 }

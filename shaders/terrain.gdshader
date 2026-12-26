@@ -15,6 +15,7 @@ void fragment() {
 	float gd = length(VERTEX); vec3 g1 = texture(alb, vec3(wpos.xz / 3.1, 21.0)).rgb; vec3 g2 = texture(alb, vec3(wpos.zx / 8.7 + 0.31, 21.0)).rgb; vec3 n3 = texture(noise_tex, wpos.xz * 0.0031).rgb;
 	float dry = smoothstep(0.42, 0.80, n1.r * 0.6 + n3.g * 0.4); float park = step(abs(wpos.x + 5.0), 600.0) * step(-600.0, wpos.z); float stripe = mix(0.5, smoothstep(-0.3, 0.3, sin((wpos.x * 0.42 + wpos.z * 0.91) * 0.95)), park * (1.0 - smoothstep(25.0, 90.0, gd) * 0.6)); float cl = smoothstep(0.56, 0.74, n2.g) * smoothstep(0.35, 0.6, n1.b);
 	vec3 g = mix(g1, g2, 0.45) * mix(vec3(0.42, 0.55, 0.26), vec3(0.66, 0.60, 0.33), dry * 0.75) * mix(0.62, 1.20, n2.r) * mix(0.90, 1.08, stripe) * mix(vec3(1.0), vec3(0.66, 0.86, 0.70), cl) * 0.66; float spk = step(0.985, hash21(floor(wpos.xz * 9.0))) * smoothstep(0.5, 0.7, n1.g) * (1.0 - smoothstep(18.0, 45.0, gd)); g = mix(g, vec3(0.62, 0.55, 0.10), spk);
+	g = mix(vec3(dot(g, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.0, 0.86), g, 0.74);   // no lawn is that green
 	if (park < 0.5) {   // open hillside: straw, heath and dark scrub in patches instead of a lawn
 		float sc = smoothstep(0.50, 0.66, n1.g * 0.6 + n2.b * 0.4); float st = smoothstep(0.38, 0.66, n3.r * 0.55 + n1.b * 0.45); g = mix(vec3(dot(g, vec3(0.333))), g, 0.62) * vec3(1.06, 0.98, 0.92); g = mix(g, g2 * vec3(0.86, 0.72, 0.42) * mix(0.55, 1.0, n2.r), st * 0.62); g = mix(g, g1 * vec3(0.20, 0.27, 0.13), sc * 0.75);
 	}
@@ -37,9 +38,10 @@ void fragment() {
 	}
 	vec3 c = mix(mix(g, r, kr), s, ks * (1.0 - kr));
 	if (COLOR.b > 0.02) { float jn; vec3 pv = paving(texture(alb, vec3(wpos.xz / 3.0, 17.0)).rgb, wpos.xz, texture(noise_tex, wpos.xz * 0.043).rgb, jn); c = mix(c, pv, smoothstep(0.3, 0.6, COLOR.b)); }
-	ALBEDO = c * (1.0 - 0.4 * wetness); ROUGHNESS = mix(mix(0.95, 0.30, wets * ks), 0.55, wetness); SPECULAR = 0.05; RADIANCE = vec4(0.0, 0.0, 0.0, 0.9);
+	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, mix(1.0, 0.66, night)); ALBEDO = c * (1.0 - 0.4 * wetness); ROUGHNESS = mix(mix(0.95, 0.30, wets * ks), 0.55, wetness); SPECULAR = 0.05; RADIANCE = vec4(0.0, 0.0, 0.0, 0.9);
 	NORMAL = normalize((VIEW_MATRIX * vec4(mix(wn, rn, kr), 0.0)).xyz); NORMAL_MAP = vec3(mix(texture(nrm, vec3(wpos.xz / 3.1, 21.0)).rg, vec2(0.5), kr), 1.0);
 float gy = textureLod(groundmap, wpos.xz / 2200.0 + 0.5, 0.0).r * 80.0 - 10.0; vec3 gE = mix(gi_ground_at(wpos), gi, smoothstep(1.6, 2.6, abs(wpos.y - gy))); v_sun = sun_static(wpos, wn); IRRADIANCE = vec4(gE, 1.0);
+	HAZE
 }
 
 #include "light.gdshaderinc"

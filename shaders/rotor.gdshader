@@ -36,4 +36,5 @@ void fragment() {
 	for (int i = 0; i < 4; i++) { vec3 n2 = normalize(NORMAL + bv * an * (float(i) - 1.5) * 0.667); rad += gi_reflect(iv * reflect(-VIEW, n2), r2o); }
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float ao = COLOR.r;
 	v_sun = sun_static(wp, wn); IRRADIANCE = vec4(gi_cube(wp, wn) * ao, gi_rp.w); RADIANCE = vec4(rad * 0.25 * mix(0.35, 1.0, ao), gi_rp.w);
+	HAZE
 }

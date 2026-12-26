@@ -37,12 +37,14 @@ void fragment() {
 		// leaves right in front of the lens dissolve, so the street and the car stay in view
 		float nz = -VERTEX.z; if (nz < 3.4 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.9, 3.4, nz)) discard;
 		float lum = dot(c.rgb, vec3(0.3, 0.6, 0.1)); float dead = clamp((c.r - c.g * 1.04) / max(c.r, 1e-3) * 5.0, 0.0, 1.0); c.rgb = mix(c.rgb, vec3(lum) * vec3(1.00, 0.86, 0.66) * 0.62, dead * 0.8); vec3 a = max(mix(vec3(lum), c.rgb, sat), 0.0) * tint * mix(vec3(1.0), mix(vec3(0.92, 1.00, 0.80), vec3(1.30, 1.16, 0.88), rnd), vary);
+		a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))) * vec3(1.02, 1.0, 0.94), a, mix(1.0, 0.62, night));   // lamp light has little green in it
 		float ao = COLOR.g * mix(0.25, 1.0, smoothstep(0.15, 0.95, nt.b)); ALBEDO = a * mix(0.55, 0.95, COLOR.g);
 		float gz = abs(dot(normalize(cross(dp1, dp2)), VIEW)); ALPHA = clamp(c.a * (1.0 + mip * 0.16), 0.0, 1.0) * smoothstep(0.12, 0.45, gz); ALPHA_SCISSOR_THRESHOLD = 0.45; ROUGHNESS = mix(0.62, 0.35, wetness); SPECULAR = 0.12; BACKLIGHT = a * vec3(0.90, 1.0, 0.22) * 0.55;
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 gE = gi_cube(wp, normalize(wn * 0.8 + vec3(0.0, 0.35, 0.0))); IRRADIANCE = vec4(gE * mix(0.30, 1.15, ao), 1.0); RADIANCE = vec4(gE * 0.25 * ao, 0.92);
 		// light that has to cross the crown: distance to the leaf shell towards the sun
 		v_sun = mix(0.10, 1.0, sun_static(wps, vec3(0.0))) * mix(0.30, 1.0, ao) * mix(0.45, 1.0, v_thru);
 	} else { vec3 b; if (bark_tri > 0.5) { vec2 w2 = lnrm.xz * lnrm.xz; w2 *= w2; w2 /= w2.x + w2.y + 1e-4; b = texture(bark, vec2(lpos.z, -lpos.y) * 0.85).rgb * w2.x + texture(bark, vec2(lpos.x, -lpos.y) * 0.85 + 0.37).rgb * w2.y; } else b = texture(bark, UV * vec2(1.0, 1.6)).rgb; b = mix(vec3(dot(b, vec3(0.33))), b, 0.6) * 0.8; ALBEDO = b; ROUGHNESS = 0.9; IRRADIANCE = vec4(gi_cube(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * COLOR.g, 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0)); BACKLIGHT = vec3(0.0); }
+	HAZE BACKLIGHT *= hz_.w;
 }
 
 #include "light.gdshaderinc"

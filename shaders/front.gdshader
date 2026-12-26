@@ -24,6 +24,7 @@ void fragment() {
 		IRRADIANCE = vec4(irr * mix(0.10, 1.0, a) * AMB, 1.0); RADIANCE = vec4(irr * a * AMB, 0.72);
 	}
 	v_sun = sun_static(wpos + fn * 0.28, normalize(on.x * lx + on.y * vec3(0.0, 1.0, 0.0) + on.z * fn));   // the shadow map holds a coarser front: stay clear of it
+	HAZE
 }
 
 #include "light.gdshaderinc"

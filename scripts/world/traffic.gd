@@ -92,7 +92,7 @@ func _phys(dt: float) -> void:
 			continue
 		var bp := c.body.global_position
 		if c.dead > 0.0:
-			c.dead += dt; Props.car_par(c.mi, "st", Vector4(c.spin, 0.2, 2.0, 2.0)); c.gl.power(dark, dark)
+			c.dead += dt; Props.car_par(c.mi, "st", Vector4(c.spin, 0.2, 2.0, 2.0)); c.gl.power(dark, dark, 1.0 if c.body.global_transform.basis.y.y > 0.97 and absf(c.body.linear_velocity.y) < 0.6 else 0.0)
 			if (c.dead > 7.0 and bp.distance_squared_to(fp) > 2500.0) or c.dead > 20.0 or bp.y < -20.0: c.active = false; c.body.visible = false; c.body.freeze = true; c.body.position.y = -60.0
 			continue
 		if bp.distance_squared_to(fp) > far * far * 1.3: _unlist(c); c.active = false; c.body.visible = false; c.body.position.y = -60.0; continue

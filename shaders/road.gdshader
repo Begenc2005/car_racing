@@ -5,6 +5,7 @@ uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D c1 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D c2 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D n1 : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D n2t : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform int hq = 1;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D seal_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;   // bitumen seams, open cracks
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 varying vec3 wpos; varying flat vec2 ty; varying vec3 gi;
 instance uniform int gi_off = 0;
@@ -44,7 +45,8 @@ void fragment() {
 	float lane = id == 2 ? 3.3 : (id == 3 ? 4.2 : 3.6); float cl = id > 0 ? abs(fract(u / lane) - 0.5) : 0.5; float oil = (1.0 - smoothstep(0.02, 0.16, cl)) * smoothstep(0.35, 0.75, n2.r * 0.6 + ns.g * 0.5);
 	c *= 1.0 - 0.16 * trk * (0.5 + n2.b); c *= 1.0 - 0.30 * oil; rough -= 0.13 * trk + 0.16 * oil;
 	// sealed cracks
-	float iso = abs(texture(noise_tex, wpos.xz * 0.021 + 0.2).g - 0.5); float seal = (1.0 - smoothstep(0.0025, 0.0060, iso)) * smoothstep(0.50, 0.60, nb.b) * (1.0 - fresh); seal *= smoothstep(0.36, 0.50, texture(noise_tex, wpos.xz * 0.19).r); c = mix(c, vec3(0.012), seal * 0.85); rough = mix(rough, 0.66, seal);
+	vec2 suv = id > 0 ? vec2(UV.x, s) : wpos.xz; float tj = floor(suv.y / 24.0); float th = hash21(vec2(tj, float(id) + 3.7)); vec2 sq = vec2(suv.x * (th > 0.5 ? 1.0 : -1.0) + th * 24.0, suv.y) / 24.0; float ty0 = (suv.y / 24.0 - tj) * 24.0; float jo = smoothstep(0.0, 0.9, min(ty0, 24.0 - ty0));
+	vec3 sk = textureGrad(seal_tex, sq, dFdx(suv) / 24.0, dFdy(suv) / 24.0).rgb * jo; float old = (1.0 - fresh) * smoothstep(0.40, 0.58, nb.b); float seal = sk.r * old; float crk = sk.g * (1.0 - fresh) * smoothstep(0.38, 0.60, nb.g * 0.6 + ns.r * 0.4); c = mix(c, vec3(0.014) + g.rgb * 0.10, seal * 0.88); rough = mix(rough, 0.62, seal); c *= 1.0 - 0.72 * crk;
 	// utility cuts: rectangles of newer or older asphalt with a sealed seam around them, and rubber laid down where people brake
 	vec2 pc = id > 0 ? vec2(UV.x, s) : wpos.xz * mat2(vec2(0.96, 0.28), vec2(-0.28, 0.96)); vec2 cs = id > 0 ? vec2(lane, 13.0) : vec2(9.0, 11.0); vec2 cq = pc / cs; vec2 ci = floor(cq); float ch = hash21(ci + 17.3 * float(id));
 	if (ch > 0.80) {
@@ -71,9 +73,9 @@ void fragment() {
 	ALBEDO = c; ROUGHNESS = clamp(rough, 0.03, 1.0); SPECULAR = mix(0.42, 0.55, film);
 	float gy = textureLod(groundmap, wpos.xz / 2200.0 + 0.5, 0.0).r * 80.0 - 10.0; vec3 gE = mix(gi_ground_at(wpos), gi, smoothstep(1.6, 2.6, abs(wpos.y - gy))); v_sun = sun_static(wpos, vec3(0.0, 1.0, 0.0)); IRRADIANCE = vec4(gE, 1.0); float tn = in_tunnel(wpos); RADIANCE = vec4(gE * mix(1.0, 0.55, tn), mix(0.35 * (1.0 - film), 1.0, tn)); vec3 em = vec3(0.0);
 	if (wt > 0.02) {   // wet asphalt: long, smeared mirror images of the street
-		vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); vec3 wn = normalize(vec3((nm.x - 0.5) * 1.4 * nd, 1.0, -(nm.y - 0.5) * 1.4 * nd)); float rr = mix(0.34, 0.06, pud); float sp = mix(0.085, 0.012, pud); vec3 rf = vec3(0.0);
-		for (int i = 0; i < 3; i++) { vec3 h = normalize(wn + vec3(st.x, 0.0, st.y) * sp * float(i - 1)); vec3 d = reflect(vd, h); d.y = abs(d.y) + 0.01; rf += gi_reflect_local(wpos, normalize(d), rr) * (i == 1 ? 0.5 : 0.25); }
-		RADIANCE = vec4(rf * mix(0.80, 1.0, pud), wt);
+		vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); vec3 wn = normalize(vec3((nm.x - 0.5) * 1.4 * nd, 1.0, -(nm.y - 0.5) * 1.4 * nd)); float gz = pow(1.0 - clamp(-vd.y, 0.0, 1.0), 5.0); float rr = mix(mix(0.32, 0.20, gz), 0.06, pud); float sp = mix(0.085, 0.012, pud); vec3 rf = vec3(0.0);
+		for (int i = 0; i < 3; i++) { vec3 h = normalize(wn + vec3(st.x, 0.0, st.y) * sp * float(i - 1)); vec3 d = reflect(vd, h); d.y = abs(d.y) + 0.01 + 0.40 * rr; rf += gi_reflect_local(wpos, normalize(d), rr) * (i == 1 ? 0.5 : 0.25); }
+		RADIANCE = vec4(rf * mix(mix(0.85, 1.9, gz), mix(1.0, 1.15, gz), pud), wt);   // looking along the street the film of water turns into a mirror
 		if (night > 0.01) { float k = 0.0; for (int i = 1; i < 5; i++) { vec3 q = wpos; q.xz += st * float(i) * float(i) * 2.6; k += lamp_at(groundmap, q) / float(i); }
 			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wt * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
 	}

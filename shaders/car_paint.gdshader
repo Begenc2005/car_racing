@@ -43,5 +43,6 @@ void fragment() {
 	vec3 gE = gi_cube(wp, wn) * ao; IRRADIANCE = vec4(gE, 1.0);
 	float occ = mix(0.35, 1.0, ao) * (1.0 - 0.85 * tr.g); vec3 rf = gi_reflect(rd, mix(v_brough, 0.02 + sv, coat)); RADIANCE = vec4(rf * occ, 1.0);
 	float fc = coat * (0.068 + 0.932 * pow(1.0 - ndv, 5.0)); EMISSION = gi_reflect(rd, clamp(v_brough + 0.15, 0.0, 1.0)) * col * m * occ * (1.0 - fc) * mix(1.35, 0.80, clamp(dot(col, vec3(0.45)), 0.0, 1.0));
+	HAZE
 }
 #include "light.gdshaderinc"

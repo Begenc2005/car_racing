@@ -74,6 +74,7 @@ void fragment() {
 	SPECULAR = mix(0.5, curtain ? 1.0 : 0.75, g);
 	v_sun = sun_static(wpos, wn); IRRADIANCE = vec4(gi, 1.0); RADIANCE = vec4(gi * mix(0.32, 0.5, night), (1.0 - open) * 0.92);
 	EMISSION = inside * g * (1.0 - fres);
+	HAZE
 }
 
 #include "light.gdshaderinc"
