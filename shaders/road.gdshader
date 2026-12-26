@@ -62,20 +62,21 @@ void fragment() {
 	float edge = smoothstep(ty.y - 0.9, ty.y - 0.05, u) * step(0.5, float(id)); c *= 1.0 - 0.28 * edge;
 	// water
 	float pn = ns.g * 0.7 + n2.g * 0.3 + edge * 0.10 - trk * 0.02;
-	float pud = wetness * smoothstep(0.52, 0.72, pn); float film = wetness;
+	float wt = wetness * (1.0 - 0.9 * in_tunnel(wpos));
+	float pud = wt * smoothstep(0.52, 0.72, pn); float film = wt;
 	c *= mix(1.0, 0.44, film); rough = mix(rough, 0.30, film * 0.85); rough = mix(rough, 0.03, pud);
 	vec3 nm = texture(nrm, wuv).rgb; if (hq > 0) { vec2 mn = mix(texture(n1, muv).rg, texture(n2t, muv * 0.93 + 0.31).rg, kp) - 0.5; nm.xy = clamp(nm.xy + mn * (1.0 - fresh) * 0.24, 0.0, 1.0); } float nd = mix(1.1, 0.35, film) * (1.0 - pud);
 	if (rain_amount > 0.01 && pud > 0.05 && dist < 26.0) { vec2 rp = wpos.xz * 3.2; float a = ripple(rp, TIME), b = ripple(rp * 1.37 + 4.1, TIME * 1.13); nm.xy += vec2(dFdx(a + b), dFdy(a + b)) * 0.0 + (a + b) * vec2(0.10, 0.07) * rain_amount; nd = mix(nd, 0.8, pud); }
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = nd;
 	ALBEDO = c; ROUGHNESS = clamp(rough, 0.03, 1.0); SPECULAR = mix(0.42, 0.55, film);
-	float gy = textureLod(groundmap, wpos.xz / 2200.0 + 0.5, 0.0).r * 80.0 - 10.0; vec3 gE = mix(gi_ground_at(wpos), gi, smoothstep(1.6, 2.6, abs(wpos.y - gy))); v_sun = sun_static(wpos, vec3(0.0, 1.0, 0.0)); IRRADIANCE = vec4(gE, 1.0); RADIANCE = vec4(gE, 0.35 * (1.0 - film)); vec3 em = vec3(0.0);
-	if (wetness > 0.02) {   // wet asphalt: long, smeared mirror images of the street
+	float gy = textureLod(groundmap, wpos.xz / 2200.0 + 0.5, 0.0).r * 80.0 - 10.0; vec3 gE = mix(gi_ground_at(wpos), gi, smoothstep(1.6, 2.6, abs(wpos.y - gy))); v_sun = sun_static(wpos, vec3(0.0, 1.0, 0.0)); IRRADIANCE = vec4(gE, 1.0); float tn = in_tunnel(wpos); RADIANCE = vec4(gE * mix(1.0, 0.55, tn), mix(0.35 * (1.0 - film), 1.0, tn)); vec3 em = vec3(0.0);
+	if (wt > 0.02) {   // wet asphalt: long, smeared mirror images of the street
 		vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); vec3 wn = normalize(vec3((nm.x - 0.5) * 1.4 * nd, 1.0, -(nm.y - 0.5) * 1.4 * nd)); float rr = mix(0.34, 0.06, pud); float sp = mix(0.085, 0.012, pud); vec3 rf = vec3(0.0);
 		for (int i = 0; i < 3; i++) { vec3 h = normalize(wn + vec3(st.x, 0.0, st.y) * sp * float(i - 1)); vec3 d = reflect(vd, h); d.y = abs(d.y) + 0.01; rf += gi_reflect_local(wpos, normalize(d), rr) * (i == 1 ? 0.5 : 0.25); }
-		RADIANCE = vec4(rf * mix(0.80, 1.0, pud), wetness);
+		RADIANCE = vec4(rf * mix(0.80, 1.0, pud), wt);
 		if (night > 0.01) { float k = 0.0; for (int i = 1; i < 5; i++) { vec3 q = wpos; q.xz += st * float(i) * float(i) * 2.6; k += lamp_at(groundmap, q) / float(i); }
-			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wetness * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
+			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wt * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
 	}
-	EMISSION = em;
+	EMISSION = em + (c + vec3(0.012 * film)) * headbeam(wpos);
 }
 #include "light.gdshaderinc"

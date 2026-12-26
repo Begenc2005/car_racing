@@ -389,10 +389,10 @@ func _nitro(dt: float, fwd: Vector3, sp: float, ctl: bool) -> void:
 func wreck(impulse := Vector3.ZERO) -> void:
 	if wreck_t > 0.0 or ghost_t > 0.0: return
 	wreck_t = 2.4; nitro_on = 0; drift = false; nitro_level.emit(0)
-	# the blow turns the car about the point that was hit; the crumpling nose lifts the tail
+	# the blow turns the car about the point that was hit: it spins, the crumpling nose lifts the tail a little; only the really hard hits by another car roll it over
 	var rel := clampf(_hs, 9.0, 34.0); var arm := (_hp - to_global(center_of_mass)) if _hp != Vector3.ZERO and _hp.distance_to(global_position) < 5.0 else -global_transform.basis.z * 1.8 + global_transform.basis.x * randf_range(-0.8, 0.8); var n := _hn if _hn != Vector3.ZERO else -linear_velocity.normalized(); n.y = maxf(n.y, 0.0)
-	var tq := (arm + Vector3.DOWN * 0.35).cross(n * rel) * mass * 0.30; var lim := inertia.y * 4.2; if tq.length() > lim: tq = tq.normalized() * lim
-	apply_central_impulse(impulse + (Vector3.UP * (1.5 + rel * 0.075) + n * rel * 0.10) * mass); apply_torque_impulse(tq + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * inertia.y * 0.7); wrecked.emit()
+	var sev := smoothstep(13.0, 31.0, rel) * (1.0 if impulse != Vector3.ZERO else 0.30); var w := (arm + Vector3.DOWN * 0.35).cross(n * rel) * mass * 0.30 / inertia.y; var yaw := clampf(w.y, -3.4, 3.4); var tilt := Vector3(w.x, 0.0, w.z).limit_length(0.5 + 3.9 * sev) * (0.35 + 0.65 * sev)
+	apply_central_impulse(impulse + (Vector3.UP * (0.35 + 3.0 * sev) + n * rel * 0.05) * mass); apply_torque_impulse((tilt + Vector3.UP * yaw + Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * 0.25 * sev) * inertia.y); wrecked.emit()
 
 func _on_body(o: Node) -> void:
 	var st := PhysicsServer3D.body_get_direct_state(get_rid())

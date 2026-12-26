@@ -9,7 +9,7 @@ const Q := [
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-const VER := "4.2.0"
+const VER := "4.3.0"
 var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false

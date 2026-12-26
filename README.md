@@ -44,7 +44,7 @@ Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje
 
 ## Kaynaktan derlemek
 
-Godot 4.7.2 ile projeyi aç, `Project > Export > Windows Desktop`. İki dosya (`world/fronts.tex`, `world/gi/*.gi`) hazır pişirilmiş ışık ve cephe dokularıdır, silme. Şehir `generator/` içindeki Python betikleriyle üretildi; hazır hâli `world/` klasöründe.
+Godot 4.7.2 ile projeyi aç, `Project > Export > Windows Desktop`. İki dosya (`world/fronts_*.blk`, `world/gi/*.gi`) hazır pişirilmiş ışık ve cephe dokularıdır, silme. Şehir `generator/` içindeki Python betikleriyle üretildi; hazır hâli `world/` klasöründe.
 
 Üç arabanın gövdesi (Kestrel RS, Vulcan R, Meltem GT) BlenderKit'in Royalty Free lisansıyla geliyor. Bu lisans modeli oyunun içinde dağıtmaya izin verir, ayrı dosya olarak dağıtmaya vermez; bu yüzden bu üç `.glb` dosyası depoda yok. Kaynaktan derlersen onların yerine Nocturne E gövdesi görünür. Ihlamur ve akçaağaç da aynı lisansla geldiği için depoda yok, kaynak sürüm eski ağaçları kullanır.
 

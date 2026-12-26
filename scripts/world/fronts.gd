@@ -15,17 +15,19 @@ func build(offs: Array) -> void:
 			var mi := MeshInstance3D.new(); mi.mesh = mesh["%02d_%d" % [k, l]]; mi.material_override = near if l < 2 else far; mi.transform = x; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("sun", l == 2)
 			mi.set_instance_shader_parameter("gi_off", int(offs[i])); mi.set_instance_shader_parameter("kind", k); mi.set_instance_shader_parameter("mit", Vector4(e[7], e[8], m.w, e[9])); mi.set_instance_shader_parameter("grd", Vector4(m.g[0], m.g[1], m.H, e[6])); mi.set_instance_shader_parameter("tint", t)
 			add_child(mi); lod[l].append(mi)
-func _arr(f: FileAccess, n: int, w: int, fmt: int, drop: int) -> Texture2DArray:
+func _arr(files: Array, n: int, w: int, fmt: int, drop: int) -> Texture2DArray:
 	var L: Array[Image] = []; var sz := 0; var a := w
 	while a >= 1: sz += maxi((a + 3) / 4, 1) ** 2 * 16; a >>= 1
 	var cut := 0; a = w
 	for i in drop: cut += ((a + 3) / 4) ** 2 * 16; a >>= 1
-	for i in n: var b := f.get_buffer(sz); L.append(Image.create_from_data(a, a, true, fmt, b.slice(cut) if cut > 0 else b))
+	for nm in files:
+		var f := FileAccess.open_compressed("res://world/fronts_%s.blk" % nm, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		for i in n / files.size(): var b := f.get_buffer(sz); L.append(Image.create_from_data(a, a, true, fmt, b.slice(cut) if cut > 0 else b))
 	var t := Texture2DArray.new(); t.create_from_images(L); return t
 func textures(drop: int) -> void:
 	if drop == skip: return
-	skip = drop; var f := FileAccess.open_compressed("res://world/fronts.tex", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	near.set_shader_parameter("alb", _arr(f, LA, 1024, Image.FORMAT_DXT5, drop)); near.set_shader_parameter("nrm", _arr(f, LA, 512, Image.FORMAT_RGTC_RG, drop)); far.set_shader_parameter("b0", _arr(f, kinds, 1024, Image.FORMAT_DXT5, drop)); var b1 := _arr(f, kinds, 1024, Image.FORMAT_DXT5, drop); far.set_shader_parameter("b1", b1); near.set_shader_parameter("b1", b1)
+	skip = drop
+	near.set_shader_parameter("alb", _arr(["a0", "a1"], LA, 1024, Image.FORMAT_DXT5, drop)); near.set_shader_parameter("nrm", _arr(["n"], LA, 512, Image.FORMAT_RGTC_RG, drop)); far.set_shader_parameter("b0", _arr(["b0"], kinds, 1024, Image.FORMAT_DXT5, drop)); var b1 := _arr(["b1"], kinds, 1024, Image.FORMAT_DXT5, drop); far.set_shader_parameter("b1", b1); near.set_shader_parameter("b1", b1)
 ## distance bands for the four levels of detail
 func ranges(d: Array, cast := false) -> void:
 	var a := 0.0

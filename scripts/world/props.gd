@@ -9,6 +9,8 @@ const CODE := ["lamp1", "lamp2", "lamp3", "tl_arm", "tl_pole", "grate", "spire",
 const SCAN := ["bench", "hydrant", "ubox1", "ubox2", "bin", "planter", "cafe"]
 const CELL := 220.0
 const PALETTE := [Color(0.80, 0.80, 0.79), Color(0.045, 0.045, 0.05), Color(0.30, 0.31, 0.33), Color(0.52, 0.53, 0.55), Color(0.34, 0.02, 0.02), Color(0.03, 0.07, 0.19), Color(0.13, 0.17, 0.20), Color(0.36, 0.31, 0.24), Color(0.05, 0.13, 0.09), Color(0.62, 0.60, 0.54), Color(0.02, 0.17, 0.30), Color(0.48, 0.20, 0.03)]
+## lamps of the traffic cars: half distance, height, half width, half height; front then back
+const LAMPS := {"sedan10": [0.59, 0.66, 0.13, 0.08, 0.55, 0.84, 0.12, 0.12], "hatch": [0.58, 0.71, 0.19, 0.09, 0.6, 0.86, 0.11, 0.13], "suv": [0.57, 0.775, 0.11, 0.06, 0.62, 1.0, 0.06, 0.17], "compact95": [0.53, 0.63, 0.15, 0.05, 0.57, 1.09, 0.05, 0.14], "sedan80": [0.58, 0.7, 0.17, 0.06, 0.655, 0.675, 0.11, 0.06], "taxi": [0.675, 0.93, 0.16, 0.085, 0.79, 0.82, 0.05, 0.13], "police": [0.57, 0.66, 0.17, 0.07, 0.75, 0.675, 0.11, 0.07], "boxtruck": [0.92, 0.74, 0.1, 0.09, 0.815, 0.65, 0.16, 0.04], "boxpickup": [0.52, 0.85, 0.14, 0.065, 0.75, 0.55, 0.14, 0.045], "pickup": [0.56, 0.84, 0.09, 0.07, 0.71, 0.82, 0.035, 0.12], "sedan83": [0.57, 0.625, 0.14, 0.05, 0.575, 0.625, 0.18, 0.045], "bus": [0.79, 0.84, 0.17, 0.08, 0.85, 1.19, 0.08, 0.13], "suvhd": [0.66, 0.96, 0.12, 0.05, 0.66, 1.03, 0.17, 0.055], "van": [0.72, 1.125, 0.13, 0.06, 0.825, 1.07, 0.06, 0.1], "wagon": [0.59, 0.7, 0.13, 0.065, 0.67, 0.7, 0.06, 0.09], "sedan86": [0.6, 0.675, 0.12, 0.06, 0.57, 0.73, 0.2, 0.05], "ambulance": [0.67, 1.02, 0.12, 0.06, 0.78, 0.95, 0.07, 0.085], "pickup2": [0.52, 0.825, 0.13, 0.07, 0.73, 0.84, 0.05, 0.12]}
 static var tmeta := {}
 static var tmesh := {}
 static var tmat := {}; static var car_lod := 1.0; static var tfar := {}; static var car_far := 60.0
@@ -28,6 +30,7 @@ static func load_traffic(id: String) -> void:
 	var wp := PackedVector3Array()
 	for k in ["FL", "FR", "RL", "RR"]: var w: Array = meta.wheels[k]; wp.append(Vector3(w[0], w[2], -w[1]))
 	m.set_shader_parameter("wheel_pos", wp); m.set_shader_parameter("radius", meta.radius); m.set_shader_parameter("zmm", Vector2(-meta.size[1] * 0.5, meta.size[1] * 0.5)); tmat[id] = m
+	var lp: Array = LAMPS[id]; m.set_shader_parameter("lampf", Vector4(lp[0], lp[1], lp[2], lp[3])); m.set_shader_parameter("lampr", Vector4(lp[4], lp[5], lp[6], lp[7]))
 	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.albedo_texture = load("res://assets/cars/shadow/t_%s.png" % id); sm.albedo_color = Color(0, 0, 0, 0.9); sm.render_priority = -1; tmat[id + "_s"] = sm
 static func make_car(id: String, col: Color, blob := true) -> MeshInstance3D:
 	load_traffic(id); var mi := MeshInstance3D.new(); mi.layers = 4; mi.mesh = tmesh[id]; mi.material_override = tmat[id]; mi.set_instance_shader_parameter("tint", col); mi.lod_bias = car_lod
@@ -87,6 +90,11 @@ func _decor() -> void:
 		for j in L[i].size(): mm.set_instance_transform(j, L[i][j])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "ad_%d" % i; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
+## what hangs and stands inside the mountain: fans, trays, signals, emergency stations
+func _tunnel() -> void:
+	prop_mat.set_shader_parameter("tun_tex", load("res://assets/tex/tunnel.png")); var P: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/tunnel.json"))
+	for i in P.size():
+		var mi := MeshInstance3D.new(); mi.mesh = load("res://world/props/tunkit%d_0.res" % i); mi.material_override = prop_mat; mi.position = Vector3(P[i][0], P[i][1], P[i][2]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 330.0; mi.name = "tunkit%d" % i; add_child(mi)
 func build(city: Node3D) -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/instances.json")); _decor()
 	var gm: Texture2D = load("res://assets/tex/groundmap.png")
@@ -105,6 +113,7 @@ func build(city: Node3D) -> void:
 	for t in CODE:
 		if t == "cable": _cables(data.inst.get(t, [])); continue
 		_batch(t, data.inst.get(t, []), load("res://world/props/%s_0.res" % t), load("res://world/props/%s_1.res" % t), prop_mat, 60.0, {"grate": 70.0, "spire": 3000.0, "lamp1": 420.0, "lamp2": 700.0, "tl_arm": 330.0}.get(t, 260.0), t != "grate")
+	_tunnel()
 	for t in SCAN:
 		var s: Node = load("res://assets/props/%s.glb" % t).instantiate(); var mi: MeshInstance3D = s.find_children("*", "MeshInstance3D", true, false)[0]; var mesh := mi.mesh
 		for i in mesh.get_surface_count():

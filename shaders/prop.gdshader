@@ -4,6 +4,7 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 global uniform float sig_time;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 uniform sampler2D screen_tex : source_color, filter_linear_mipmap;
+uniform sampler2D tun_tex : source_color, filter_linear_mipmap_anisotropic, hint_default_black;
 varying vec3 wp; varying flat vec4 cst; varying flat int kind;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; cst = INSTANCE_CUSTOM; kind = int(UV2.y + 0.5); if (kind == 8) { VERTEX.y += 0.0; } }
 void fragment() {
@@ -23,8 +24,10 @@ void fragment() {
 	else if (kind == 9) { float x = UV.x * 3.0 - TIME * 0.0; float a = fract(x - abs(UV.y - 0.5) * 0.9); float lit = step(0.5, a); float run = 0.45 + 0.75 * step(fract(TIME * 1.2), 1.0) * smoothstep(0.0, 1.0, fract(UV.x - TIME * 1.1)); c = mix(vec3(0.015), vec3(1.0, 0.03, 0.02), lit); em = c * lit * run * mix(1.6, 0.7, night); }
 	else if (kind == 10) em = vec3(0.02, 0.45, 1.0) * (2.2 + 1.8 * sin(TIME * 4.0 + wp.y * 2.0));
 	else if (kind == 11) { vec3 t = texture(screen_tex, vec2(UV.x, 1.0 - UV.y)).rgb; c = t * 0.2; em = t * mix(1.5, 0.7, night); r = 0.3; }
+	else if (kind == 12) em = c * 7.0;
+	else if (kind >= 13) { vec3 t = texture(tun_tex, UV).rgb; c = t * (kind == 14 ? 0.85 : 0.25); em = t * (kind == 13 ? 0.95 : (kind == 15 ? 5.0 : 0.0)); }   // tunnel: lit boxes, painted steel, lane signals
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = metal; SPECULAR = 0.5;
-	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); v_sun = sun_static(wp, wn);
+	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); float tn = in_tunnel(wp); if (tn > 0.01) RADIANCE = vec4(gi_cube(wp, (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz) * 0.8, tn); v_sun = sun_static(wp, wn);
 }
 
 #include "light.gdshaderinc"

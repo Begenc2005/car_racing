@@ -40,14 +40,15 @@ void fragment() {
 		c *= mix(0.80, 1.0, smoothstep(0.0, 0.55, ao));
 		if (L == 21.0) { vec3 g2 = texture(noise_tex, wpos.xz * 0.071).rgb; vec3 g3 = texture(alb, vec3(muv.yx * 0.37 + 0.21, L)).rgb; float stripe = smoothstep(-0.25, 0.25, sin((wpos.x * 0.8 + wpos.z * 0.6) * 1.35)); c = mix(c, g3, 0.4) * mix(vec3(0.78, 0.70, 0.52), vec3(0.50, 0.62, 0.42), smoothstep(0.25, 0.7, m.b)) * mix(0.72, 1.12, g2.g) * mix(0.90, 1.06, stripe) * vec3(0.60, 0.62, 0.55); }
 		float up = smoothstep(0.55, 0.9, ny);
-		float wet = wetness * (0.35 + 0.65 * up);
-		float pud = wetness * up * smoothstep(0.52, 0.70, m.g);
+		float wt = wetness * (1.0 - 0.9 * in_tunnel(wpos)); float wet = wt * (0.35 + 0.65 * up);
+		float pud = wt * up * smoothstep(0.52, 0.70, m.g);
 		ALBEDO = c * (1.0 - 0.45 * wet);
 		NORMAL_MAP = vec3(texture(nrm, vec3(muv, L)).rg + nj.xy * 0.35, 1.0);
 		NORMAL_MAP_DEPTH = mix(1.0, 0.25, pud);
 		ROUGHNESS = mix(mix(o.g, o.g * 0.45, wet), 0.06, pud);
 		METALLIC = o.b; SPECULAR = 0.45;
-		v_sun = sun_static(wpos, gn); IRRADIANCE = vec4(gi * mix(0.55, 1.0, min(o.r, 1.0)), 1.0); RADIANCE = vec4(gi * 0.7, 0.75 - 0.6 * wet); if (L == 21.0) { SPECULAR = 0.04; RADIANCE = vec4(gi * 0.15, 0.95); }
+		v_sun = sun_static(wpos, gn); IRRADIANCE = vec4(gi * mix(0.55, 1.0, min(o.r, 1.0)), 1.0); RADIANCE = vec4(gi * 0.7, max(0.75 - 0.6 * wet, in_tunnel(wpos))); if (L == 21.0) { SPECULAR = 0.04; RADIANCE = vec4(gi * 0.15, 0.95); }
+		if (ny > 0.72) EMISSION = ALBEDO * headbeam(wpos);
 	}
 }
 

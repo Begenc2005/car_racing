@@ -27,7 +27,7 @@ Blue Bicycle by [b]Salman Ramezani[/b] · Digital Billboard by [b]Seatla Morake[
 Models were found through BlenderKit, Poly Haven, the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.
 
 [b]MATERIALS, HDR SKIES AND SCANNED PROPS[/b]
-Poly Haven (CC0) · ambientCG (CC0)
+Poly Haven (CC0): textures, night sky "Kloppenheim 07 Pure Sky" and other skies · ambientCG (CC0)
 
 [b]STREETS OF THE OLD TOWN[/b]
 House fronts, doors, shop windows and street details: "Amazon Lumberyard Bistro" by [b]Amazon Lumberyard[/b], Open Research Content Archive (ORCA), 2017 (CC BY 4.0). Cut into modules, simplified and relit for this game.

@@ -11,6 +11,16 @@ global uniform sampler2D sun_map : filter_nearest, repeat_disable;
 global uniform mat4 sun_mat;
 global uniform vec4 sun_par;    // on, depth bias, normal offset, texel size
 varying float v_sun;
+global uniform vec4 head_p; global uniform vec4 head_d;   // the player's head lamps: point between them and strength, direction of travel
+/// dipped beam on the ground: two soft fans with a sharp upper edge that climbs towards the kerb
+vec3 headbeam(vec3 wp) {
+	if (head_p.w < 0.01) return vec3(0.0);
+	vec3 d = wp - head_p.xyz; float x = dot(d, head_d.xyz); if (x < 0.5 || x > 75.0) return vec3(0.0);
+	float z = dot(d.xz, vec2(-head_d.z, head_d.x)); float v = d.y / x - 0.020 * smoothstep(0.02, 0.16, z / x); float cut = 1.0 - smoothstep(-0.030, -0.004, v); float w = 1.0 + x * 0.30;
+	float a = exp(-pow((z - 0.62) / w, 2.0) * 1.5) + exp(-pow((z + 0.62) / w, 2.0) * 1.5); float hot = 1.0 + 0.9 * exp(-pow(z / (0.5 + x * 0.075), 2.0));
+	return vec3(3.4, 3.55, 3.7) * (head_p.w * cut * smoothstep(0.6, 6.5, x) * a * hot / (1.0 + x * x * 0.0024));
+}
+float in_tunnel(vec3 p) { return step(p.z, -903.0) * step(p.y, 53.0) * smoothstep(-240.0, -230.0, p.x) * (1.0 - smoothstep(248.0, 258.0, p.x)); }   // no sky to mirror in there
 vec3 gi_vertex(int off, int id) { int i = off + id; return texelFetch(gi_vert, ivec2(i % 2048, i / 2048), 0).rgb * gi_gain; }
 vec3 gi_ground_at(vec3 wp) { return texture(gi_ground, wp.xz / 2200.0 + 0.5).rgb * gi_gain; }
 vec3 gi_ground_lod(vec3 wp, float l) { return textureLod(gi_ground, wp.xz / 2200.0 + 0.5, l).rgb * gi_gain; }

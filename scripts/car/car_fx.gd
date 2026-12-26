@@ -1,14 +1,14 @@
 class_name CarFX
 extends Node3D
 ## Tyre smoke, skid marks, spray, exhaust jets, sparks, debris, glowing brakes, head lights.
-var v: Vehicle; var skids: Skids; var smoke: Array[GPUParticles3D] = []; var flames: Array[MeshInstance3D] = []; var fmat: ShaderMaterial; var fpow := 0.0; var spark: GPUParticles3D; var spot: SpotLight3D; var pool: MeshInstance3D; var flight: OmniLight3D; var player := false; var night := 0.0; var wet := 0.0; var key := 0; var tail_l: OmniLight3D; var popn := 0; var popc := 0.0; var popf := 0.0; var thr := 0.0; var hot := 0.0
+var v: Vehicle; var skids: Skids; var smoke: Array[GPUParticles3D] = []; var flames: Array[MeshInstance3D] = []; var fmat: ShaderMaterial; var fpow := 0.0; var spark: GPUParticles3D; var spot: SpotLight3D; var glow: LampGlow; var dark := 0.0; var flight: OmniLight3D; var player := false; var night := 0.0; var wet := 0.0; var key := 0; var tail_l: OmniLight3D; var popn := 0; var popc := 0.0; var popf := 0.0; var thr := 0.0; var hot := 0.0
 const NCOL := [[Color(1, 1, 1), Color(1, 1, 1)], [Color(0.85, 0.92, 1.0), Color(0.05, 0.25, 1.0)], [Color(0.9, 1.0, 1.0), Color(0.0, 0.8, 0.9)], [Color(1.0, 0.9, 1.0), Color(0.75, 0.05, 1.0)]]
 static var _sm: ParticleProcessMaterial; static var _smm: QuadMesh; static var _spm: Mesh; static var _chm: Mesh; static var _flm: ArrayMesh
 static func smoke_res() -> void:
 	if _sm: return
-	_sm = ParticleProcessMaterial.new(); _sm.direction = Vector3(0, 1, 0); _sm.spread = 35.0; _sm.initial_velocity_min = 0.5; _sm.initial_velocity_max = 1.8; _sm.gravity = Vector3(0, 0.5, 0); _sm.damping_min = 0.8; _sm.damping_max = 1.6; _sm.angle_min = -180; _sm.angle_max = 180; _sm.angular_velocity_min = -40; _sm.angular_velocity_max = 40; _sm.scale_min = 0.8; _sm.scale_max = 1.5; _sm.anim_offset_min = 0.0; _sm.anim_offset_max = 1.0; _sm.inherit_velocity_ratio = 0.12; _sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; _sm.emission_sphere_radius = 0.12
+	_sm = ParticleProcessMaterial.new(); _sm.direction = Vector3(0, 1, 0); _sm.spread = 35.0; _sm.initial_velocity_min = 0.5; _sm.initial_velocity_max = 1.8; _sm.gravity = Vector3(0, 0.5, 0); _sm.damping_min = 0.8; _sm.damping_max = 1.6; _sm.angle_min = -180; _sm.angle_max = 180; _sm.angular_velocity_min = -40; _sm.angular_velocity_max = 40; _sm.scale_min = 0.9; _sm.scale_max = 1.7; _sm.anim_offset_min = 0.0; _sm.anim_offset_max = 1.0; _sm.inherit_velocity_ratio = 0.12; _sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; _sm.emission_sphere_radius = 0.12
 	var c := CurveTexture.new(); var cv := Curve.new(); cv.add_point(Vector2(0, 0.25)); cv.add_point(Vector2(0.3, 0.62)); cv.add_point(Vector2(1, 1)); c.curve = cv; _sm.scale_curve = c
-	var g := GradientTexture1D.new(); var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 0.0)); gr.set_color(1, Color(1, 1, 1, 0.0)); gr.add_point(0.08, Color(1, 1, 1, 0.42)); gr.add_point(0.45, Color(1, 1, 1, 0.2)); g.gradient = gr; _sm.color_ramp = g
+	var g := GradientTexture1D.new(); var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 0.0)); gr.set_color(1, Color(1, 1, 1, 0.0)); gr.add_point(0.08, Color(1, 1, 1, 0.30)); gr.add_point(0.45, Color(1, 1, 1, 0.17)); g.gradient = gr; _sm.color_ramp = g
 	_smm = QuadMesh.new(); _smm.size = Vector2(2.6, 2.6); var m := ShaderMaterial.new(); m.shader = load("res://shaders/smoke.gdshader"); m.set_shader_parameter("tex", load("res://assets/fx/smoke6.png")); _smm.material = m
 	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spark.gdshader"); qm.material = sm; _spm = qm
 	var bm := BoxMesh.new(); bm.size = Vector3(1, 1, 1); _chm = bm
@@ -25,7 +25,7 @@ func _burst(n: int, life: float, mesh: Mesh, expl: float) -> Array:
 func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
 	v = car; skids = sk; player = is_player; key = k * 8; smoke_res()
 	for i in 2:
-		var p := GPUParticles3D.new(); p.process_material = _sm; p.draw_pass_1 = _smm; p.amount = ([26, 34, 44, 60, 44][clampi(int(Game.s.preset), 0, 4)] if player else 14); p.lifetime = 1.9 if player else 1.3; p.local_coords = false; p.emitting = false; p.visibility_aabb = AABB(Vector3(-25, -3, -25), Vector3(50, 14, 50)); p.interpolate = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.add_child(p); p.position = v._wp[2 + i] - Vector3(0, v._r[2] * 0.7, 0); smoke.append(p)
+		var p := GPUParticles3D.new(); p.process_material = _sm; p.draw_pass_1 = _smm; p.amount = ([52, 60, 76, 96, 76][clampi(int(Game.s.preset), 0, 4)] if player else 26); p.lifetime = 1.9 if player else 1.3; p.local_coords = false; p.emitting = false; p.visibility_aabb = AABB(Vector3(-25, -3, -25), Vector3(50, 14, 50)); p.interpolate = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.add_child(p); p.position = v._wp[2 + i] - Vector3(0, v._r[2] * 0.7, 0); smoke.append(p)
 	fmat = ShaderMaterial.new(); fmat.shader = load("res://shaders/flame.gdshader"); fmat.set_shader_parameter("noise_tex", load("res://assets/tex/noise.png")); var L: float = v.vis.meta.size[1] * 0.5
 	var ex: Array = v.vis.meta.get("ex", [0.42, 0.36, L - 0.06])
 	for i in 2:
@@ -39,7 +39,7 @@ func setup(car: Vehicle, sk: Skids, is_player: bool, k: int) -> CarFX:
 	if player:
 		spot = SpotLight3D.new(); spot.spot_range = 75.0; spot.spot_angle = 34.0; spot.spot_attenuation = 0.8; spot.spot_angle_attenuation = 0.9; spot.light_color = Color(0.92, 0.96, 1.0); spot.light_energy = 0.0; spot.light_specular = 0.6; spot.shadow_enabled = int(Game.g("lights")) > 2; spot.light_volumetric_fog_energy = 1.8; v.add_child(spot); spot.position = Vector3(0, 0.72, -L + 0.1); spot.rotation.x = deg_to_rad(-4.5)
 		flight = OmniLight3D.new(); flight.omni_range = 7.0; flight.light_specular = 0.4; flight.light_energy = 0.0; v.add_child(flight); flight.position = Vector3(0, 0.6, L + 0.8)
-	pool = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9, 17); pool.mesh = pm; pool.material_override = pool_mat(); pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.add_child(pool); pool.position = Vector3(0, 0.06, -L - 8.0); pool.visible = false
+	var lh: Array = v.vis.meta.get("lh", [0.7, 0.6, -L]); var lt: Array = v.vis.meta.get("lt", [0.7, 0.8, L]); glow = LampGlow.make(v, Vector3(lh[0], lh[1], lh[2] - 0.12), Vector3(lt[0], lt[1], lt[2] + 0.10))
 	lampl = OmniLight3D.new(); lampl.omni_range = 7.5; lampl.omni_attenuation = 0.6; lampl.light_color = Color(1.0, 0.70, 0.42); lampl.light_cull_mask = 2; lampl.light_energy = 0.0; lampl.light_size = 0.25; add_child(lampl); lampl.visible = false
 	if _gm == null: _gm = (load("res://assets/tex/groundmap.png") as Texture2D).get_image(); if _gm and _gm.is_compressed(): _gm.decompress()
 	v.hit.connect(_on_hit); v.shifted.connect(func(u): if u and v.spec.idle > 0.0 and v.throttle > 0.8 and v.nitro_on == 0 and randf() < 0.75: popf = randf_range(0.6, 1.0))
@@ -49,14 +49,22 @@ var in_tun := false; var lampl: OmniLight3D; static var _gm: Image; var lk := 0.
 static func lamp(p: Vector3) -> float:
 	if _gm == null or _gm.is_empty(): return 0.0
 	var w := _gm.get_width(); var h := _gm.get_height(); var c := _gm.get_pixel(clampi(int((p.x / 2200.0 + 0.5) * w), 0, w - 1), clampi(int((p.z / 2200.0 + 0.5) * h), 0, h - 1)); return c.g * c.g * 2.0 * exp(-maxf(p.y - (c.r * 80.0 - 10.0) - 1.0, 0.0) * 0.13)
-static var _pm: StandardMaterial3D
-static func pool_mat() -> StandardMaterial3D:
-	if _pm: return _pm
-	_pm = StandardMaterial3D.new(); _pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _pm.albedo_texture = load("res://assets/fx/pool.png"); _pm.albedo_color = Color(0.20, 0.19, 0.16); _pm.disable_receive_shadows = true; _pm.render_priority = 1; return _pm
+const HEAD := 1.0
+func _v4(a: Vector3) -> Vector4: return Vector4(a.x, a.y, a.z, 0.0)
+func _exit_tree() -> void: if player: RenderingServer.global_shader_parameter_set("head_p", Vector4.ZERO)
+var dns := [0.2, 0.2]; var spr: GPUParticles3D; var sprm: ShaderMaterial; static var _sprd: ShaderMaterial; static var _cam_v := Vector3.ZERO
+func _spray() -> void:
+	if _sprd == null: _sprd = ShaderMaterial.new(); _sprd.shader = load("res://shaders/spray.gdshader"); _sprd.set_shader_parameter("tex", load("res://assets/fx/spray.png"))
+	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); qm.material = _sprd; sprm = ShaderMaterial.new(); sprm.shader = load("res://shaders/spray_p.gdshader")
+	sprm.set_shader_parameter("whl", Vector3(absf(v._wp[2].x), v._wp[0].z, v._wp[2].z)); spr = GPUParticles3D.new(); spr.process_material = sprm; spr.draw_pass_1 = qm
+	spr.amount = [128, 150, 180, 220, 180][clampi(int(Game.s.preset), 0, 4)] if player else [48, 56, 70, 90, 70][clampi(int(Game.s.preset), 0, 4)]; spr.lifetime = 1.0; spr.local_coords = false; spr.emitting = false; spr.interpolate = false; spr.fixed_fps = 0
+	spr.visibility_aabb = AABB(Vector3(-14, -3, -6), Vector3(28, 10, 44)); spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.add_child(spr)
 func set_env(n: float, w: float) -> void:
+	if w > 0.5 and spr == null: _spray()
+	if player and n <= 0.2: RenderingServer.global_shader_parameter_set("head_p", Vector4.ZERO)
 	night = n; wet = w; v.set_wet(w)
 	if spot: spot.light_energy = 5.5 * smoothstep(0.2, 0.8, n); spot.visible = n > 0.2
-	pool.visible = n > 0.5 and not player; lampl.visible = n > 0.3
+	dark = LampGlow.dark(n, w); lampl.visible = n > 0.3
 func _on_hit(s: float, p: Vector3, _o: Node) -> void:
 	Prof.mark("hit%d" % int(s))
 	if s > 3.5:
@@ -77,9 +85,12 @@ func _phys(_dt: float) -> void:
 		if v.contact[w]:
 			s = clampf((v.slip[w] - 1.35) * 0.55, 0.0, 1.0) * clampf(vl / 6.0 + v.slip_long[w] * 0.3, 0.0, 1.0)
 			if v.drift: s = maxf(s, 0.75)
-		if wet > 0.5: smoke[i].emitting = v.contact[w] and vl > 14.0; smoke[i].amount_ratio = clampf(vl / 70.0, 0.15, 0.7); s *= 0.25
-		else: smoke[i].emitting = s > 0.12; smoke[i].amount_ratio = clampf(s, 0.15, 1.0)
+		if wet > 0.5: smoke[i].emitting = s > 0.6; smoke[i].amount_ratio = 0.6; smoke[i].set_instance_shader_parameter("dn", 0.25); s *= 0.25
+		else: smoke[i].emitting = s > 0.12; smoke[i].amount_ratio = 0.7 + 0.3 * clampf(s, 0.0, 1.0); dns[i] = move_toward(dns[i], clampf(s * 1.1, 0.12, 1.0), _dt * 2.5); smoke[i].set_instance_shader_parameter("dn", dns[i])
 		if skids: skids.mark(key + w, v.cpoint[w], v.cnormal[w], 0.27, s * 0.8 if v.contact[w] else 0.0)
+	if spr:
+		var sv := v.linear_velocity.length(); var gr: bool = v.contact[2] or v.contact[3]; spr.emitting = gr and sv > 6.0 and not in_tun
+		if spr.emitting: spr.amount_ratio = clampf(sv / 45.0, 0.25, 1.0); sprm.set_shader_parameter("pw", smoothstep(6.0, 52.0, sv)); sprm.set_shader_parameter("base_v", v.linear_velocity)
 	if scrape:
 		var on := v.scr_v > 5.0; scrape.emitting = on
 		if on: scrape.global_position = v.scr_p; scrape.amount_ratio = clampf(v.scr_v / 45.0, 0.12, 1.0); scm.set_shader_parameter("dir", v.scr_d * 0.9 + v.scr_n * 0.35 + Vector3.UP * 0.25); scm.set_shader_parameter("base_v", v.linear_velocity * 0.35); scm.set_shader_parameter("floor_y", v.global_position.y)
@@ -109,6 +120,14 @@ func _frame(dt: float) -> void:
 		fmat.set_shader_parameter("power", popf); fmat.set_shader_parameter("core", Color(1.0, 0.92, 0.75)); fmat.set_shader_parameter("edge", Color(1.0, 0.34, 0.06)); fmat.set_shader_parameter("len", 0.16 + 0.30 * popf); fmat.set_shader_parameter("rad", 0.085 + 0.03 * popf)
 		if flight: flight.light_color = Color(1.0, 0.55, 0.2); flight.light_energy = popf * 1.3
 	elif flight: flight.light_energy = 0.0
-	if player: v.vis.heat = v.btemp
+	if player:
+		v.vis.heat = v.btemp
+		if night > 0.2:
+			var fx := v.global_transform; var fw := -fx.basis.z; RenderingServer.global_shader_parameter_set("head_p", Vector4(0, 0, 0, HEAD * smoothstep(0.2, 0.8, night)) + _v4(fx * Vector3(0, 0.66, 0.15 - float(v.vis.meta.size[1]) * 0.5))); RenderingServer.global_shader_parameter_set("head_d", _v4(fw))
 	for p in smoke: p.set_instance_shader_parameter("gy", v.global_position.y)
-	v.vis.set_lights(night > 0.2, 1.0 if (v.in_brake > 0.1 and not v.rev and v.enabled) else 0.0, v.rev and v.in_brake > 0.1, 0)
+	if player: _cam_v = v.linear_velocity
+	if spr:
+		var gx := v.get_global_transform_interpolated(); var bl := v.in_brake > 0.1 and not v.rev and v.enabled
+		spr.set_instance_shader_parameter("gy", gx.origin.y); spr.set_instance_shader_parameter("cv", _cam_v); spr.set_instance_shader_parameter("tl", _v4(gx * Vector3(0, 0.72, float(v.vis.meta.size[1]) * 0.5 + 0.1)) + Vector4(0, 0, 0, (0.055 if night > 0.2 else 0.0) + (0.22 if bl else 0.0)))
+	var bk := v.in_brake > 0.1 and not v.rev and v.enabled; glow.power(0.0 if player else dark, dark * (2.8 if bk else 1.0))
+	v.vis.set_lights(night > 0.1, 1.0 if (v.in_brake > 0.1 and not v.rev and v.enabled) else 0.0, v.rev and v.in_brake > 0.1, 0)
