@@ -47,9 +47,13 @@ func _load() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if j is Dictionary and j.has("s"): s.merge(j.s, true); d.merge(j.d, true)
+	if int(d.get("xp", 0)) == 0 and int(d.get("races", 0)) > 0: d.xp = int(d.races) * 700 + stars_total() * 600      # drivers from before levels existed
 func reset_progress() -> void: d = {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": true}; save()
 func car_opts(id: String) -> Dictionary:
 	var c: Dictionary = d.cars.get(id, {}); var L: Dictionary = CarLibrary.CARS[id]; var o := {"id": id, "up": c.get("up", [0, 0, 0, 0]), "paint": Color(c.paint) if c.has("paint") else L.paint, "finish": int(c.get("finish", L.finish)), "rims": Color(c.rims) if c.has("rims") else Color(0.62, 0.63, 0.65)}; return o
+## driver level and the share of the way to the next one
+func level() -> Array:
+	var x := float(d.get("xp", 0)); var l := int(sqrt(x / 1200.0)); return [l + 1, clampf((x - 1200.0 * l * l) / (1200.0 * (2 * l + 1)), 0.0, 1.0)]
 func stars_total() -> int:
 	var n := 0
 	for k in d.stars: n += int(d.stars[k])

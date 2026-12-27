@@ -3,11 +3,19 @@ extends Node3D
 ## Time-of-day and weather presets: HDR sky, sun, fog, exposure and global shader state.
 const P := {
 	"day": {"sky": "day", "az": 214.3, "el": 48.0, "sun": Color(1.0, 0.955, 0.88), "e": 3.1, "sky_e": 1.0, "amb": 1.0, "fog": Color(0.60, 0.70, 0.82), "fd": 0.00016, "exp": 0.94, "night": 0.0, "rot": 0.0},
-	"golden": {"sky": "golden", "az": 218.5, "el": 11.0, "sun": Color(1.0, 0.74, 0.50), "e": 2.7, "sky_e": 0.78, "amb": 1.15, "fog": Color(0.80, 0.64, 0.52), "fd": 0.00032, "exp": 1.44, "night": 0.0, "rot": 0.0},
+	"golden": {"sky": "golden", "az": 218.5, "el": 11.0, "sun": Color(1.0, 0.74, 0.50), "e": 2.7, "sky_e": 0.78, "amb": 1.15, "fog": Color(0.80, 0.64, 0.52), "fd": 0.00032, "exp": 1.86, "night": 0.0, "rot": 0.0},
 	"overcast": {"sky": "overcast", "az": 212.5, "el": 42.0, "sun": Color(0.9, 0.95, 1.0), "e": 0.55, "sky_e": 0.8, "amb": 1.0, "fog": Color(0.55, 0.60, 0.66), "fd": 0.0011, "exp": 1.48, "night": 0.12, "rot": 0.0},
 	"dusk": {"sky": "dusk", "az": 217.4, "el": 9.0, "sun": Color(1.0, 0.66, 0.56), "e": 0.5, "sky_e": 0.42, "amb": 0.9, "fog": Color(0.34, 0.30, 0.42), "fd": 0.0006, "exp": 2.05, "night": 0.75, "rot": 0.0},
 	"night": {"sky": "night", "az": 130.0, "el": 42.0, "sun": Color(0.55, 0.68, 1.0), "e": 0.16, "sky_e": 1.5, "amb": 3.6, "fog": Color(0.040, 0.050, 0.080), "fd": 0.0009, "exp": 3.1, "night": 1.0, "rot": 0.0},
 }
+## colour timing like on film: a gentle S curve, cool shade against warm light  (shade rgb, light rgb, contrast)
+const GRADE := {"day": [Vector3(-0.014, -0.003, 0.016), Vector3(0.020, 0.004, -0.020), 0.24], "golden": [Vector3(-0.004, -0.002, 0.006), Vector3(0.036, 0.006, -0.040), 0.24], "overcast": [Vector3(-0.012, 0.0, 0.014), Vector3(0.012, 0.004, -0.010), 0.16], "dusk": [Vector3(-0.006, -0.004, 0.016), Vector3(0.026, 0.002, -0.018), 0.16], "night": [Vector3(-0.010, 0.0, 0.016), Vector3(0.018, 0.003, -0.016), 0.14]}
+const WHITE_P := {"day": Color(1.0, 0.988, 0.962), "golden": Color(1.0, 0.952, 0.880), "overcast": Color(0.98, 0.99, 1.0), "dusk": Color(0.98, 0.985, 0.98), "night": Color(0.99, 0.99, 1.0)}
+static func grade(n: String) -> ImageTexture:
+	var g: Array = GRADE.get(n, GRADE.day); var wp: Color = WHITE_P.get(n, Color.WHITE); var im := Image.create_empty(512, 1, false, Image.FORMAT_RGBF)
+	for i in 512:
+		var x := (i + 0.5) / 512.0; var y: float = x + g[2] * x * (1.0 - x) * (2.0 * x - 1.0) * 2.0; var c: Vector3 = Vector3(y, y, y) + g[0] * ((1.0 - x) * (1.0 - x) * x * 4.0) + g[1] * (x * x * (1.0 - x) * 4.0); im.set_pixel(i, 0, Color(clampf(c.x * wp.r, 0.0, 1.0), clampf(c.y * wp.g, 0.0, 1.0), clampf(c.z * wp.b, 0.0, 1.0)))
+	return ImageTexture.create_from_image(im)
 var exp0 := 1.0   # exposure of the preset, before the eye adapts
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
@@ -30,9 +38,8 @@ func apply(name: String, wet := false) -> void:
 	env.sky_rotation = Vector3(0, deg_to_rad(p.rot), 0)
 	var az := deg_to_rad(p.az - p.rot); var el := deg_to_rad(p.el); var d := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	sun.look_at_from_position(d, Vector3.ZERO, Vector3.UP); sun.light_color = p.sun; sun.light_energy = p.e * (0.35 if wet and p.e > 0.3 else 1.0)
-	env.ambient_light_energy = p.amb; env.adjustment_saturation = 1.02 if name == "dusk" else 1.08; exp0 = p.exp * 1.05; env.tonemap_exposure = exp0
-	env.fog_enabled = false; env.tonemap_agx_contrast = 1.62 if name == "overcast" else 1.48
+	env.ambient_light_energy = p.amb; env.adjustment_saturation = 1.02 if name == "dusk" else 1.08; env.adjustment_color_correction = grade(name); exp0 = p.exp * 1.05; env.tonemap_exposure = exp0
+	env.fog_enabled = false; env.tonemap_agx_contrast = {"overcast": 1.62, "day": 1.36, "golden": 1.40}.get(name, 1.48)
 	RenderingServer.global_shader_parameter_set("haze_tex", pano.get_rid()); RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * (1.35 if wet else 1.0), p.sky_e, 0.0045 if p.night < 0.5 else 0.007, knee))
-	var gr := Gradient.new(); var wp: Color = {"day": Color(1.0, 0.985, 0.955), "golden": Color(1.0, 0.942, 0.855), "overcast": Color(0.98, 0.99, 1.0), "dusk": Color(0.97, 0.985, 0.98), "night": Color(0.99, 0.99, 1.0)}[name]; gr.set_color(0, Color(0.0, 0.0, 0.012)); gr.set_color(1, wp); var gt := GradientTexture1D.new(); gt.gradient = gr; gt.width = 256; env.adjustment_color_correction = gt
 	RenderingServer.global_shader_parameter_set("night", p.night); RenderingServer.global_shader_parameter_set("wetness", 1.0 if wet else 0.0); RenderingServer.global_shader_parameter_set("rain_amount", 1.0 if wet else 0.0)
 	RenderingServer.global_shader_parameter_set("sun_color", p.sun * sun.light_energy); RenderingServer.global_shader_parameter_set("sun_dir", d); pass

@@ -27,7 +27,7 @@ Blue Bicycle by [b]Salman Ramezani[/b] · Digital Billboard by [b]Seatla Morake[
 Models were found through BlenderKit, Poly Haven, the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.
 
 [b]MATERIALS, HDR SKIES AND SCANNED PROPS[/b]
-Poly Haven (CC0): textures, skies "Kloppenheim 07 Pure Sky", "Overcast Soil Pure Sky", "Belfast Sunset Pure Sky" and others · ambientCG (CC0)
+Poly Haven (CC0): textures, the workshop gear of the garage, skies "Zwartkops Straight Sunset" (Dimitrios Savva, Jarod Guest), "Kloppenheim 07 Pure Sky", "Overcast Soil Pure Sky", "Belfast Sunset Pure Sky" and others · ambientCG (CC0)
 
 [b]STREETS OF THE OLD TOWN[/b]
 House fronts, doors, shop windows and street details: "Amazon Lumberyard Bistro" by [b]Amazon Lumberyard[/b], Open Research Content Archive (ORCA), 2017 (CC BY 4.0). Cut into modules, simplified and relit for this game.
@@ -44,8 +44,9 @@ Music promoted by www.free-stock-music.com. Creative Commons Attribution, creati
 Engines, exhausts, tyres, crashes, traffic, weather, city and interface: recordings from the [b]Sonniss GDC Game Audio Bundles[/b] (royalty free), among others by Pole Position Production, Coll Anderson, SoundBits, Bluezone and further studios of the bundles. Every engine is played from real on-board recordings that were cut into loops, tuned to the crankshaft and mixed live.
 Further sounds: Freesound.org contributors (CC0)
 
-[b]FONTS[/b]
-Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License) · Barlow — Jeremy Tribby · Anton — Vernon Adams · Montserrat — Julieta Ulanovsky · Playfair Display — Claus Eggers Sørensen · Cinzel — Natanael Gama · Monoton, Righteous — Astigmatic · Lobster — Pablo Impallari (SIL Open Font License) · Syncopate — Astigmatic (Apache License 2.0), used in pictures only
+[b]FONTS AND SYMBOLS[/b]
+Rajdhani — Indian Type Foundry · Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License) · Barlow — Jeremy Tribby · Anton — Vernon Adams · Montserrat — Julieta Ulanovsky · Playfair Display — Claus Eggers Sørensen · Cinzel — Natanael Gama · Monoton, Righteous — Astigmatic · Lobster — Pablo Impallari (SIL Open Font License) · Syncopate — Astigmatic (Apache License 2.0), used in pictures only
+Menu symbols: Material Icons by Google (Apache License 2.0)
 
 [b]ENGINE[/b]
 Godot Engine — © 2014–present Godot Engine contributors, © 2007–2014 Juan Linietsky, Ariel Manzur (MIT licence)

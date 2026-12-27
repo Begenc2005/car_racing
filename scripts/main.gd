@@ -15,7 +15,7 @@ func _ready() -> void:
 	if Bench.wanted() != "": _menu_scene(); mode = "menu"; var b := Bench.new(); b.name = "Bench"; add_child(b); b.run(self, Bench.wanted()); return
 	await ui.fade.to(1.0, 0.35); _menu_scene(); ui.open("splash", [], false); Snd.music("menu"); ui.fade.to(0.0, 0.8)
 func apply_quality() -> void:
-	dyn_scale = 0.0; dyn_up = 0; var q := Game.quality(); world.apply_quality(q); mirror.quality(int(Game.s.preset)); Game.apply_view(get_viewport()); mb.strength = float(Game.s.mb_amt) if int(q.mblur) else 0.0; mb.enabled = int(q.mblur) == 1; mb.samples = [9, 12, 16, 20, 12][int(Game.s.preset)]; RenderingServer.camera_attributes_set_dof_blur_quality([RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_MEDIUM, RenderingServer.DOF_BLUR_QUALITY_HIGH, RenderingServer.DOF_BLUR_QUALITY_MEDIUM][int(Game.s.preset)], false); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON); _studio_env()
+	dyn_scale = 0.0; dyn_up = 0; var q := Game.quality(); world.apply_quality(q); mirror.quality(int(Game.s.preset)); show_room.quality(int(Game.s.preset)); Game.apply_view(get_viewport()); mb.strength = float(Game.s.mb_amt) if int(q.mblur) else 0.0; mb.enabled = int(q.mblur) == 1; mb.samples = [9, 12, 16, 20, 12][int(Game.s.preset)]; RenderingServer.camera_attributes_set_dof_blur_quality([RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_MEDIUM, RenderingServer.DOF_BLUR_QUALITY_HIGH, RenderingServer.DOF_BLUR_QUALITY_MEDIUM][int(Game.s.preset)], false); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON); _studio_env()
 func _studio_env() -> void: if cam and show_room: cam.environment = show_room.env if show_room.visible else null
 func apply_input() -> void:
 	if pin: pin.apply()
@@ -27,19 +27,26 @@ func after_splash() -> void:
 func to_menu(target := "main") -> void:
 	if busy: return
 	busy = true; await ui.fade.to(1.0, 0.22); get_tree().paused = false; if race: _clear_race()
-	_studio(false); if stage == null: _menu_scene()
+	if stage == null or show_room.ready_: _menu_scene()
 	mode = "menu"; Snd.music("menu"); ui.close(); ui.open("main"); if target == "garage": ui.gsel = Game.d.car; ui.open("garage"); _studio(true)
 	busy = false; ui.fade.to(0.0, 0.4)
 func on_screen(n: String) -> void:
+	if show_room.ready_ and mode == "menu":      # all menus live in the garage: the camera walks over, nothing is loaded
+		var v: String = {"garage": {"up": "rear", "paint": "front"}.get(ui.gtab, "garage"), "main": "main"}.get(n, "side"); if show_room.vw != v: show_room.view(v)
+		if n == "main" and show_room.id != Game.d.car: show_room.show_car(Game.d.car, Game.car_opts(Game.d.car))
+		return
 	var g := n == "garage"; if show_room.visible == g: return
 	ui.fade.color.a = 1.0; _studio(g); await get_tree().process_frame; await get_tree().process_frame; ui.fade.to(0.0, 0.45)
 func _studio(on: bool) -> void:
 	world.studio = on; show_room.visible = on; world.visible = not on; if stage: stage.visible = not on
-	if on: show_room.view(""); show_room.cyaw = show_room.yaw - 0.9
-	if on: show_room.probe.update_mode = ReflectionProbe.UPDATE_ALWAYS; get_tree().create_timer(1.2).timeout.connect(func(): show_room.probe.update_mode = ReflectionProbe.UPDATE_ONCE)
+	hs = 0.0; _hall_scale(0.0) if on and show_room.ready_ else get_viewport().set("scaling_3d_scale", float(Game.g("scale")))
+	if on: show_room.bind()
+	else: world.bind_gi()
 	_studio_env()
 func _menu_scene() -> void:
-	mode = "menu"; _studio(false); if stage: stage.queue_free()
+	mode = "menu"; if stage: stage.queue_free(); stage = null
+	if show_room.ready_: mcar = null; cam.v = null; cam.special = ""; rain.emitting = false; show_room.show_car(Game.d.car, Game.car_opts(Game.d.car)); show_room.view("main", true); _studio(true); return
+	_studio(false)
 	stage = Node3D.new(); add_child(stage); stage.process_mode = Node.PROCESS_MODE_PAUSABLE; spot = randi() % SPOTS.size() if OS.get_environment("SPOT") == "" else int(OS.get_environment("SPOT")); var s: Array = SPOTS[spot]; var t := Track.make(s[0]); var f: float = t.n * s[1]; var x := t.xf(f, s[2], 0.0); x.basis = x.basis.rotated(Vector3.UP, s[3]); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; world.set_time(s[4], s[5]); base_exp = world.env.exp0; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); _settle(); world.follow = mcar; world._pp = Vector3(1e9, 0, 0); world.traffic.focus = mcar; world.traffic.racers = []; var ed := {}; for j in t.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
 	world.shadow_region(Rect2(x.origin.x - 260.0, x.origin.z - 260.0, 520.0, 520.0))
 	world.life.start(null); world.traffic.close_lanes([mcar.global_position]); world.traffic.set_route(ed); world.traffic.near = 60.0; world.traffic.populate(10); world.traffic.reset(); rain.emitting = s[5]; rain.visible = s[5]; shot = 0; shot_t = 0.0; cam.v = null
@@ -59,6 +66,7 @@ func _menu_lamp() -> void:
 	var n: float = SkyEnv.P[SPOTS[spot][4]].night; if n < 0.3: return
 	var l := OmniLight3D.new(); l.omni_range = 9.0; l.omni_attenuation = 0.6; l.light_color = Color(1.0, 0.74, 0.48); l.light_cull_mask = 2; l.light_energy = 1.3 * n; mcar.add_child(l); l.position = Vector3(-2.4, 4.4, -2.2)
 func menu_car() -> void:
+	if show_room.ready_ and mode == "menu": show_room.show_car(Game.d.car, Game.car_opts(Game.d.car)); return
 	if stage == null: return
 	var x := mcar.global_transform; mcar.queue_free(); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); world.follow = mcar; world.traffic.focus = mcar
 func quit() -> void: await ui.fade.to(1.0, 0.3); get_tree().quit()
@@ -93,7 +101,7 @@ func _rev(k: String, d: Dictionary) -> void:
 func _finished(r: Dictionary) -> void:
 	fin = true; var e := last_e; var st := Game.grade(e, r) if e.has("id") else _qgrade(e, r); var old := int(Game.d.stars.get(e.get("id", ""), 0)); var pay := int(float(e.reward) * [0.2, 0.45, 0.7, 1.0][st] + maxi(st - old, 0) * float(e.reward) * (0.4 if e.has("id") else 0.0) + r.knock * 250 + r.score * 0.04); pay = int(pay / 10.0) * 10
 	if e.has("id") and st > old: Game.d.stars[e.id] = st
-	Game.d.money = int(Game.d.money) + pay; if float(r.best) > 0.0: var b := float(Game.d.best.get(e.track, 0.0)); if b == 0.0 or r.best < b: Game.d.best[e.track] = r.best
+	Game.d.xp = int(Game.d.get("xp", 0)) + 300 + 350 * int(st) + mini(int(r.score) / 12, 1200); Game.d.money = int(Game.d.money) + pay; if float(r.best) > 0.0: var b := float(Game.d.best.get(e.track, 0.0)); if b == 0.0 or r.best < b: Game.d.best[e.track] = r.best
 	Game.save(); Snd.ui("go", -4.0, 0.8); var me := race; var tw := hud.create_tween(); tw.tween_property(hud, "modulate:a", 0.0, 0.6); await get_tree().create_timer(2.6, true, false, true).timeout
 	if race == me and me != null: ui.open("results", [r, {"stars": st, "money": pay}], false)
 func _qgrade(e: Dictionary, r: Dictionary) -> int: return Game.grade(e, r)
@@ -124,7 +132,8 @@ func _frame(dt: float) -> void:
 	if world == null or cam == null: return
 	var rd := dt / maxf(Engine.time_scale, 0.01); var dof := int(Game.g("dof")) == 1; attrs.dof_blur_near_enabled = false
 	if show_room.visible:
-		mb.strength = 0.0; show_room.side = -0.5; show_room.camera(cam); _dof(cam.global_position.distance_to(show_room.cfocus) + 1.6, 1.0, 0.07, 6.0); attrs.dof_blur_near_enabled = false; rain.visible = false; amb.mute = true; return
+		if show_room.ready_: _hall_scale(rd)
+		mb.strength = 0.0; show_room.camera(cam); _dof(cam.global_position.distance_to(show_room.cfocus) + 3.0, 6.0, 0.012 if show_room.vw != "side" else 0.05, 9.0); attrs.dof_blur_near_enabled = false; rain.visible = false; amb.mute = true; return
 	rain.visible = rain.emitting; amb.mute = false; amb.menu = mode == "menu"; amb.wet = rain.emitting; amb.under = tun_t if mode == "race" else 0.0; amb.cockpit = cam.mode == ChaseCam.M.COCKPIT and mode == "race" and cam.special == ""
 	if mode == "menu" and mcar:
 		var s: Array = SHOTS[shot]; shot_t += rd; if shot_t > s[4]: shot = (shot + 1) % SHOTS.size(); shot_t = 0.0; s = SHOTS[shot]
@@ -172,6 +181,14 @@ func _perf_save() -> void:
 	old.append(line); if old.size() > 40: old = old.slice(old.size() - 40)
 	var f := FileAccess.open(p, FileAccess.WRITE); if f == null: f = FileAccess.open("user://performance.txt", FileAccess.WRITE)
 	if f: f.store_string("\n".join(old) + "\n"); f.close()
+## the garage is a light scene: drawn sharper than the city, as long as the computer keeps up
+var hs := 0.0; var ht := 0.0; var hn := 0
+func _hall_scale(rd: float) -> void:
+	var base := float(Game.g("scale"))
+	if hs <= 0.0: hs = maxf(base, 0.80); ht = -1.5; hn = 0
+	ht += rd; hn += 1 if ht > 0.0 else 0
+	if ht > 2.0 and OS.get_environment("MR_TEST") == "": var f := hn / ht; ht = 0.0; hn = 0; if f < 42.0 and RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) > 18.0: hs = maxf(hs - 0.08, minf(base, 0.56))
+	if absf(get_viewport().scaling_3d_scale - hs) > 0.004: get_viewport().scaling_3d_scale = hs
 ## keep the frame rate up by trading internal resolution, in small, rare steps
 func _dynres(rd: float) -> void:
 	if int(Game.s.dyn) == 0 or OS.get_environment("MR_TEST") != "": return

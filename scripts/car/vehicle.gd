@@ -317,20 +317,22 @@ func _surf(i: int) -> float:
 		"walk": return 0.95 - 0.2 * _wet
 		"grass": return 0.62 - 0.12 * _wet
 	return 1.0
-var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0; var _lim := 0.0; var _hp := Vector3.ZERO; var _hn := Vector3.ZERO; var _hs := 0.0
+var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0; var _hold := 0.0; var _lim := 0.0; var _hp := Vector3.ZERO; var _hn := Vector3.ZERO; var _hs := 0.0
 func set_wet(v: float) -> void: _wet = v
 
 func _auto_shift(tr: float, thr: float) -> void:
-	_since += get_physics_process_delta_time()
+	var dt := get_physics_process_delta_time(); _since += dt; _hold = 1.4 if in_brake > 0.35 else maxf(_hold - dt, 0.0)      # keep the gear for the way out of the corner
 	if rev or shift_t > 0.0 or grounded < 2 or _since < 0.35: return
 	var g: Array = spec.gears; var red: float = spec.red
-	var upr := red * lerpf(0.62, 0.955, throttle); var ds := red * lerpf(0.26, 0.56, throttle)
+	var upr := red * (0.955 if _hold > 0.0 else lerpf(0.62, 0.955, throttle)); var ds := red * lerpf(0.26, 0.56, throttle)
 	var lim := red * lerpf(0.62, 0.80, throttle)
 	if tr > upr and gear < g.size() and slip_long[2] < 2.5 and absf(speed / _r[2] * ratio()) * 9.549 > upr * 0.62: _shift(gear + 1)      # not on wheels that only spin
 	elif gear > 1 and tr < ds and tr * g[gear - 2] / g[gear - 1] < lim:
 		var n := gear - 1
 		while throttle > 0.7 and n > 1 and tr * g[n - 2] / g[gear - 1] < lim * 0.9: n -= 1      # kick-down: straight into the right gear
 		_shift(n)
+	elif gear > 1 and in_brake > 0.35 and speed > 5.0:      # braking: down through the box, each gear with a blip, ready for the way out
+		if tr * g[gear - 2] / g[gear - 1] < red * 0.80: _shift(gear - 1)
 func shift(d: int) -> void:
 	if shift_t > 0.0: return
 	if d > 0:

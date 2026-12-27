@@ -70,18 +70,25 @@ func _in(c: Control, dx := -60.0, d := 0.0) -> Control:
 	return c
 func add(c: Control, x: float, y: float, w := 0.0, h := 0.0) -> Control: scr.add_child(c); return Kit.place(c, x, y, w, h)
 func _shade(l := 0.8, r := 0.0) -> void:
-	var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.01, 0.014, 0.022, l)); gr.set_color(1, Color(0.01, 0.014, 0.022, r)); gr.add_point(0.55, Color(0.01, 0.014, 0.022, lerpf(l, r, 0.8))); g.gradient = gr; g.fill_from = Vector2(0, 0); g.fill_to = Vector2(1, 0); var t := TextureRect.new(); t.texture = g; t.set_anchors_preset(Control.PRESET_FULL_RECT); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; scr.add_child(t); scr.move_child(t, 0)
-func _head(t: String, wallet := true) -> void:
-	var l := Kit.shadow(Kit.label(Loc.upper(t), 52, Kit.TX, Kit.title())); add(l, 64, 34); _in(l, -80); var u := ColorRect.new(); u.color = Kit.ACC; add(u, 66, 104, 0.1, 5); u.size.x = 0; u.create_tween().tween_property(u, "size:x", 120.0, 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	if wallet: _wallet()
-func _wallet() -> void:
-	var s := S(); var g := Kit.glass(12.0, 0.6); add(g, s.x - 424, 34, 372, 50); var i := Wid.Ico.new("star", 24); add(i, s.x - 396, 47, 24, 24); add(Kit.label("%d / %d" % [Game.stars_total(), Game.career.size() * 3], 23, Kit.TX, Kit.num()), s.x - 364, 44); var c := Wid.Ico.new("coin", 26); add(c, s.x - 246, 46, 26, 26); add(Kit.label(Kit.money(int(Game.d.money)), 25, Kit.ACC2, Kit.num()), s.x - 212, 42)
+	var c := ColorRect.new(); c.color = Color(0.02, 0.02, 0.022, clampf((l + r) * 0.5 - 0.30, 0.0, 0.55)); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; scr.add_child(c); scr.move_child(c, 0)
+func _head(t: String, wallet := true) -> void: _bar(t, wallet)
+func _bar(t := "", wallet := true) -> void:
+	var g := Kit.glass(0.0, 0.58, 4.2, 13.0); add(g, 42, 32, S().x - 84, 70); var b := Wid.TopBar.new(t, wallet); add(b, 42, 32, S().x - 84, 70); _in(b, -30)
+func _wallet() -> void: pass
+## key hints on a dark strip along the lower edge
 func _keys(a: Array) -> void:
-	var s := S(); var x := s.x - 60.0
-	for k in a:
-		var t := Kit.shadow(Kit.label(k[1], 18, Kit.DIM)); scr.add_child(t); var w := t.get_minimum_size().x; x -= w; t.position = Vector2(x, s.y - 46); var b := Kit.label(k[0], 15, Color(0.05, 0.06, 0.08), Kit.font(800)); var bw := maxf(b.get_minimum_size().x + 16, 26); x -= bw + 8; var r := ColorRect.new(); r.color = Color(0.86, 0.89, 0.93, 0.9); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; add(r, x, s.y - 45, bw, 24); r.add_child(b); b.position = Vector2(8, 2); x -= 26
+	var s := S(); var g := Kit.glass(0.0, 0.66, 4.2, 0.0); add(g, -4, s.y - 42, s.x + 8, 60); hints(scr, a, s.x - 46.0, s.y - 21.0, true)
+static func hints(p: Control, a: Array, x: float, y: float, right := false) -> void:
+	var L := []; var w := 0.0
+	for k in a: var bw := maxf(Kit.font(600).get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16.0, 26.0); var tw := Kit.font(500).get_string_size(Loc.upper(k[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x; L.append([k, bw, tw]); w += bw + tw + 8.0 + 28.0
+	if right: x -= w - 28.0
+	for q in L: var h := Hint.new(q[0][0], Loc.upper(q[0][1]), q[1]); h.custom_minimum_size = Vector2(q[1] + 8 + q[2], 26); h.size = h.custom_minimum_size; h.position = Vector2(x, y - 13); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(h); x += q[1] + q[2] + 8.0 + 28.0
+class Hint extends Control:
+	var a := ""; var b := ""; var w := 0.0
+	func _init(x: String, y: String, z: float) -> void: a = x; b = y; w = z
+	func _draw() -> void: Kit.rrect(self, Rect2(0, 2, w, 22), Color(1, 1, 1, 0.05), 5.0, Color(0.85, 0.86, 0.87, 0.60)); draw_string(Kit.font(600), Vector2(0, 18.5), a, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Color(0.90, 0.90, 0.90)); draw_string(Kit.font(500), Vector2(w + 8, 19.5), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.80, 0.80, 0.80))
 func btn(t: String, x: float, y: float, w: float, h: float, sz: int, cb: Callable, i := 0, sub := "") -> SkButton: var b := SkButton.make(t, w, h, sz, cb); b.sub = sub; add(b, x, y, w, h); _in(b, -70, 0.05 * i); return b
-func _backbtn() -> void: var b := btn(Loc.t("back"), 60, S().y - 82, 170, 50, 21, back, 0); b.set_meta("back", true)
+func _backbtn() -> void: var b := btn(Loc.up("back"), 60, S().y - 108, 170, 50, 21, back, 0); b.set_meta("back", true)
 # ------------------------------------------------------------------ boot
 func _s_loading() -> void:
 	var s := S(); var bg := TextureRect.new(); var p: String = args[0] if args.size() else ""; if p != "" and ResourceLoader.exists(p): bg.texture = load(p)
@@ -101,12 +108,34 @@ func _s_lang() -> void:
 func _pick_lang(l: String) -> void: Loc.lang = l; Game.s.lang = l; Game.d.seen = true; Game.save(); main.to_menu()
 # ------------------------------------------------------------------ main menu
 func _s_main() -> void:
-	var s := S(); _shade(0.78, 0.0); var l := Wid.Logo.new(); l.sz = 72; add(l, 66, 44); var y := s.y * 0.5 - 190; var i := 0
-	for a in [["career", func(): open("career")], ["quick", func(): open("quick")], ["free", main.free_drive], ["garage", func(): gsel = Game.d.car; open("garage"); main.on_screen("garage")], ["settings", func(): open("settings")], ["credits", func(): open("credits")], ["quit", func(): main.quit()]]:
-		var big := i < 4; var b := btn(Loc.up(a[0]) if big else Loc.t(a[0]), 60, y, 400 if big else 300, 62 if big else 46, 27 if big else 20, a[1], i); y += 70 if big else 53; i += 1
-		if a[0] == main.last_menu: b.set_meta("def", 1)
-		b.pressed.connect(func(): main.last_menu = a[0])
-	_wallet(); var c: Dictionary = CarLibrary.CARS[Game.d.car]; var g := Kit.glass(16.0, 0.55); add(g, s.x - 452, s.y - 176, 400, 104); _in(g, 60, 0.15); g.add_child(Kit.place(Kit.label(c.maker, 15, Kit.DIM, Kit.font(700)), 30, 10)); g.add_child(Kit.place(Kit.label(c.name, 34, Kit.TX, Kit.title()), 27, 28)); var r := Kit.label(str(CarLibrary.rating(Game.d.car, Game.car_opts(Game.d.car).up)), 38, Kit.ACC2, Kit.num(), HORIZONTAL_ALIGNMENT_RIGHT); g.add_child(Kit.place(r, 230, 26, 138, 50)); g.add_child(Kit.place(Kit.label("%s %s" % [Loc.t("class"), c.cls], 16, Kit.DIM), 28, 72)); _keys([["Enter", Loc.t("select")], ["↑ ↓", Loc.t("menu")]])
+	var s := S(); _bar(); var ph := s.y - 214.0; var g := Kit.glass(0.0, 0.62, 4.6, 13.0); add(g, 42, 138, 334, ph); _in(g, -40); var l := MenuHead.new(); add(l, 42, 138, 334, 104); _in(l, -40, 0.05)
+	var L := [["quick", "flag", func(): open("quick")], ["career", "trophy", func(): open("career")], ["garage", "car", func(): _garage("cars")], ["upgrade", "wrench", func(): _garage("up")], ["free", "route", main.free_drive], ["settings", "gear", func(): open("settings")], ["credits", "info", func(): open("credits")], ["quit", "power", func(): main.quit()]]
+	var y := 254.0; var i := 0; var h := minf((ph - 116.0 - 64.0) / L.size(), 63.0)
+	for a in L: var b := Wid.MenuItem.new(Loc.up(a[0]), a[1], 334, h - 3.0, a[2]); add(b, 42, y, 334, h - 3.0); _in(b, -50, 0.04 * i); b.pressed.connect(func(): main.last_menu = a[0]); y += h; i += 1; if a[0] == main.last_menu: b.set_meta("def", 1)
+	var ln := ColorRect.new(); ln.color = Color(1, 1, 1, 0.13); ln.mouse_filter = Control.MOUSE_FILTER_IGNORE; add(ln, 64, 138 + ph - 56, 290, 1); hints(scr, [["↑ ↓", Loc.t("menu")]], 64, 138 + ph - 28)
+	var c := CarCard.new(Game.d.car); add(c, s.x - 42 - 452, 138 + ph - 214, 452, 214); _in(c, 50, 0.12); _keys([["Enter", Loc.t("select")], ["Esc", Loc.t("back")]])
+func _garage(tab: String) -> void: gsel = Game.d.car; gtab = tab; open("garage"); main.on_screen("garage")
+class MenuHead extends Control:
+	func _draw() -> void:
+		Wid.mark(self, Vector2(24, 24), 50.0); draw_string(Kit.font(500), Vector2(92, 43), "MERIDIAN RUSH", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.74, 0.74, 0.74)); var sz := 33; var t := Loc.up("menu"); while Kit.font(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 226.0: sz -= 1
+		draw_string(Kit.font(700), Vector2(92, 73), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color.WHITE); draw_line(Vector2(22, 100), Vector2(size.x - 22, 100), Color(1, 1, 1, 0.13), 1.0)
+## the car in the hall: name, class, engine and four numbers
+class CarCard extends Control:
+	var id := ""; var k := 0.0
+	func _init(i: String) -> void: id = i; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _ready() -> void: var g := Kit.glass(0.0, 0.58, 4.4, 13.0); g.show_behind_parent = true; add_child(g); Kit.place(g, 0, 0, size.x, size.y); resized.connect(func(): Kit.place(g, 0, 0, size.x, size.y)); if Kit.still: k = 1.0
+	func _process(dt: float) -> void: if k < 0.999: k = lerpf(k, 1.0, 1.0 - exp(-dt * 5.0)); queue_redraw()
+	func _draw() -> void:
+		var c: Dictionary = CarLibrary.CARS[id]; var o: Dictionary = Game.car_opts(id); var w := size.x; var f := Kit.font(700); var r := CarLibrary.rating(id, o.up); draw_string(f, Vector2(24, 40), Loc.upper(c.name), HORIZONTAL_ALIGNMENT_LEFT, w - 150, 31, Color.WHITE)
+		var cs := "%s | %d" % [c.cls, r]; var cw := f.get_string_size(cs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 18.0; Kit.rrect(self, Rect2(w - 22 - cw, 18, cw, 26), Color(0.84, 0.84, 0.83), 5.0); draw_string(f, Vector2(w - 13 - cw, 37), cs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.10, 0.10, 0.10))
+		draw_string(Kit.font(500), Vector2(24, 64), "%s  •  %d %s  •  %s  •  %s KG" % [Loc.upper(c.maker), UIRoot.hp(id), Loc.up("hp"), UIRoot.drive(id), Kit.money(int(c.mass))], HORIZONTAL_ALIGNMENT_LEFT, w - 48, 17, Color(0.78, 0.78, 0.77)); draw_line(Vector2(22, 78), Vector2(w - 22, 78), Color(1, 1, 1, 0.14), 1.0); var st: Array = UIRoot.st(id, o.up); var y := 103.0
+		for i in 4:
+			var u: float = clampf(st[i], 0.0, 1.0) * k; draw_string(Kit.font(500), Vector2(24, y), Loc.up(["s_speed", "s_accel", "s_handling", "s_nitro"][i]), HORIZONTAL_ALIGNMENT_LEFT, 140, 17, Color(0.86, 0.86, 0.85)); Wid.Stat.segments(self, Rect2(164, y - 10, w - 164 - 70, 8), u, 0.0); draw_string(f, Vector2(w - 62, y + 1), str(int(round(st[i] * 100.0))), HORIZONTAL_ALIGNMENT_RIGHT, 40, 20, Color.WHITE); y += 28.0
+static func st(id: String, up: Array) -> Array: var s: Array = CarLibrary.CARS[id].stats; return [s[0] * (1.0 + 0.022 * up[0]), s[1] * (1.0 + 0.03 * up[0] + 0.01 * up[1]), s[2] * (1.0 + 0.03 * up[1] + 0.022 * up[3]), s[3] * (1.0 + 0.06 * up[2])]
+static func hp(id: String) -> int:
+	var b := 0.0; for q in CarLibrary.CARS[id].tq: b = maxf(b, float(q[0]) * float(q[1]) / 7127.0)
+	return int(round(b))
+static func drive(id: String) -> String: var x := float(CarLibrary.CARS[id].front); return "RWD" if x < 0.02 else ("FWD" if x > 0.98 else "AWD")
 # ------------------------------------------------------------------ career
 func _s_career() -> void:
 	var s := S(); _shade(0.82, 0.55); _head(Loc.t("career")); var tot := Game.stars_total(); var x := 62.0
@@ -127,7 +156,7 @@ func _s_event() -> void:
 		"drift": goals = [Kit.money(int(e.target * 0.2)), Kit.money(int(e.target * 0.65)), Kit.money(int(e.target))]
 		"takedown": goals = ["1", str(int(e.target) - 1), str(int(e.target))]
 	for i in 3: var ic := Wid.Stars.new(1 if st > i else 0, 15.0); ic.tot = 1; add(ic, 784, 252 + i * 56); add(Kit.label((Loc.t("knocks") + ": " if e.mode == "takedown" else "") + goals[i], 25, Kit.TX, Kit.font(600)), 836, 250 + i * 56)
-	add(Kit.label(Loc.t("reward"), 20, Kit.DIM), 786, 436); add(Kit.label(Kit.money(e.reward) + " CR", 34, Kit.ACC2, Kit.num()), 784, 456); _carbox(740, 528, s.x - 800); var b := btn(Loc.up("start"), s.x - 420, s.y - 112, 360, 74, 34, func(): main.start_race(e), 3); b.on = true; b.align = 1; b.set_meta("def", 1); _backbtn()
+	add(Kit.label(Loc.t("reward"), 20, Kit.DIM), 786, 436); add(Kit.label(Kit.money(e.reward) + " CR", 34, Kit.ACC2, Kit.num()), 784, 456); _carbox(740, 528, s.x - 800); var b := btn(Loc.up("start"), s.x - 402, s.y - 130, 360, 72, 32, func(): main.start_race(e), 3); b.on = true; b.align = 1; b.set_meta("def", 1); _backbtn()
 func _carbox(x: float, y: float, w: float) -> void:
 	var g := Kit.glass(20.0, 0.66); add(g, x, y, w, 134); _in(g, 60, 0.15); var c: Dictionary = CarLibrary.CARS[Game.d.car]; var p := "res://assets/ui/car_%s.png" % Game.d.car
 	if ResourceLoader.exists(p): var t := TextureRect.new(); t.texture = load(p); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; add(t, x + 14, y + 6, 250, 122)
@@ -139,7 +168,7 @@ func _s_quick() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); var g := Kit.glass(0.0, 0.62); add(g, 60, 134, 780, 508); _in(g, -60); add(v, 70, 146, 760, 480); _in(v, -60)
 	var o := func(l: String, a: Array, k: String, tr := true): v.add_child(Row.option(Loc.t(l), a.map(func(z): return Loc.t(z)) if tr else a, int(qk[k]), func(i): qk[k] = i; upd.call()))
 	o.call("mode", MD.map(func(z): return "m_" + z), "mode"); o.call("track", TR.map(func(z): return "t_" + z), "track"); o.call("reverse", ["fwd", "rev"], "dir"); v.add_child(Row.option(Loc.t("laps"), ["1", "2", "3", "4", "5"], int(qk.laps) - 1, func(i): qk.laps = i + 1)); o.call("time", TM, "time"); o.call("weather", ["dry", "rain"], "wet"); v.add_child(Row.option(Loc.t("rivals"), range(0, 8).map(func(z): return str(z)), int(qk.opp), func(i): qk.opp = i)); o.call("level", ["easy", "normal", "hard", "expert"], "lvl"); o.call("traffic", ["none", "low", "medium", "high"], "traffic")
-	var g2 := Kit.glass(24.0, 0.62); add(g2, 870, 134, s.x - 930, 376); _in(g2, 60, 0.05); add(m, 910, 154, s.x - 1010, 270); add(km, 900, 432); add(ds, 900, 468); _carbox(870, 524, s.x - 930); upd.call(); var b := btn(Loc.up("start"), s.x - 420, s.y - 112, 360, 74, 34, func(): main.start_race(_quick_cfg()), 3); b.on = true; b.align = 1; _backbtn()
+	var g2 := Kit.glass(24.0, 0.62); add(g2, 870, 134, s.x - 930, 376); _in(g2, 60, 0.05); add(m, 910, 154, s.x - 1010, 270); add(km, 900, 432); add(ds, 900, 468); _carbox(870, 524, s.x - 930); upd.call(); var b := btn(Loc.up("start"), s.x - 402, s.y - 130, 360, 72, 32, func(): main.start_race(_quick_cfg()), 3); b.on = true; b.align = 1; _backbtn()
 func _quick_cfg() -> Dictionary:
 	var md: String = MD[qk.mode]; var t: String = TR[qk.track] + ("_r" if qk.dir else ""); var L: float = Track.all()[t].length; var l := int(qk.lvl); var pools := [["kestrel", "vulcan", "sovereign", "toygar", "meltem"], ["vulcan", "meltem", "toygar", "sovereign", "nocturne", "falcone"], ["falcone", "nocturne", "vesper", "basilisk", "meltem"], ["vesper", "basilisk", "solaris", "akhal", "falcone"]]; var opp := int(qk.opp); if md in ["elim", "takedown"]: opp = maxi(opp, 3)
 	if md in ["time", "drift"]: opp = 0
@@ -160,7 +189,7 @@ func _s_garage() -> void:
 	var tx := s.x - 430.0
 	if own:
 		var k := 0
-		for t in [["cars", "select"], ["up", "upgrade"], ["paint", "paint"]]: var b := btn(Loc.t(t[1]) if t[0] != "cars" else Loc.t("garage"), tx - 40 + k * 136, 132, 140, 44, 16, func(): gtab = t[0]; rebuild(true); main.show_room.view("front" if t[0] == "paint" else ("rear" if t[0] == "up" else "")), k); b.on = gtab == t[0]; b.align = 1; b.skew = 9; k += 1
+		for t in [["cars", "select"], ["up", "upgrade"], ["paint", "paint"]]: var b := btn(Loc.t(t[1]) if t[0] != "cars" else Loc.t("garage"), tx - 40 + k * 136, 132, 140, 44, 16, func(): gtab = t[0]; rebuild(true); main.show_room.view("front" if t[0] == "paint" else ("rear" if t[0] == "up" else "garage")), k); b.on = gtab == t[0]; b.align = 1; b.skew = 9; k += 1
 	else: gtab = "cars"
 	match gtab:
 		"up":
@@ -176,13 +205,13 @@ func _s_garage() -> void:
 	# carousel
 	var n := CarLibrary.ORDER.size(); var cw := (s.x - 120.0) / n
 	for i in n:
-		var id: String = CarLibrary.ORDER[i]; var b := CarTile.new(id, id == gsel); add(b, 60 + i * cw, s.y - 236, cw - 8, 138); _in(b, 60, 0.03 * i); b.pressed.connect(func(): gsel = id; rebuild(true)); if id == gsel: b.set_meta("def", 1)
+		var id: String = CarLibrary.ORDER[i]; var b := CarTile.new(id, id == gsel); add(b, 60 + i * cw, s.y - 264, cw - 8, 140); _in(b, 60, 0.03 * i); b.pressed.connect(func(): gsel = id; rebuild(true)); if id == gsel: b.set_meta("def", 1)
 	_backbtn()
-	if own: var b := btn(Loc.up("selected") if Game.d.car == gsel else Loc.up("select"), s.x - 420, s.y - 84, 360, 58, 26, func(): Game.d.car = gsel; Game.save(); Snd.ui("buy"); main.menu_car(); rebuild(true)); b.on = Game.d.car != gsel; b.align = 1
-	else: var b := btn("%s   %s CR" % [Loc.up("buy"), Kit.money(c.price)], s.x - 420, s.y - 84, 360, 58, 26, _buy_car); b.on = true; b.align = 1
+	if own: var b := btn(Loc.up("selected") if Game.d.car == gsel else Loc.up("select"), s.x - 402, s.y - 110, 360, 56, 26, func(): Game.d.car = gsel; Game.save(); Snd.ui("buy"); main.menu_car(); rebuild(true)); b.on = Game.d.car != gsel; b.align = 1
+	else: var b := btn("%s   %s CR" % [Loc.up("buy"), Kit.money(c.price)], s.x - 402, s.y - 110, 360, 56, 26, _buy_car); b.on = true; b.align = 1
 class Pips extends Control:
 	var n := 0
-	func _draw() -> void: for i in 5: draw_colored_polygon(PackedVector2Array([Vector2(i * 28 + 5, 0), Vector2(i * 28 + 27, 0), Vector2(i * 28 + 22, 16), Vector2(i * 28, 16)]), Kit.CY if i < n else Color(1, 1, 1, 0.15))
+	func _draw() -> void: for i in 5: Kit.rrect(self, Rect2(i * 30, 2, 25, 9), Kit.ACC2 if i < n else Color(1, 1, 1, 0.18), 3.0)
 class CarTile extends Button:
 	var id := ""; var on := false; var k := 0.0; var tex: Texture2D
 	func _init(i: String, o: bool) -> void:
@@ -191,11 +220,12 @@ class CarTile extends Button:
 	func _ready() -> void: mouse_entered.connect(grab_focus); focus_entered.connect(func(): Snd.ui("hover", -10.0, 1.2)); pressed.connect(func(): Snd.ui("click", -8.0))
 	func _process(dt: float) -> void: k = lerpf(k, 1.0 if has_focus() else 0.0, 1.0 - exp(-dt * 14.0)); queue_redraw()
 	func _draw() -> void:
-		var w := size.x; var h := size.y; var s := 12.0; var own: bool = Game.d.cars.has(id); var p := PackedVector2Array([Vector2(s, 0), Vector2(w, 0), Vector2(w - s, h), Vector2(0, h)]); draw_colored_polygon(p, Color(0.045, 0.055, 0.08, 0.62 + 0.2 * k)); if on: draw_colored_polygon(PackedVector2Array([Vector2(1, h - 6), Vector2(w - s + 1, h - 6), Vector2(w - s, h), Vector2(0, h)]), Kit.ACC)
-		if tex: var iw := w - 14; var ih := iw * tex.get_height() / tex.get_width(); draw_texture_rect(tex, Rect2(7, h * 0.44 - ih * 0.5 - 4 * k, iw, ih), false, Color.WHITE if own else Color(0.45, 0.47, 0.52))
-		draw_string(Kit.font(700), Vector2(14, h - 14), CarLibrary.CARS[id].name, HORIZONTAL_ALIGNMENT_LEFT, w - 26, 16, Kit.TX if own else Kit.DIM); draw_string(Kit.title(), Vector2(16, 24), CarLibrary.CARS[id].cls, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Kit.ACC2); p.append(p[0]); draw_polyline(p, Color(1, 1, 1, 0.1 + 0.6 * k), 1.0, true)
-		if not own: draw_string(Kit.num(), Vector2(0, 24), Kit.money(CarLibrary.CARS[id].price), HORIZONTAL_ALIGNMENT_RIGHT, w - 14, 15, Kit.DIM)
-func _stats(id: String, up: Array) -> Array: var s: Array = CarLibrary.CARS[id].stats; return [s[0] * (1.0 + 0.022 * up[0]), s[1] * (1.0 + 0.03 * up[0] + 0.01 * up[1]), s[2] * (1.0 + 0.03 * up[1] + 0.022 * up[3]), s[3] * (1.0 + 0.06 * up[2])]
+		var w := size.x; var h := size.y; var own: bool = Game.d.cars.has(id); if k > 0.02: for i in 3: Kit.rrect(self, Rect2(0, 0, w, h).grow(2.0 + 4.0 * i), Color(Kit.ACC, snappedf(0.12 * k / (i + 1), 0.005)), 10.0 + 4.0 * i)
+		Kit.rrect(self, Rect2(0, 0, w, h), Color(Kit.BG.r, Kit.BG.g, Kit.BG.b, snappedf(0.66 + 0.14 * k, 0.02)), 9.0, Color(0.85, 0.87, 0.9, 0.20).lerp(Kit.ACC2, snappedf(maxf(k, 0.9 if on else 0.0), 0.05)), 1 if k < 0.5 and not on else 2); if on: Kit.rrect(self, Rect2(w * 0.5 - 18, h - 5, 36, 3), Kit.ACC2, 1.5)
+		if tex: var iw := w - 10; var ih := iw * tex.get_height() / tex.get_width(); draw_texture_rect(tex, Rect2(5, h * 0.47 - ih * 0.5 - 4 * k, iw, ih), false, Color.WHITE if own else Color(0.42, 0.43, 0.45))
+		draw_string(Kit.font(600), Vector2(10, h - 14), CarLibrary.CARS[id].name, HORIZONTAL_ALIGNMENT_LEFT, w - 16, 17, Kit.TX if own else Kit.DIM); Kit.rrect(self, Rect2(8, 8, 22, 20), Color(0.84, 0.84, 0.83) if own else Color(1, 1, 1, 0.22), 4.0); draw_string(Kit.title(), Vector2(8, 24), CarLibrary.CARS[id].cls, HORIZONTAL_ALIGNMENT_CENTER, 22, 16, Color(0.1, 0.1, 0.1) if own else Kit.TX)
+		if not own: draw_string(Kit.num(), Vector2(0, 24), Kit.money(CarLibrary.CARS[id].price), HORIZONTAL_ALIGNMENT_RIGHT, w - 10, 16, Kit.ACC2)
+func _stats(id: String, up: Array) -> Array: return st(id, up)
 const A100 := {"kestrel": 6.1, "vulcan": 6.6, "sovereign": 3.6, "toygar": 3.6, "meltem": 3.0, "nocturne": 3.0, "falcone": 4.4, "vesper": 2.9, "basilisk": 2.8, "solaris": 2.7, "akhal": 2.5}
 func _acc(id: String, up: Array) -> float: return A100[id] * (1.0 - 0.018 * up[0] - 0.012 * up[1])
 static func up_cost(id: String, l: int) -> int: return int((800 + CarLibrary.CARS[id].price * 0.012) * (l + 1) / 50.0) * 50
@@ -213,7 +243,7 @@ func _cos(k: String, v, grid = null, w = null) -> void:
 func _s_settings() -> void:
 	var s := S(); _shade(0.9, 0.75); _head(Loc.t("settings"), false); var x := 62.0; var i := 0
 	for t in ["g", "p", "a", "c", "l"]: var b := btn(Loc.t(t + "_tab"), x, 130, 220, 52, 21, func(): stab = t; rebuild(true), i); b.on = stab == t; b.align = 1; x += 228; i += 1
-	var g := Kit.glass(0.0, 0.62); add(g, 60, 200, 1140, s.y - 300); var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; add(sc, 74, 212, 1112, s.y - 324); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 5); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v); var W := 1092.0; var S2 := Game.s; var G: Dictionary = Game.s.g; var OO := ["off", "on"]
+	var g := Kit.glass(0.0, 0.62); add(g, 60, 200, 1140, s.y - 322); var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; add(sc, 74, 212, 1112, s.y - 346); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 5); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v); var W := 1092.0; var S2 := Game.s; var G: Dictionary = Game.s.g; var OO := ["off", "on"]
 	var o := func(l: String, a: Array, cur: int, cb: Callable): v.add_child(Row.option(Loc.t(l), a.map(func(z): return Loc.t(str(z))), cur, cb, W))
 	var gs := func(k: String, val, cus := true): _gset(k, val, cus)
 	match stab:
@@ -233,7 +263,7 @@ func _s_settings() -> void:
 		"l":
 			for l in Loc.LANGS: var b := SkButton.make(Loc.NAMES[l], W, 58, 25, func(): Loc.set_lang(l); Game.s.lang = l; Game.save(); rebuild(true)); b.on = Loc.lang == l; b.skew = 0; v.add_child(b)
 	for r in v.get_children(): r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_backbtn(); var fp := Kit.label("GPU: %s" % Game.gpu, 16, Kit.DIM, null, HORIZONTAL_ALIGNMENT_RIGHT); add(fp, s.x - 700, s.y - 66, 640, 24)
+	_backbtn(); var fp := Kit.label("GPU: %s" % Game.gpu, 16, Kit.DIM, null, HORIZONTAL_ALIGNMENT_RIGHT); add(fp, s.x - 700, s.y - 92, 640, 24)
 func _gset(k: String, val, cus: bool) -> void:
 	Game.s.g[k] = val
 	if cus: Game.s.preset = 4
@@ -262,9 +292,9 @@ func _reset() -> void:
 class KeyRow extends Control:
 	var a := ""; var b := ""; var c := ""
 	func _init(x: String, y: String, z: String, w: float) -> void: a = x; b = y; c = z; custom_minimum_size = Vector2(w, 42)
-	func _draw() -> void: var w := size.x; draw_rect(Rect2(0, 1, w, 40), Color(1, 1, 1, 0.035)); draw_string(Kit.font(600), Vector2(18, 28), a, HORIZONTAL_ALIGNMENT_LEFT, w * 0.45, 20, Kit.TX); draw_string(Kit.font(700), Vector2(w * 0.5, 28), b, HORIZONTAL_ALIGNMENT_LEFT, w * 0.24, 20, Kit.ACC2); draw_string(Kit.font(700), Vector2(w * 0.76, 28), c, HORIZONTAL_ALIGNMENT_LEFT, w * 0.24, 20, Kit.CY)
+	func _draw() -> void: var w := size.x; Kit.rrect(self, Rect2(0, 1, w, 40), Color(1, 1, 1, 0.045), 7.0); draw_string(Kit.font(600), Vector2(18, 28), a, HORIZONTAL_ALIGNMENT_LEFT, w * 0.45, 20, Kit.TX); draw_string(Kit.font(700), Vector2(w * 0.5, 28), b, HORIZONTAL_ALIGNMENT_LEFT, w * 0.24, 20, Kit.ACC2); draw_string(Kit.font(700), Vector2(w * 0.76, 28), c, HORIZONTAL_ALIGNMENT_LEFT, w * 0.24, 20, Kit.CY)
 func _s_credits() -> void:
-	var s := S(); _shade(0.92, 0.75); _head(Loc.t("credits"), false); add(Kit.label(Loc.t("made"), 22, Kit.DIM), 68, 122); var r := RichTextLabel.new(); r.bbcode_enabled = true; r.text = FileAccess.get_file_as_string("res://data/credits.txt"); r.add_theme_font_override("normal_font", Kit.font(500)); r.add_theme_font_override("bold_font", Kit.font(800)); r.add_theme_font_size_override("normal_font_size", 20); r.add_theme_font_size_override("bold_font_size", 22); add(r, 68, 168, s.x - 136, s.y - 270); r.focus_mode = Control.FOCUS_NONE; _backbtn()
+	var s := S(); _shade(0.92, 0.75); _head(Loc.t("credits"), false); add(Kit.label(Loc.t("made"), 22, Kit.DIM), 68, 122); var r := RichTextLabel.new(); r.bbcode_enabled = true; r.text = FileAccess.get_file_as_string("res://data/credits.txt"); r.add_theme_font_override("normal_font", Kit.font(500)); r.add_theme_font_override("bold_font", Kit.font(800)); r.add_theme_font_size_override("normal_font_size", 20); r.add_theme_font_size_override("bold_font_size", 22); add(r, 68, 168, s.x - 136, s.y - 300); r.focus_mode = Control.FOCUS_NONE; _backbtn()
 # ------------------------------------------------------------------ in race
 func _s_pause() -> void:
 	var s := S(); _shade(0.85, 0.35); _head(Loc.t("paused"), false); var y := 170.0; var i := 0; var free: bool = main.race.cfg.mode == "free"; var L := [["resume", main.resume], ["respawn", main.reset_car]]; if not free: L.append(["retry", main.restart])

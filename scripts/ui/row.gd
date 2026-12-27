@@ -26,9 +26,9 @@ func _drag(x: float) -> void:
 	if not drag: return
 	var a := size.x * 0.52; var b := size.x - 100.0; val = clampf(snappedf(lerpf(lo, hi, (x - a) / (b - a)), stepv), lo, hi); changed.emit(val); queue_redraw()
 func _draw() -> void:
-	var w := size.x; var h := size.y; draw_rect(Rect2(0, 1, w, h - 2), Color(1, 1, 1, 0.035 + 0.06 * k)); draw_rect(Rect2(0, 1, 4 * k, h - 2), Kit.ACC); var y := h * 0.5 + 7; draw_string(Kit.font(600), Vector2(18 + 6 * k, y), label, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5, 20, Kit.TX.lerp(Color.WHITE, k))
+	var w := size.x; var h := size.y; Kit.rrect(self, Rect2(0, 1, w, h - 2), Color(1, 1, 1, 0.045), 7.0); Kit.beam(self, Rect2(0, 2, w, h - 4), k * 0.8, 4.0); var y := h * 0.5 + 7; draw_string(Kit.font(600), Vector2(18 + 6 * k, y), label, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5, 20, Kit.TX.lerp(Color.WHITE, k))
 	if slider:
-		var a := w * 0.52; var b := w - 100.0; var u := (val - lo) / (hi - lo); draw_rect(Rect2(a, h * 0.5 - 2, b - a, 4), Color(1, 1, 1, 0.16)); draw_rect(Rect2(a, h * 0.5 - 2, (b - a) * u, 4), Kit.ACC); draw_circle(Vector2(a + (b - a) * u, h * 0.5), 7 + 2 * k, Color.WHITE, true, -1.0, true); draw_string(Kit.font(700), Vector2(w - 84, y), fmt % (val * mulv), HORIZONTAL_ALIGNMENT_RIGHT, 70, 19, Kit.TX)
+		var a := w * 0.52; var b := w - 100.0; var u := (val - lo) / (hi - lo); Kit.rrect(self, Rect2(a, h * 0.5 - 3, b - a, 6), Color(1, 1, 1, 0.17), 3.0); Kit.rrect(self, Rect2(a, h * 0.5 - 3, maxf((b - a) * u, 6.0), 6), Kit.ACC2, 3.0); draw_circle(Vector2(a + (b - a) * u, h * 0.5), 7 + 2 * k, Color.WHITE, true, -1.0, true); draw_string(Kit.font(700), Vector2(w - 84, y), fmt % (val * mulv), HORIZONTAL_ALIGNMENT_RIGHT, 70, 19, Kit.TX)
 	else:
 		var a := w * 0.52; draw_string(Kit.font(700), Vector2(a + 34, y), str(opts[idx]), HORIZONTAL_ALIGNMENT_CENTER, w - a - 68, 20, Kit.TX.lerp(Kit.ACC2, k * 0.6)); var m := h * 0.5
 		for s in [-1, 1]: var x: float = a + 16 if s < 0 else w - 16; draw_colored_polygon(PackedVector2Array([Vector2(x - 5 * s, m - 8), Vector2(x + 6 * s, m), Vector2(x - 5 * s, m + 8)]), Color(1, 1, 1, 0.35 + 0.65 * k))

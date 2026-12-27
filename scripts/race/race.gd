@@ -109,11 +109,11 @@ func _phys(dt: float) -> void:
 	for d in ai:
 		var v := d.v; if info[v].out: v.in_throttle = 0.0; v.in_brake = 1.0; continue
 		var g: float = (info[player].prog - info[v].prog) * track.step; d.tick(dt, racers, g, obs)
-		if d.stuck > 2.2 and state == S.RUN: respawn(v); d.stuck = 0.0
+		if d.stuck > 3.2 and state == S.RUN: respawn(v); d.stuck = 0.0
 		if info[v].done: v.in_nitro = false; v.in_throttle = minf(v.in_throttle, 0.55)
 	if auto_player:
 		auto_player.tick(dt, racers, 0.0, obs)
-		if auto_player.stuck > 2.2: respawn(player); auto_player.stuck = 0.0
+		if auto_player.stuck > 3.2: respawn(player); auto_player.stuck = 0.0
 	if state == S.RUN: _rules(dt)
 	_pickups(dt); _knockables()
 	# wrong way
@@ -241,6 +241,7 @@ func _later(dt: float) -> void:
 		if e[2] == 0: v.collision_mask = Vehicle.SOLID; v.collision_layer = 4; v._flip = false
 		elif not info[v].out:
 			if cfg.mode == "free": respawn_free(v)
+			elif v != player and v.global_basis.y.y > 0.85 and v.grounded > 2 and (-v.global_basis.z).dot(track.d_at(info[v].f)) > 0.1 and absf(track.lateral(v.global_position, info[v].f)) < track.w[int(info[v].f) % track.n]: pass      # still on its wheels: drives on with its dents
 			else: respawn(v)
 var slow_t := 0.0; var td_t := 0.0
 func slowmo(sec: float, w: Node3D) -> void: td_t = sec; cam.start_special("takedown", w)

@@ -4,12 +4,12 @@ extends Node
 ## a mirror; the road and its markings blend that picture in (car_mirror in lit.gdshaderinc).
 const PROPS := 64
 const BIT := 6 | PROPS         # what it sees: cars (2), traffic (4), lamps, signals and barriers (64)
-var main; var vp: SubViewport; var mc: Camera3D; var n := Vector3.UP; var d := 0.0; var on := false; var k := 0.4; var last := Vector3(1e9, 0, 0); var hits := RainHits.new()
+var main; var vp: SubViewport; var mc: Camera3D; var n := Vector3.UP; var d := 0.0; var on := false; var k := 0.4; var last := Vector3(1e9, 0, 0); var hits := RainHits.new(); var env: Environment
 func _ready() -> void:
 	process_priority = 40; process_mode = Node.PROCESS_MODE_ALWAYS
 	vp = SubViewport.new(); vp.size = Vector2i(64, 36); vp.transparent_bg = true; vp.use_hdr_2d = true; vp.msaa_3d = Viewport.MSAA_DISABLED; vp.positional_shadow_atlas_size = 0; vp.mesh_lod_threshold = 3.0; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.handle_input_locally = false; vp.gui_disable_input = true; add_child(vp)
 	mc = Camera3D.new(); mc.cull_mask = BIT; mc.near = 0.15; mc.far = 170.0; mc.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mc.environment = e; vp.add_child(mc); mc.current = true
+	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mc.environment = e; env = e; vp.add_child(mc); mc.current = true
 	add_child(hits); RenderingServer.global_shader_parameter_set("mir_tex", vp.get_texture().get_rid())
 func quality(p: int) -> void: hits.set_count([1100, 1500, 2200, 3200, 1500][p]); k = [0.34, 0.45, 0.55, 0.75, 0.45][p]; vp.mesh_lod_threshold = [4.0, 2.0, 1.5, 1.0, 2.0][p]; mc.far = [130.0, 170.0, 220.0, 300.0, 170.0][p]
 func _off() -> void:
@@ -35,14 +35,16 @@ func _plane(dt: float) -> bool:
 	if p.distance_to(last) > 30.0: n = m
 	last = p; n = n.lerp(m, 1.0 - exp(-dt * 5.0)).normalized(); d = n.dot(p); return true
 func _process(dt: float) -> void:
-	var c: Camera3D = main.cam; var w: World = main.world
-	if c == null or w == null or not w.visible or not w.env.rain or not c.current or main.show_room.visible or main.busy or int(Game.s.get("mirror", 1)) == 0 or not _plane(dt): _off(); return
+	var c: Camera3D = main.cam; var w: World = main.world; var hall: bool = main.show_room.visible and main.show_room.ready_
+	if c == null or w == null or not c.current or not hall and (not w.visible or not w.env.rain or main.busy or not _plane(dt)): _off(); return
+	if hall: n = Vector3.UP; d = 0.0
+	mc.environment = main.show_room.mir_env if hall else env; hits.visible = not hall and on
 	var t := c.global_transform; var h := n.dot(t.origin) - d
 	if h < 0.1: _off(); return
-	var W := Vector2(get_viewport().get_visible_rect().size); var H := maxi(int(float(get_window().size.y) * k), 32); var s := Vector2i(int(round(H * W.x / W.y)), H)
+	var W := Vector2(get_viewport().get_visible_rect().size); var H := maxi(int(float(get_window().size.y) * (maxf(k, 0.45) if hall else k) * (clampf(main.dyn_scale / float(Game.g("scale")), 0.5, 1.0) if main.dyn_scale > 0.0 else 1.0)), 32); var s := Vector2i(int(round(H * W.x / W.y)), H)
 	if vp.size != s: vp.size = s
-	if not on: on = true; hits.visible = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	mc.fov = c.fov; mc.keep_aspect = c.keep_aspect
+	if not on: on = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	mc.fov = c.fov; mc.keep_aspect = c.keep_aspect; mc.h_offset = c.h_offset; mc.v_offset = -c.v_offset
 	mc.global_transform = Transform3D(Basis(_r(t.basis.x), -_r(t.basis.y), _r(t.basis.z)), t.origin - n * 2.0 * h)
 	RenderingServer.global_shader_parameter_set("mir_p", Vector4(n.x, n.y, n.z, d)); RenderingServer.global_shader_parameter_set("mir_h", h)
 func _r(v: Vector3) -> Vector3: return v - n * 2.0 * n.dot(v)

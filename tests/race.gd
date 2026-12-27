@@ -1,6 +1,6 @@
 extends Node3D
 ## headless race simulation: every car driven by AI
-var w: World; var r: Race; var t := 0.0; var us := 0; var nf := 0; var wrecks := 0; var evs := {}; var where := []; var hits := []; var resp := []; var lp := {}; var tele := []; var offt := {}; var offw := {}; var allt := 0.0; var drs := {}
+var w: World; var r: Race; var t := 0.0; var us := 0; var nf := 0; var wrecks := 0; var evs := {}; var where := []; var hits := []; var resp := []; var lp := {}; var tele := []; var offt := {}; var offw := {}; var allt := 0.0; var drs := {}; var tw := 0
 func _ready():
 	w = World.new(); add_child(w); await w.load_all()
 	var cam := ChaseCam.new(); add_child(cam); r = Race.new(); add_child(r)
@@ -19,7 +19,7 @@ func _physics_process(dt):
 	for v in r.racers:
 		var fq := float(r.info[v].f); var la := absf(r.track.lateral(v.global_position, fq)); allt += dt
 		if la > r.track.w[int(fq) % r.track.n] + 1.2 and t > 4.0: var nm := str(v.spec.name); offt[nm] = offt.get(nm, 0.0) + dt; var wk := int(r.info[v].f) / 10 * 10; offw[wk] = offw.get(wk, 0.0) + dt
-		if lp.has(v) and v.global_position.distance_to(lp[v]) > 5.0 + v.linear_velocity.length() * dt * 2.0 and t > 4.0: tele.append(int(r.info[v].f))
+		if lp.has(v) and v.global_position.distance_to(lp[v]) > 5.0 + v.linear_velocity.length() * dt * 2.0 and t > 4.0: tele.append(int(r.info[v].f)); tw += 1 if r.ai.any(func(d): return d.v == v and d.stuck > 0.0) else 0
 		lp[v] = v.global_position
 		if v.drift: drs[str(v.spec.name)] = snappedf(drs.get(str(v.spec.name), 0.0) + dt, 0.01)
 	t += dt; nf += 1; us += int(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1e6)

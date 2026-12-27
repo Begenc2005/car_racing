@@ -3,7 +3,7 @@ extends RefCounted
 ## Opponent brain: racing-line pursuit, corner speed planning, overtaking, nitro and rubber banding.
 var v: Vehicle; var t: Track; var f := 0.0; var prof: PackedFloat32Array; var skill := 0.8
 var off := 0.0; var off_t := 0.0; var stuck := 0.0; var rnd := RandomNumberGenerator.new(); var bias := 0.0; var mistake := 0.0; var nt := 0.0; var ramps: Array = []
-var style := 0.0; var dr_t := 0.0; var dr_cool := 0.0
+var style := 0.0; var dr_t := 0.0; var back := 0.0; var back_s := 1.0; var tries := 0; var dr_cool := 0.0
 func _init(car: Vehicle, track: Track, sk: float, sd: int) -> void:
 	v = car; t = track; skill = sk; rnd.seed = sd; bias = rnd.randf_range(-0.9, 0.9)
 	nt = rnd.randf_range(2.0, 6.0); style = clampf(rnd.randf_range(-0.25, 0.75) + sk * 0.5, 0.0, 1.0)
@@ -77,4 +77,8 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 	if nt <= 0.0 and straight and v.nitro > 0.45 and sp > 25.0 and band > -0.75 and v.nitro_on == 0: v.in_nitro = true; nt = rnd.randf_range(4.0, 11.0)
 	# --- stuck
 	if absf(v.speed) < 2.0 and v.enabled and v.wreck_t <= 0.0: stuck += dt
-	else: stuck = maxf(stuck - dt * 2.0, 0.0)
+	else: stuck = maxf(stuck - dt * (2.0 if back <= 0.0 else 0.5), 0.0)
+	back = maxf(back - dt, 0.0)
+	if stuck > 0.8 and back <= 0.0 and tries < 2: back = 1.5; tries += 1; back_s = -1.0 if loc.x > 0.0 else 1.0      # nose against something: back out and steer round it, as anyone would
+	if back > 0.0: v.in_throttle = 0.0; v.in_brake = 0.9; v.in_steer = back_s; v.in_hand = false; v.in_nitro = false
+	if sp > 9.0: tries = 0

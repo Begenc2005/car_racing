@@ -51,7 +51,7 @@ func _exit_tree() -> void:
 ## ---- baked light
 var sunmap: SunMap; var gi_tex := {}; var gi_tod := ""; var refl: PackedVector3Array; var studio := false
 const EYE := {"day": 1.0, "golden": 1.0, "overcast": 0.5, "dusk": 0.4, "night": 0.15}
-const GAIN := {"day": 1.55, "golden": 1.45, "overcast": 1.25, "dusk": 1.35, "night": 2.35}
+const GAIN := {"day": 1.95, "golden": 1.70, "overcast": 1.25, "dusk": 1.35, "night": 2.35}
 func _gi_setup() -> void:
 	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gi.json"))
 	for g in city.get_children():
@@ -88,14 +88,18 @@ func set_gi(t: String) -> void:
 	for i in L.size():
 		var dt: PackedByteArray = L[i].get_data(); var sm := Image.create_from_data(4, 4, false, Image.FORMAT_BPTC_RGBFU, dt.slice(dt.size() - 16)); sm.decompress(); var pc := sm.get_pixel(0, 0); refl_lum[i] = maxf(pc.get_luminance(), 0.0005); sl.append(refl_lum[i])
 	_gf = []; sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
-	var rs := RenderingServer; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
+	bind_gi()
+## hand the baked light of the city to all shaders (the garage borrows these slots while the menus are open)
+func bind_gi() -> void:
+	if gi_tex.is_empty(): return
+	var rs := RenderingServer; var t := gi_tod; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
 ## draw the static sun shadow map for a region (track or menu shot)
 func shadow_region(box: Rect2) -> void:
 	var g := grass.visible; grass.visible = false; await sunmap.capture(self, box, -8.0, 60.0, sun_dir(), 2048 if int(q.get("shadows", 1)) == 0 else (4096 if int(q.get("shadows", 1)) < 3 else 8192)); grass.visible = g
 func sun_dir() -> Vector3: return env.sun.global_transform.basis.z
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("world.f", t0_)
 func _frame(_dt: float) -> void:
-	if studio: RenderingServer.global_shader_parameter_set("gi_rp", Vector4.ZERO); RenderingServer.global_shader_parameter_set("scr_w", Vector4.ZERO); return
+	if studio: return
 	var p := follow.global_position if is_instance_valid(follow) else (get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else Vector3.ZERO); var a := 0; var b := 0; var da := 1e12; var db := 1e12
 	if screens: screens.tick(p, _dt)
 	for i in refl.size():
@@ -181,7 +185,7 @@ func _vfog() -> void:
 func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
 ## under rain clouds the sun throws no shadow worth a second drawing of all cars (the shade under them is baked)
-func _shadow() -> void: env.sun.shadow_enabled = int(q.get("shadows", 1)) > (1 if env.rain else 0)
+func _shadow() -> void: env.sun.shadow_enabled = int(q.get("shadows", 1)) > (1 if env.rain else 0); env.env.ssr_enabled = int(q.get("ssr", 0)) > 0 and not env.rain      # in the rain the cars have their own mirror (road_mirror.gd)
 func set_time(t: String, wet: bool) -> void: env.apply(t, wet); _shadow(); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:
@@ -201,7 +205,7 @@ func apply_quality(s: Dictionary) -> void:
 	if s.ssao > 0: RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_HIGH][s.ssao - 1], s.ssao < 2, 0.5, 2, 60.0, 180.0)
 	e.ssil_enabled = s.gi > 0; e.sdfgi_enabled = s.gi > 1
 	if s.gi > 1: e.sdfgi_cascades = 4; e.sdfgi_min_cell_size = 0.4; e.sdfgi_use_occlusion = true
-	e.ssr_enabled = s.ssr > 0; e.ssr_max_steps = [16, 32, 64][maxi(s.ssr - 1, 0)]; e.ssr_fade_in = 0.1; e.ssr_fade_out = 2.0; e.ssr_depth_tolerance = 0.4
+	_shadow(); e.ssr_max_steps = [16, 32, 64][maxi(s.ssr - 1, 0)]; e.ssr_fade_in = 0.1; e.ssr_fade_out = 2.0; e.ssr_depth_tolerance = 0.4
 	e.volumetric_fog_enabled = s.vfog > 0; _vfog()
 	RenderingServer.environment_set_volumetric_fog_volume_size(160 if s.vfog > 1 else 112, 128 if s.vfog > 1 else 80); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	RenderingServer.environment_set_ssr_half_size(s.ssr < 3); RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH if s.gi > 0 and s.ssao > 2 else RenderingServer.ENV_SSIL_QUALITY_MEDIUM, false, 0.5, 4, 50.0, 300.0); RenderingServer.environment_glow_set_use_bicubic_upscale(s.detail > 1)
