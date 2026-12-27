@@ -99,7 +99,8 @@ func _phys(dt: float) -> void:
 		i.f = f; i.prog = i.lap * track.n + f
 		if state == S.RUN and not i.done: i.lap_t += dt
 		var la := absf(track.lateral(r.global_position, f)); i.off = i.off + dt if la > track.w[int(f) % track.n] + 11.0 or r.global_position.y < track.at(f).y - 6.0 else 0.0
-		if (i.off > 1.6 or r.global_transform.basis.y.y < 0.15 and r.linear_velocity.length() < 4.0 and i.off + t_state > 3.0 and r.wreck_t <= 0.0) and state != S.INTRO: respawn(r)
+		var flat: bool = r.global_transform.basis.y.y < 0.15 and r.linear_velocity.length() < 4.0 and i.off + t_state > 3.0 and r.wreck_t <= 0.0; i.wait = float(i.get("wait", 0.0)) + dt if i.off > 1.6 or flat else 0.0
+		if i.wait > 0.0 and state != S.INTRO and (r == player or i.wait > 9.0 or r.global_position.y < track.at(f).y - 6.0 or not _seen(r.global_position)): i.wait = 0.0; respawn(r)
 	order = racers.duplicate(); order.sort_custom(func(a, b): return _key(a) > _key(b))
 	# --- opponents
 	var obs := []
@@ -109,7 +110,7 @@ func _phys(dt: float) -> void:
 	for d in ai:
 		var v := d.v; if info[v].out: v.in_throttle = 0.0; v.in_brake = 1.0; continue
 		var g: float = (info[player].prog - info[v].prog) * track.step; d.tick(dt, racers, g, obs)
-		if d.stuck > 3.2 and state == S.RUN: respawn(v); d.stuck = 0.0
+		if d.stuck > 3.2 and state == S.RUN and (d.stuck > 11.0 or not _seen(v.global_position)): respawn(v); d.stuck = 0.0
 		if info[v].done: v.in_nitro = false; v.in_throttle = minf(v.in_throttle, 0.55)
 	if auto_player:
 		auto_player.tick(dt, racers, 0.0, obs)
@@ -154,6 +155,10 @@ func _finish() -> void:
 func _confetti(p: Vector3) -> void:
 	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(10, 3.5, 15); m.direction = Vector3(0, 1, 0); m.spread = 75.0; m.initial_velocity_min = 0.5; m.initial_velocity_max = 3.0; m.gravity = Vector3(0.25, -2.2, 0.15); m.damping_min = 0.8; m.damping_max = 1.6; m.turbulence_enabled = true; m.turbulence_noise_strength = 1.6; m.turbulence_noise_scale = 4.0; m.turbulence_influence_min = 0.04; m.turbulence_influence_max = 0.12; m.angle_min = 0.0; m.angle_max = 360.0
 	var q := QuadMesh.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/confetti.gdshader"); q.material = sm; g.process_material = m; g.draw_pass_1 = q; g.amount = 1100; g.lifetime = 8.0; g.explosiveness = 0.35; g.one_shot = true; g.local_coords = false; g.interpolate = false; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visibility_aabb = AABB(Vector3(-30, -14, -30), Vector3(60, 24, 60)); add_child(g); g.global_position = p + Vector3.UP * 8.5; g.emitting = true
+## nobody may vanish or pop up in front of the player: rivals are only put back on the road while the camera looks elsewhere
+func _seen(p: Vector3) -> bool:
+	var c := get_viewport().get_camera_3d(); if c == null: return false
+	var d := p - c.global_position; var l := d.length(); return l < 6.0 or (l < 240.0 and -c.global_transform.basis.z.dot(d / l) > 0.42)
 func respawn(r: Vehicle) -> void:
 	Prof.mark("respawn"); r.vis.repair(); if r == player: event.emit("respawn", {})
 	var i: Dictionary = info[r]; var f: float = i.f; var lat := 0.0
@@ -232,16 +237,21 @@ func _on_wreck(v: Vehicle) -> void:
 	if v == player: event.emit("wreck", {}); cam.start_special("wreck"); slow_t = 1.0
 	later.append([2.35, v, 1])
 var later: Array = []
+## still on its wheels, on the road and pointing more or less the right way
+func _rolls(v: Vehicle) -> bool: return v.global_basis.y.y > 0.85 and v.grounded > 2 and (-v.global_basis.z).dot(track.d_at(info[v].f)) > 0.1 and absf(track.lateral(v.global_position, info[v].f)) < track.w[int(info[v].f) % track.n]
 func _later(dt: float) -> void:
 	for e in later.duplicate():
 		e[0] -= dt
 		if e[0] > 0.0: continue
 		later.erase(e); var v: Vehicle = e[1]
+		if v != player and (e[2] == 2 or (e[2] == 1 and not _rolls(v))) and _seen(v.global_position):      # wrecks stay where they are for as long as somebody looks at them
+			var n: int = e[3] if e.size() > 3 else 0
+			if n < 26: later.append([0.35, v, e[2], n + 1]); continue
 		if e[2] == 2: v.visible = false; v.freeze = true; v.collision_layer = 0; v.collision_mask = 0; v.enabled = false; v.process_mode = Node.PROCESS_MODE_DISABLED; v.global_position.y -= 60.0; continue   # knocked out cars leave the road
 		if e[2] == 0: v.collision_mask = Vehicle.SOLID; v.collision_layer = 4; v._flip = false
 		elif not info[v].out:
 			if cfg.mode == "free": respawn_free(v)
-			elif v != player and v.global_basis.y.y > 0.85 and v.grounded > 2 and (-v.global_basis.z).dot(track.d_at(info[v].f)) > 0.1 and absf(track.lateral(v.global_position, info[v].f)) < track.w[int(info[v].f) % track.n]: pass      # still on its wheels: drives on with its dents
+			elif v != player and _rolls(v): pass      # still on its wheels: drives on with its dents
 			else: respawn(v)
 var slow_t := 0.0; var td_t := 0.0
 func slowmo(sec: float, w: Node3D) -> void: td_t = sec; cam.start_special("takedown", w)
