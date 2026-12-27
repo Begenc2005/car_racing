@@ -6,10 +6,12 @@
 
 | | |
 |---|---|
+| ![](docs/menu.jpg) | ![](docs/day.jpg) |
 | ![](docs/marina.jpg) | ![](docs/bridge.jpg) |
 | ![](docs/night.jpg) | ![](docs/dusk.jpg) |
 | ![](docs/rain.jpg) | ![](docs/cliffs.jpg) |
 | ![](docs/city.jpg) | ![](docs/park.jpg) |
+| ![](docs/mountain.jpg) | |
 
 Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje için yapıldı. Godot 4.7 ile çalışır.
 
