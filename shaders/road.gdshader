@@ -51,7 +51,7 @@ void fragment() {
 	vec2 pc = id > 0 ? vec2(UV.x, s) : wpos.xz * mat2(vec2(0.96, 0.28), vec2(-0.28, 0.96)); vec2 cs = id > 0 ? vec2(lane, 13.0) : vec2(9.0, 11.0); vec2 cq = pc / cs; vec2 ci = floor(cq); float ch = hash21(ci + 17.3 * float(id));
 	if (ch > 0.80) {
 		float h2 = hash21(ci + 5.1), h3 = hash21(ci + 9.7); vec2 a0 = vec2(0.06 + 0.26 * h2, 0.10 + 0.30 * h3); vec2 a1 = a0 + vec2(0.30 + 0.34 * h3, 0.12 + 0.44 * h2); vec2 cd = min(fract(cq) - a0, a1 - fract(cq)) * cs; vec3 jn = texture(noise_tex, wpos.xz * 0.23).rgb; cd += (jn.rg - 0.5) * 0.10; float ce = min(cd.x, cd.y); float fw = max(aw, as) * 0.6 + 0.004;   // cut by hand, not with a ruler
-		float inn = smoothstep(-fw, fw, ce); float seam = inn * (1.0 - smoothstep(0.045 - fw, 0.045 + fw, ce)) * clamp(0.03 / fw, 0.0, 1.0) * smoothstep(0.30, 0.52, jn.b + 0.25 * h2); c = mix(c, vec3(mix(0.028, 0.062, h3)) * (0.8 + 4.0 * g.g), inn * 0.72); rough = mix(rough, 0.86, inn * 0.6); c = mix(c, vec3(0.010), seam * 0.9); rough = mix(rough, 0.68, seam);
+		float inn = smoothstep(-fw, fw, ce); float seam = inn * (1.0 - smoothstep(0.045 - fw, 0.045 + fw, ce)) * clamp(0.03 / fw, 0.0, 1.0) * smoothstep(0.30, 0.52, jn.b + 0.25 * h2); c = mix(c, vec3(mix(0.026, 0.043, h3)) * (0.8 + 4.0 * g.g), inn * 0.62); rough = mix(rough, 0.86, inn * 0.6); c = mix(c, vec3(0.010), seam * 0.9); rough = mix(rough, 0.68, seam);
 	}
 	float rub = trk * smoothstep(0.50, 0.68, texture(noise_tex, vec2(floor(UV.x / 1.75) * 0.173, s * 0.0052)).r); c *= 1.0 - 0.42 * rub; rough -= 0.06 * rub;
 	if (id == 0) {   // junctions: polished arcs of turning tyres in pairs, oil where cars wait, a paler dusty middle
@@ -75,6 +75,7 @@ void fragment() {
 	if (wt > 0.02) {   // wet asphalt: long, smeared mirror images of the street
 		vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); vec3 wn = normalize(vec3((nm.x - 0.5) * 1.4 * nd, 1.0, -(nm.y - 0.5) * 1.4 * nd)); float gz = pow(1.0 - clamp(-vd.y, 0.0, 1.0), 5.0); float rr = mix(mix(0.32, 0.20, gz), 0.06, pud); float sp = mix(0.085, 0.012, pud); vec3 rf = vec3(0.0);
 		for (int i = 0; i < 3; i++) { vec3 h = normalize(wn + vec3(st.x, 0.0, st.y) * sp * float(i - 1)); vec3 d = reflect(vd, h); d.y = abs(d.y) + 0.01 + 0.40 * rr; rf += gi_reflect_local(wpos, normalize(d), rr) * (i == 1 ? 0.5 : 0.25); }
+		{ vec4 sm = scr_mirror(wpos, reflect(vd, wn), mix(0.10, 0.012, pud)); rf = mix(rf, sm.rgb * mix(1.0, 0.8, pud), sm.a); }
 		RADIANCE = vec4(rf * mix(mix(0.85, 1.9, gz), mix(1.0, 1.15, gz), pud), wt);   // looking along the street the film of water turns into a mirror
 		if (night > 0.01) { float k = 0.0; for (int i = 1; i < 5; i++) { vec3 q = wpos; q.xz += st * float(i) * float(i) * 2.6; k += lamp_at(groundmap, q) / float(i); }
 			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wt * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }

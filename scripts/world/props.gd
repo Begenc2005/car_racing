@@ -212,7 +212,7 @@ func _batch(nm: String, L: Array, m0: Mesh, m1: Mesh, mat: Material, d0: float, 
 			add_child(mi)
 
 func _cables(L: Array) -> void:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load("res://world/props/cable_0.res"); mm.instance_count = L.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = load("res://world/props/cable_0.res"); mm.instance_count = L.size()
 	for i in L.size():
-		var a := Vector3(L[i][0], L[i][1], L[i][2]); var b := Vector3(L[i][3], L[i][4], L[i][5]); var y := b - a; var x := y.cross(Vector3.FORWARD).normalized(); mm.set_instance_transform(i, Transform3D(Basis(x, y, x.cross(y).normalized()), a))
+		var a := Vector3(L[i][0], L[i][1], L[i][2]); var b := Vector3(L[i][3], L[i][4], L[i][5]); var y := b - a; var x := y.cross(Vector3.FORWARD).normalized(); mm.set_instance_transform(i, Transform3D(Basis(x, y, x.cross(y).normalized()), a)); mm.set_instance_custom_data(i, Color(0, 0, 7, 0))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = prop_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)

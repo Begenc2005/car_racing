@@ -26,6 +26,7 @@ void fragment() {
 	else if (kind == 11) { vec3 t = texture(screen_tex, vec2(UV.x, 1.0 - UV.y)).rgb; c = t * 0.2; em = t * mix(1.5, 0.7, night); r = 0.3; }
 	else if (kind == 12) em = c * 7.0;
 	else if (kind >= 13) { vec3 t = texture(tun_tex, UV).rgb; c = t * (kind == 14 ? 0.85 : 0.25); em = t * (kind == 13 ? 0.95 : (kind == 15 ? 5.0 : 0.0)); }   // tunnel: lit boxes, painted steel, lane signals
+	if (cst.z > 6.5) em = (c + 0.05) * bridge_show(wp, sig_time) * mix(0.62, 0.14, smoothstep(26.0, 80.0, wp.y));   // stay cables in the same light
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = metal; SPECULAR = 0.5;
 	EMISSION = em; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; IRRADIANCE = vec4(gi_cube(wp, wn), 1.0); float tn = in_tunnel(wp); if (tn > 0.01) RADIANCE = vec4(gi_cube(wp, (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz) * 0.8, tn); v_sun = sun_static(wp, wn);
 	HAZE

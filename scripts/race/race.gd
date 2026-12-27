@@ -33,7 +33,7 @@ func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	if free: player.enabled = true; event.emit("go", {})
 func _car(o: Dictionary, pl: bool) -> Vehicle:
 	var v := Vehicle.new(); add_child(v); v.setup(o.id, o); v.ai = not pl; v.arcade = true if not pl else cfg.get("arcade", true); racers.append(v); info[v] = {"f": 0.0, "lap": 0, "prog": 0.0, "best": 0.0, "lap_t": 0.0, "last": 0.0, "done": false, "time": 0.0, "out": false, "off": 0.0, "slot": 0, "name": "", "id": o.id, "player": pl}
-	var q := clampi(int(Game.g("detail")), 0, 3); v.vis.set_lod(([0.9, 1.2, 1.6, 3.0] if pl else [0.55, 0.7, 1.0, 2.0])[q])
+	var q := clampi(int(Game.g("detail")), 0, 3); v.vis.set_lod(([1.5, 1.7, 2.0, 3.0] if pl else [0.55, 0.7, 1.0, 2.0])[q])
 	var f := CarFX.new(); add_child(f); f.setup(v, skids, pl, racers.size()); fxs.append(f); v.hit.connect(_on_hit.bind(v)); v.wrecked.connect(_on_wreck.bind(v))
 	if pl: v.landed.connect(_on_land); v.nitro_level.connect(func(l): event.emit("nitro", {"level": l}))
 	return v

@@ -3,7 +3,7 @@ extends Node3D
 ## Owns the city, sky, props, static colliders and the player-following reflection probe.
 signal loading(p: float)
 var city: Node3D; var props: Props; var env: SkyEnv; var water: MeshInstance3D; var traffic: Traffic; var probe: ReflectionProbe; var follow: Node3D; var ready_ok := false
-var fronts: Fronts; var life: Life; var lamps: LampLights; var grass: Grass; var kn := {}; var _pp := Vector3(1e9, 0, 0); var q := {}; var rain_fx: GPUParticles3D; var parked_body := {}
+var fronts: Fronts; var life: Life; var screens: Screens; var lamps: LampLights; var grass: Grass; var kn := {}; var _pp := Vector3(1e9, 0, 0); var q := {}; var rain_fx: GPUParticles3D; var parked_body := {}
 func load_all() -> void:
 	ResourceLoader.load_threaded_request("res://world/city.scn")
 	for r in ["arch_alb", "arch_nrm", "arch_orm", "fac_alb", "fac_nrm", "fac_orm", "fac_emi", "rooms"]: ResourceLoader.load_threaded_request("res://world/%s.res" % r)
@@ -21,7 +21,7 @@ func load_all() -> void:
 	env = SkyEnv.new(); add_child(env); traffic = Traffic.new(); add_child(traffic)
 	probe = ReflectionProbe.new(); probe.size = Vector3(70, 40, 70); probe.max_distance = 260.0; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.blend_distance = 12.0; probe.origin_offset = Vector3(0, 1.0, 0); probe.enable_shadows = false; probe.cull_mask = 5; probe.reflection_mask = 2 | 4; probe.mesh_lod_threshold = 6.0; add_child(probe); probe.visible = false
 	lamps = LampLights.new(); add_child(lamps); grass = Grass.new(); add_child(grass); grass.visible = false
-	life = Life.new(); add_child(life); life.setup(self)
+	life = Life.new(); add_child(life); life.setup(self); screens = Screens.new(); add_child(screens); screens.setup()
 	ready_ok = true; loading.emit(1.0)
 
 const POLE := {"lamp1": 0.13, "lamp2": 0.17, "lamp3": 0.12, "tl_arm": 0.17, "tl_pole": 0.1, "treeA": 0.24, "treeB": 0.26, "treeC": 0.50, "palm": 0.32, "pine": 0.3, "clocklamp": 0.12}
@@ -95,8 +95,9 @@ func shadow_region(box: Rect2) -> void:
 func sun_dir() -> Vector3: return env.sun.global_transform.basis.z
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("world.f", t0_)
 func _frame(_dt: float) -> void:
-	if studio: RenderingServer.global_shader_parameter_set("gi_rp", Vector4.ZERO); return
+	if studio: RenderingServer.global_shader_parameter_set("gi_rp", Vector4.ZERO); RenderingServer.global_shader_parameter_set("scr_w", Vector4.ZERO); return
 	var p := follow.global_position if is_instance_valid(follow) else (get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else Vector3.ZERO); var a := 0; var b := 0; var da := 1e12; var db := 1e12
+	if screens: screens.tick(p, _dt)
 	for i in refl.size():
 		var d := refl[i].distance_squared_to(p)
 		if d < da: db = da; b = a; da = d; a = i
@@ -179,7 +180,7 @@ func _vfog() -> void:
 	e.volumetric_fog_density = d[0] * (1.7 if env.rain else 1.0); e.volumetric_fog_albedo = d[1]; e.volumetric_fog_anisotropy = d[2]; e.volumetric_fog_length = 190.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_ambient_inject = 0.05; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_gi_inject = 0.0; env.sun.light_volumetric_fog_energy = 1.6; e.volumetric_fog_temporal_reprojection_enabled = true
 func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
-func set_time(t: String, wet: bool) -> void: env.apply(t, wet); set_gi(t); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
+func set_time(t: String, wet: bool) -> void: env.apply(t, wet); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:
 	q = s; var e := env.env; var sun := env.sun

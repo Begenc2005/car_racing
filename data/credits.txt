@@ -45,7 +45,7 @@ Engines, exhausts, tyres, crashes, traffic, weather, city and interface: recordi
 Further sounds: Freesound.org contributors (CC0)
 
 [b]FONTS[/b]
-Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License) · Barlow — Jeremy Tribby (number plates, SIL Open Font License)
+Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License) · Barlow — Jeremy Tribby · Anton — Vernon Adams · Montserrat — Julieta Ulanovsky · Playfair Display — Claus Eggers Sørensen · Cinzel — Natanael Gama · Monoton, Righteous — Astigmatic · Lobster — Pablo Impallari (SIL Open Font License) · Syncopate — Astigmatic (Apache License 2.0), used in pictures only
 
 [b]ENGINE[/b]
 Godot Engine — © 2014–present Godot Engine contributors, © 2007–2014 Juan Linietsky, Ariel Manzur (MIT licence)

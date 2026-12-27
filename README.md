@@ -21,6 +21,7 @@ Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje
 - Yol izlemeyle önceden hesaplanmış ışık, bütün parkur için gerçek güneş gölgeleri, yağmurda yere vuran vitrin ve lamba yansımaları
 - Sesler gerçek kayıtlardan: her motor, araç üstü kayıtlardan kesilip krank açısına göre eşitlenmiş gaz açık / gaz kapalı döngülerden canlı karıştırılır; lastik, sürtünme, çarpma, rüzgâr, tünel yankısı ve trafik sesleri ayrı ayrı
 - 19 parçalık müzik listesi
+- Kulelerde ve kaldırım üstlerinde 27 dev LED ekran: görüntüleri değişir, ışığı sokağa vurur, ıslak asfalta yansır; büyük köprü geceleri renk renk aydınlanır
 - Her arabanın kendi biçiminden hesaplanmış temas gölgesi, trafikteki her aracın kendi plakası, uzaklaştıkça gökyüzünün rengine karışan hava
 - Fırtına bulutları, su birikintileri ve suda kızaklama, kırılınca fışkıran yangın muslukları
 - Işıklandırılmış hacimli lastik dumanı, yere çarpıp sıçrayan kıvılcımlar, kırılan cam ve plastik parçaları, kızaran fren diskleri, katmanlı nitro alevi, şimşek

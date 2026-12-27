@@ -25,14 +25,14 @@ func _ready() -> void:
 func apply(name: String, wet := false) -> void:
 	cur = name; rain = wet
 	var p: Dictionary = P[name]
-	var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://assets/hdri/sky_%s.hdr" % p.sky); pm.energy_multiplier = p.sky_e
+	var sky := Sky.new(); var pano: Texture2D = load("res://assets/hdri/sky_%s.hdr" % p.sky); var knee: float = {"dusk": 0.62, "golden": 1.15}.get(name, 0.0); var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/sky.gdshader"); pm.set_shader_parameter("pano", pano); pm.set_shader_parameter("energy", p.sky_e); pm.set_shader_parameter("knee", knee)
 	sky.sky_material = pm; sky.radiance_size = Sky.RADIANCE_SIZE_256; sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky = sky
 	env.sky_rotation = Vector3(0, deg_to_rad(p.rot), 0)
 	var az := deg_to_rad(p.az - p.rot); var el := deg_to_rad(p.el); var d := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	sun.look_at_from_position(d, Vector3.ZERO, Vector3.UP); sun.light_color = p.sun; sun.light_energy = p.e * (0.35 if wet and p.e > 0.3 else 1.0)
 	env.ambient_light_energy = p.amb; env.adjustment_saturation = 1.02 if name == "dusk" else 1.08; exp0 = p.exp * 1.05; env.tonemap_exposure = exp0
 	env.fog_enabled = false; env.tonemap_agx_contrast = 1.62 if name == "overcast" else 1.48
-	RenderingServer.global_shader_parameter_set("haze_tex", pm.panorama.get_rid()); RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * (1.35 if wet else 1.0), p.sky_e, 0.0045 if p.night < 0.5 else 0.007, 0.0))
+	RenderingServer.global_shader_parameter_set("haze_tex", pano.get_rid()); RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * (1.35 if wet else 1.0), p.sky_e, 0.0045 if p.night < 0.5 else 0.007, knee))
 	var gr := Gradient.new(); var wp: Color = {"day": Color(1.0, 0.985, 0.955), "golden": Color(1.0, 0.942, 0.855), "overcast": Color(0.98, 0.99, 1.0), "dusk": Color(0.97, 0.985, 0.98), "night": Color(0.99, 0.99, 1.0)}[name]; gr.set_color(0, Color(0.0, 0.0, 0.012)); gr.set_color(1, wp); var gt := GradientTexture1D.new(); gt.gradient = gr; gt.width = 256; env.adjustment_color_correction = gt
 	RenderingServer.global_shader_parameter_set("night", p.night); RenderingServer.global_shader_parameter_set("wetness", 1.0 if wet else 0.0); RenderingServer.global_shader_parameter_set("rain_amount", 1.0 if wet else 0.0)
 	RenderingServer.global_shader_parameter_set("sun_color", p.sun * sun.light_energy); RenderingServer.global_shader_parameter_set("sun_dir", d); pass

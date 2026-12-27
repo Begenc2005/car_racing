@@ -81,7 +81,7 @@ class Card extends Button:
 	var e := {}; var st := 0; var lock := false; var k := 0.0; var map: TrackMap; var tex: Texture2D
 	func _init(ev: Dictionary, s: int, l: bool) -> void:
 		e = ev; st = s; lock = l; flat = true; custom_minimum_size = Vector2(278, 430); for x in ["normal", "hover", "pressed", "focus", "disabled"]: add_theme_stylebox_override(x, StyleBoxEmpty.new())
-		var p := "res://assets/ui/tr_%s.jpg" % String(e.track).trim_suffix("_r"); if ResourceLoader.exists(p): tex = load(p)
+		var p := Game.pic(e.track, e.time); if ResourceLoader.exists(p): tex = load(p)
 		map = TrackMap.new(e.track, 4.0); map.position = Vector2(40, 196); map.size = Vector2(196, 112); add_child(map); if l: map.modulate.a = 0.25
 	func _ready() -> void: mouse_entered.connect(grab_focus); focus_entered.connect(func(): Snd.ui("hover", -8.0, 1.2)); pressed.connect(func(): Snd.ui("click", -6.0))
 	func _process(dt: float) -> void: k = lerpf(k, 1.0 if has_focus() else 0.0, 1.0 - exp(-dt * 13.0)); map.position.y = 196 - 10 * k; queue_redraw()

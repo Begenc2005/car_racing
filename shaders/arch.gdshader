@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "lit.gdshaderinc"
 #include "paving.gdshaderinc"
+global uniform float sig_time;
 uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray nrm : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray orm : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -49,6 +50,7 @@ void fragment() {
 		METALLIC = o.b; SPECULAR = 0.45;
 		v_sun = sun_static(wpos, gn); IRRADIANCE = vec4(gi * mix(0.55, 1.0, min(o.r, 1.0)), 1.0); RADIANCE = vec4(gi * 0.7, max(0.75 - 0.6 * wet, in_tunnel(wpos))); if (L == 21.0) { SPECULAR = 0.04; RADIANCE = vec4(gi * 0.15, 0.95); }
 		if (ny > 0.72) EMISSION = ALBEDO * headbeam(wpos);
+		if (night > 0.3 && wpos.z > 700.0 && wpos.y > 24.0 && abs(COLOR.r - 0.78) < 0.004 && abs(COLOR.b - 0.77) < 0.004) { float h = wpos.y - 28.0; EMISSION += (ALBEDO + 0.02) * bridge_show(wpos, sig_time) * (2.3 * exp(-max(h, 0.0) / 20.0) + 0.24 + 0.5 * smoothstep(60.0, 74.0, h)) * (0.45 + 0.55 * abs(gn.x)) * (0.6 + 0.5 * m.g); }
 	}
 	HAZE
 }

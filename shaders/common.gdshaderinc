@@ -11,3 +11,10 @@ float lamp_at(sampler2D gm, vec3 wp) {
 	float gy = g.r * 80.0 - 10.0;
 	return g.g * g.g * 2.0 * exp(-max(wp.y - gy - 1.0, 0.0) * 0.13);
 }
+
+/// flood lights of the great bridges after dark: the colour wanders slowly along the span
+vec3 bridge_show(vec3 p, float t) {
+	float k = fract(t / 44.0 + p.x * 0.00035 + p.y * 0.0012) * 4.0; float f = smoothstep(0.55, 1.0, fract(k)); int i = int(k);
+	vec3 a = i == 0 ? vec3(0.03, 0.42, 1.0) : (i == 1 ? vec3(0.42, 0.10, 1.0) : (i == 2 ? vec3(1.0, 0.07, 0.34) : vec3(1.0, 0.46, 0.10))); vec3 b = i == 0 ? vec3(0.42, 0.10, 1.0) : (i == 1 ? vec3(1.0, 0.07, 0.34) : (i == 2 ? vec3(1.0, 0.46, 0.10) : vec3(0.03, 0.42, 1.0)));
+	return mix(a, b, f) * smoothstep(0.30, 0.75, night);
+}

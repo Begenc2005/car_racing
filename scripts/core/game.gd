@@ -9,7 +9,7 @@ const Q := [
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-const VER := "4.5.0"
+const VER := "4.6.0"
 var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
@@ -38,6 +38,9 @@ func apply_view(vp: Viewport) -> void:
 	var a := int(g("aa")); vp.msaa_3d = Viewport.MSAA_DISABLED; vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED][a]; vp.use_taa = a == 3 and int(g("up")) != 2
 	vp.mesh_lod_threshold = float(g("lodpx")); vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_DISABLED, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][int(g("aniso"))]; vp.positional_shadow_atlas_size = [0, 0, 2048, 4096][int(g("shadows"))]; vp.use_debanding = a > 1
 func quality() -> Dictionary: var r: Dictionary = Q[1].duplicate(); r.merge(s.g, true); r.probe_d = [40.0, 26.0, 9.0][clampi(int(r.probe), 0, 2)]; return r
+## picture of a track: a second one, taken in the dark, for the late events
+func pic(track: String, time: String) -> String:
+	var t := track.trim_suffix("_r"); var p := "res://assets/ui/tr_%s_n.jpg" % t; return p if time in ["dusk", "night"] and ResourceLoader.exists(p) else "res://assets/ui/tr_%s.jpg" % t
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({"v": 1, "s": s, "d": d}))
 func _load() -> void:

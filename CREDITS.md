@@ -58,7 +58,7 @@ Further sounds: Freesound.org contributors (CC0)
 
 ## FONTS
 
-Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License)  
+Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad · Barlow — Jeremy Tribby (number plates) (SIL Open Font License)  
 
 ## ENGINE
 

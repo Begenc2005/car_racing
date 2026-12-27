@@ -41,7 +41,7 @@ void fragment() {
 	vec3 dn1 = dFdx(NORMAL), dn2 = dFdy(NORMAL); float sv = min((dot(dn1, dn1) + dot(dn2, dn2)) * 0.6, 0.22);   // tight curves and panel gaps would glitter, their highlights are widened instead
 	ALBEDO = col * (1.0 - 0.75 * m); METALLIC = 0.0; SPECULAR = mix(0.5, 0.85, coat) * (1.0 - tr.g); ROUGHNESS = sqrt(pow(mix(mix(v_brough, mix(coat_rough, 0.35, grime), coat), 0.6, scr), 2.0) + sv); v_brough = sqrt(v_brough * v_brough + sv);
 	vec3 gE = gi_cube(wp, wn) * ao; IRRADIANCE = vec4(gE, 1.0);
-	float occ = mix(0.35, 1.0, ao) * (1.0 - 0.85 * tr.g); vec3 rf = gi_reflect(rd, mix(v_brough, 0.02 + sv, coat)); RADIANCE = vec4(rf * occ, 1.0);
+	float occ = mix(0.35, 1.0, ao) * (1.0 - 0.85 * tr.g); vec3 rf = gi_reflect(rd, mix(v_brough, 0.02 + sv, coat)); { vec4 sm = scr_mirror(wp, rd, 0.02 + sv); rf = mix(rf, sm.rgb, sm.a); } RADIANCE = vec4(rf * occ, 1.0);
 	float fc = coat * (0.068 + 0.932 * pow(1.0 - ndv, 5.0)); EMISSION = gi_reflect(rd, clamp(v_brough + 0.15, 0.0, 1.0)) * col * m * occ * (1.0 - fc) * mix(1.35, 0.80, clamp(dot(col, vec3(0.45)), 0.0, 1.0));
 	HAZE
 }
