@@ -21,7 +21,7 @@ func load_all() -> void:
 	env = SkyEnv.new(); add_child(env); traffic = Traffic.new(); add_child(traffic)
 	probe = ReflectionProbe.new(); probe.size = Vector3(70, 40, 70); probe.max_distance = 260.0; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.blend_distance = 12.0; probe.origin_offset = Vector3(0, 1.0, 0); probe.enable_shadows = false; probe.cull_mask = 5; probe.reflection_mask = 2 | 4; probe.mesh_lod_threshold = 6.0; add_child(probe); probe.visible = false
 	lamps = LampLights.new(); add_child(lamps); grass = Grass.new(); add_child(grass); grass.visible = false
-	life = Life.new(); add_child(life); life.setup(self); screens = Screens.new(); add_child(screens); screens.setup()
+	life = Life.new(); add_child(life); life.setup(self); screens = Screens.new(); add_child(screens); screens.setup(); var gl := Garlands.new(); add_child(gl); gl.setup()
 	ready_ok = true; loading.emit(1.0)
 
 const POLE := {"lamp1": 0.13, "lamp2": 0.17, "lamp3": 0.12, "tl_arm": 0.17, "tl_pole": 0.1, "treeA": 0.24, "treeB": 0.26, "treeC": 0.50, "palm": 0.32, "pine": 0.3, "clocklamp": 0.12}
@@ -180,7 +180,9 @@ func _vfog() -> void:
 	e.volumetric_fog_density = d[0] * (1.7 if env.rain else 1.0); e.volumetric_fog_albedo = d[1]; e.volumetric_fog_anisotropy = d[2]; e.volumetric_fog_length = 190.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_ambient_inject = 0.05; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_gi_inject = 0.0; env.sun.light_volumetric_fog_energy = 1.6; e.volumetric_fog_temporal_reprojection_enabled = true
 func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
-func set_time(t: String, wet: bool) -> void: env.apply(t, wet); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
+## under rain clouds the sun throws no shadow worth a second drawing of all cars (the shade under them is baked)
+func _shadow() -> void: env.sun.shadow_enabled = int(q.get("shadows", 1)) > (1 if env.rain else 0)
+func set_time(t: String, wet: bool) -> void: env.apply(t, wet); _shadow(); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:
 	q = s; var e := env.env; var sun := env.sun
@@ -191,7 +193,7 @@ func apply_quality(s: Dictionary) -> void:
 	for n in city.get_node("rail").get_children(): n.visibility_range_end = d
 	for n in city.get_node("sign").get_children(): n.visibility_range_end = d * 2.2
 	for n in city.get_node("decal").get_children(): n.visibility_range_end = d * 0.8
-	sun.shadow_enabled = s.shadows > 0; var m := [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS]; sun.directional_shadow_mode = m[s.shadows]; sun.directional_shadow_max_distance = [50.0, 60.0, 110.0, 160.0][s.shadows]
+	_shadow(); var m := [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS]; sun.directional_shadow_mode = m[s.shadows]; sun.directional_shadow_max_distance = [50.0, 60.0, 110.0, 160.0][s.shadows]
 	if s.shadows <= 1: sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	else: sun.directional_shadow_split_1 = 0.045; sun.directional_shadow_split_2 = 0.13; sun.directional_shadow_split_3 = 0.36
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][s.shadows], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s.shadows])

@@ -3,9 +3,10 @@ extends RefCounted
 ## Opponent brain: racing-line pursuit, corner speed planning, overtaking, nitro and rubber banding.
 var v: Vehicle; var t: Track; var f := 0.0; var prof: PackedFloat32Array; var skill := 0.8
 var off := 0.0; var off_t := 0.0; var stuck := 0.0; var rnd := RandomNumberGenerator.new(); var bias := 0.0; var mistake := 0.0; var nt := 0.0; var ramps: Array = []
+var style := 0.0; var dr_t := 0.0; var dr_cool := 0.0
 func _init(car: Vehicle, track: Track, sk: float, sd: int) -> void:
 	v = car; t = track; skill = sk; rnd.seed = sd; bias = rnd.randf_range(-0.9, 0.9)
-	nt = rnd.randf_range(2.0, 6.0)
+	nt = rnd.randf_range(2.0, 6.0); style = clampf(rnd.randf_range(-0.25, 0.75) + sk * 0.5, 0.0, 1.0)
 ## corner speeds and braking points from what this car can really do on this surface
 func plan() -> void:
 	var wet: float = v._wet; var ab: float = v.spec.brake * 9.81 * 0.78 * lerpf(0.60, 0.86, skill) * (1.0 - 0.12 * wet)
@@ -21,10 +22,10 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 	var p := v.global_position; f = t.locate(p, f); var sp := maxf(v.speed, 0.0)
 	var la := (6.5 + sp * 0.42) / t.step; var i := int(f)
 	# --- avoidance
-	var lat := t.lateral(p, f); var want := bias; var fwd := -v.global_transform.basis.z
+	var lat := t.lateral(p, f); var want := bias; var crowd := false; var fwd := -v.global_transform.basis.z
 	for e in others:
 		if e == v: continue
-		var q: Vector3 = e.global_position - p; var ah := q.dot(fwd)
+		var q: Vector3 = e.global_position - p; var ah := q.dot(fwd); crowd = crowd or (ah > -5.5 and ah < 11.0 and q.length() < 11.0)
 		if ah > 0.0 and ah < 9.0 + sp * 0.55:
 			var ol := t.lateral(e.global_position, f + ah / t.step); var closing: float = sp - e.speed
 			if absf(ol - lat) < 2.5 and closing > -2.0: want = ol + (2.9 if (lat > ol if absf(lat - ol) > 0.3 else ol < 0.0) else -2.9) - t.o[(i + int(ah / t.step)) % t.n]
@@ -52,6 +53,15 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 	var tgt := t.at(f + la, tl)
 	var loc := v.global_transform.affine_inverse() * tgt; var dist := maxf(Vector2(loc.x, loc.z).length(), 1.0); var curv := 2.0 * loc.x / (dist * dist)
 	var ang := atan(v.wheel_base * curv * 1.15); var lim := minf(deg_to_rad(v.spec.lock), atan(v.wheel_base * 17.0 * v.spec.mu / maxf(sp * sp, 1.0)) + deg_to_rad(5.0)); v.in_steer = clampf(ang / lim, -1.0, 1.0)
+	# --- drifting: the show-offs throw the car into the tight corners and hold it there on the throttle
+	v.in_hand = false; dr_cool = maxf(dr_cool - dt, 0.0); dr_t = maxf(dr_t - dt, 0.0); var side := 1.0 if curv > 0.0 else -1.0
+	if v.drift:
+		var g := v.linear_velocity; g.y = 0.0; var to := tgt - p; to.y = 0.0; var A: float = 17.5 * v.spec.mu * v.grip_mul
+		var need := -2.0 * g.cross(to).y / maxf(g.length() * to.length_squared(), 1.0) * sp * sp * 1.10      # sideways pull the line asks for, + to the right
+		var into := (-need * v.drift_dir / A - 0.60) / 0.52; v.in_steer = clampf(-into * v.drift_dir, -1.0, 1.0) if into > -0.85 and v.drift_t < 2.8 else 0.0; dr_cool = 2.2
+		if dr_t > 0.0 and v.grounded > 2: v.in_hand = true; v.in_steer = -v.drift_dir
+	elif style > 0.45 and not crowd and dr_cool <= 0.0 and v.grounded == 4 and v.wreck_t <= 0.0 and sp > 16.0 and sp < 60.0 and absf(curv) > 1.0 / 75.0 and absf(curv) * sp * sp > 6.8 * v.spec.mu and absf(lat) < t.w[i] - 1.6:
+		dr_t = 0.16; dr_cool = rnd.randf_range(2.0, 5.0); v.in_hand = true; v.in_steer = side
 	# --- speed
 	var band := clampf(gap / (160.0 if gap > 0.0 else lerpf(90.0, 190.0, skill)), -1.0, 1.0)            # + : AI is behind the player
 	var ps := prof[(i + int(sp * 0.12 / t.step) + 1) % t.n] * (1.0 + (0.045 * band if band > 0.0 else lerpf(0.24, 0.07, skill) * band)) * (0.86 if absf(lat) > t.w[i] else 1.0)

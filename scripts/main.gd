@@ -1,6 +1,6 @@
 extends Node
 ## Game flow: boot, menu backdrop, garage, races, pause, photo mode and results.
-var ui: UIRoot; var world: World; var race: Race; var cam: ChaseCam; var show_room: Showroom; var hud: Hud; var pin: PlayerInput; var mb: MotionBlur; var comp: Compositor; var rain: Rain; var attrs := CameraAttributesPractical.new()
+var ui: UIRoot; var world: World; var race: Race; var cam: ChaseCam; var show_room: Showroom; var hud: Hud; var pin: PlayerInput; var mb: MotionBlur; var comp: Compositor; var rain: Rain; var mirror: RoadMirror; var attrs := CameraAttributesPractical.new()
 var mode := "boot"; var ph := {"blur": 0.45, "exp": 1.0, "fov": 46.0}; var last_menu := "career"; var last_e := {}; var busy := false; var stage: Node3D; var mcar: CarVisual; var shot := 0; var shot_t := 0.0; var spot := 0; var amb: Ambience; var under := 0.0; var utick := 0; var paud: CarAudio; var base_exp := 1.0; var fin := false; var tun_t := 0.0; var dofk := 0.0; var dyn_scale := 0.0; var dyn_t := 0.0; var dyn_n := 0; var dyn_up := 0; var dyn_wait := 4.0; var bolt := 0.0; var bolt_t := 9.0
 ## track, sample index, lateral offset, heading offset, time of day, rain
 const SPOTS := [["marina", 0.115, 0.0, 0.35, "golden", false], ["marina", 0.30, 0.0, -0.3, "dusk", true], ["skybridge", 0.42, 0.0, 0.3, "golden", false], ["downtown", 0.35, 0.0, 0.3, "night", true]]
@@ -8,14 +8,14 @@ const SHOTS := [[Vector3(-3.2, 0.75, -5.4), Vector3(-1.6, 0.62, -5.9), Vector3(-
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 20; ui = UIRoot.new(); add_child(ui); ui.setup(self); ui.open("loading", ["res://assets/ui/poster0.jpg"]); await get_tree().process_frame; await get_tree().process_frame
 	world = World.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world); world.loading.connect(func(p): if ui.bar: ui.bar.v = p * 0.96); await world.load_all()
-	cam = ChaseCam.new(); cam.cull_mask &= ~16; add_child(cam); cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.attributes = attrs; cam.current = true; comp = Compositor.new(); mb = MotionBlur.new(); comp.compositor_effects = [mb]; cam.compositor = comp; rain = Rain.new(); rain.cam = cam; rain.emitting = false; add_child(rain)
+	cam = ChaseCam.new(); cam.cull_mask &= ~16; add_child(cam); cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.attributes = attrs; cam.current = true; comp = Compositor.new(); mb = MotionBlur.new(); comp.compositor_effects = [mb]; cam.compositor = comp; rain = Rain.new(); rain.cam = cam; rain.emitting = false; add_child(rain); mirror = RoadMirror.new(); mirror.main = self; add_child(mirror)
 	show_room = Showroom.new(); add_child(show_room); show_room.visible = false; amb = Ambience.new(); add_child(amb); amb.setup(world); amb.flash.connect(func(a): bolt = a; bolt_t = 0.0)
 	Snd.warm(); apply_quality(); if ui.bar: ui.bar.v = 1.0
 	if OS.get_environment("MR_TEST") != "" and ResourceLoader.exists("res://tests/auto.gd"): var t = load("res://tests/auto.gd").new(); t.main = self; add_child(t); return
 	if Bench.wanted() != "": _menu_scene(); mode = "menu"; var b := Bench.new(); b.name = "Bench"; add_child(b); b.run(self, Bench.wanted()); return
 	await ui.fade.to(1.0, 0.35); _menu_scene(); ui.open("splash", [], false); Snd.music("menu"); ui.fade.to(0.0, 0.8)
 func apply_quality() -> void:
-	dyn_scale = 0.0; dyn_up = 0; var q := Game.quality(); world.apply_quality(q); Game.apply_view(get_viewport()); mb.strength = float(Game.s.mb_amt) if int(q.mblur) else 0.0; mb.enabled = int(q.mblur) == 1; mb.samples = [9, 12, 16, 20, 12][int(Game.s.preset)]; RenderingServer.camera_attributes_set_dof_blur_quality([RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_MEDIUM, RenderingServer.DOF_BLUR_QUALITY_HIGH, RenderingServer.DOF_BLUR_QUALITY_MEDIUM][int(Game.s.preset)], false); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON); _studio_env()
+	dyn_scale = 0.0; dyn_up = 0; var q := Game.quality(); world.apply_quality(q); mirror.quality(int(Game.s.preset)); Game.apply_view(get_viewport()); mb.strength = float(Game.s.mb_amt) if int(q.mblur) else 0.0; mb.enabled = int(q.mblur) == 1; mb.samples = [9, 12, 16, 20, 12][int(Game.s.preset)]; RenderingServer.camera_attributes_set_dof_blur_quality([RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_LOW, RenderingServer.DOF_BLUR_QUALITY_MEDIUM, RenderingServer.DOF_BLUR_QUALITY_HIGH, RenderingServer.DOF_BLUR_QUALITY_MEDIUM][int(Game.s.preset)], false); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON); _studio_env()
 func _studio_env() -> void: if cam and show_room: cam.environment = show_room.env if show_room.visible else null
 func apply_input() -> void:
 	if pin: pin.apply()

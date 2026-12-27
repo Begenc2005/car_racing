@@ -58,7 +58,7 @@ Further sounds: Freesound.org contributors (CC0)
 
 ## FONTS
 
-Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad · Barlow — Jeremy Tribby (number plates) (SIL Open Font License)  
+Exo 2 — Natanael Gama · Russo One — Jovanny Lemonad (SIL Open Font License) · Barlow — Jeremy Tribby · Anton — Vernon Adams · Montserrat — Julieta Ulanovsky · Playfair Display — Claus Eggers Sørensen · Cinzel — Natanael Gama · Monoton, Righteous — Astigmatic · Lobster — Pablo Impallari (SIL Open Font License) · Syncopate — Astigmatic (Apache License 2.0), used in pictures only  
 
 ## ENGINE
 

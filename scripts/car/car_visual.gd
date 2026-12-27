@@ -193,6 +193,8 @@ func _canon(nm: String, im: Material) -> Material:
 			return paint2_mat
 		"rim":
 			var m := StandardMaterial3D.new(); m.metallic = 1.0; m.roughness = 0.24; m.albedo_color = Color(0.6, 0.6, 0.62); var rm := lit(m); rim_mats.append(rm); return rm
+		"console":   # displays on the dashboard
+			var c := StandardMaterial3D.new(); c.albedo_color = Color(0.01, 0.01, 0.012); c.roughness = 0.16; c.emission_enabled = true; c.emission = Color.WHITE; c.emission_texture = load("res://assets/tex/console.png"); c.emission_energy_multiplier = 0.9; return lit(c)
 		"rim_dark": return _std("rim_dark", Color(0.035, 0.035, 0.038), 0.85, 0.32)
 		"chrome": return _std("chrome", Color(0.82, 0.83, 0.85), 1.0, 0.07)
 		"chrome_dark": return _std("chrome_dark", Color(0.16, 0.165, 0.175), 1.0, 0.2)

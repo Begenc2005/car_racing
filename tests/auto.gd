@@ -55,12 +55,14 @@ func _run(cmds: String) -> void:
 					for n in tests[k2]: n.set_process(true)
 					if k2 == "hud": main.hud.visible = true
 				print("PROF ", res)
+			"mark": print("MARK ", v, " ", Engine.get_frames_drawn())
 			"still": Kit.still = v == "1"
 			"ph": # orbit yaw,pitch,dist,fov,blur
 				var q := v.split_floats(","); main.get_tree().paused = true; main.hud.visible = false; main.cam.process_mode = Node.PROCESS_MODE_ALWAYS; main.cam.special = "photo"; main.cam.orbit = Vector2(main.race.player.global_rotation.y + q[0], q[1]); main.cam.orbit_d = q[2]; main.ph.fov = q[3]; main.ph.blur = q[4]; main.ui.close(); main.ui.name_ = "photo"; for i in 3: await get_tree().process_frame
 			"key": Input.action_press(v)
 			"keyup": Input.action_release(v)
 			"vram": load("res://tests/vram.gd").go(main)
+			"ck": var q := v.split(","); print(load("res://tests/ck.gd").go(main, q[0], float(q[1]), float(q[2]), float(q[3]), float(q[4]))); for i in 3: await get_tree().process_frame
 			"cost": await load("res://tests/cost.gd").go(main)
 			"prims": await load("res://tests/prims.gd").go(main)
 			"lineup": load("res://tests/lineup.gd").go(main, int(v)); for i in 3: await get_tree().process_frame

@@ -28,7 +28,7 @@ func _setup_rival() -> void:
 	var k: String = MIX.pick(id); tb = MIX.table()[k]; var q: Dictionary = tb.on; var n: int = q.rpm.size(); var st := maxi(1, int(round(n / 7.0)))
 	for i in range(1, n, st):
 		var p := AudioStreamPlayer3D.new(); p.unit_size = 6.5; p.max_distance = 230.0; p.attenuation_filter_cutoff_hz = 5000.0; p.attenuation_filter_db = -18.0; p.bus = "Engine"; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP; p.stream = MIX.stream(tb, k, "on", i); p.volume_db = -80.0; add_child(p); rl.append([p, float(q.rpm[i]) * pr[1], float(q.cyc[i]), float(q.n[i]) / p.stream.mix_rate, db_to_linear(clampf(float(q.db[i]) * 0.35, -8.0, 2.0))])
-	for n2 in ["sq_drift", "roll_fast"]: var p := AudioStreamPlayer3D.new(); p.unit_size = 4.0; p.max_distance = 90.0; p.bus = "SFX"; p.stream = Snd.fxloop(n2); p.volume_db = -80.0; add_child(p); p.play(randf() * 3.0); P[n2] = p
+	for n2 in ["sq_drift", "roll_fast", "roll_wet"]: var p := AudioStreamPlayer3D.new(); p.unit_size = 4.0; p.max_distance = 90.0; p.bus = "SFX"; p.stream = Snd.fxloop(n2); p.volume_db = -80.0; add_child(p); p.play(randf() * 3.0); P[n2] = p
 func _exit_tree() -> void: if mix: mix.stop(); mix = null
 func _sv(n: String, vol: float, pitch := 1.0) -> void:
 	var p = P[n]; p.volume_db = linear_to_db(maxf(vol, 0.0001)); p.pitch_scale = clampf(pitch, 0.3, 2.6); var on := vol > 0.0008
@@ -135,4 +135,4 @@ func _rival(dt: float) -> void:
 			p.volume_db = linear_to_db(g) + pr[0]; p.pitch_scale = clampf(rp / e[1], 0.3, 2.5)
 	var s := v.linear_velocity.length(); var sl := 0.0
 	for i in 4: if v.contact[i]: sl = maxf(sl, clampf((v.slip[i] - 1.1) * 0.6, 0.0, 1.0))
-	sq[0] = lerpf(sq[0], sl * clampf(s / 10.0, 0.0, 1.0) * (1.0 - 0.7 * wet), 1.0 - exp(-dt * 9.0)); _sv("sq_drift", sq[0] * 0.8, 0.9 + s * 0.003); _sv("roll_fast", clampf(s / 60.0, 0.0, 1.0) * 0.5 * (1.0 if v.grounded > 0 else 0.0), 0.75 + s * 0.006)
+	sq[0] = lerpf(sq[0], sl * clampf(s / 10.0, 0.0, 1.0) * (1.0 - 0.7 * wet), 1.0 - exp(-dt * 9.0)); _sv("sq_drift", sq[0] * 0.8, 0.9 + s * 0.003); _sv("roll_fast", clampf(s / 60.0, 0.0, 1.0) * 0.5 * (1.0 if v.grounded > 0 else 0.0), 0.75 + s * 0.006); _sv("roll_wet", wet * clampf(s / 34.0, 0.0, 1.0) * (0.75 if v.grounded > 0 else 0.0), 0.80 + s * 0.006)

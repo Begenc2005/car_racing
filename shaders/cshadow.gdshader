@@ -5,14 +5,17 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 uniform sampler2D occ : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec3 box = vec3(0.9, 1.3, 2.2);   // half width, height, half length
 instance uniform float fade = 1.0;
-varying vec3 wpos; varying vec3 lp; varying flat vec3 ls; varying flat float share;
+varying flat float below; varying vec3 wpos; varying vec3 lp; varying flat vec3 ls; varying flat float share;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; lp = VERTEX; ls = normalize(sun_dir * mat3(MODEL_MATRIX));
-	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); v.xyz *= 1.0 - 0.045 / max(INV_VIEW_MATRIX[3].y - wpos.y, 0.35);   // lifted towards the eye: never cut by a crowned road
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); v.xyz *= 1.0 - 0.016 / max(INV_VIEW_MATRIX[3].y - wpos.y, 0.35);   // lifted towards the eye: never cut by a crowned road
+	below = (CAMERA_VISIBLE_LAYERS & 1u) == 0u ? 1.0 : 0.0; if (below > 0.5) v = MODELVIEW_MATRIX * vec4(VERTEX + vec3(0.0, 0.17, 0.0), 1.0);   // seen from below the road (road_mirror.gd): the dark underside of the car
 	POSITION = PROJECTION_MATRIX * v;
 	vec3 o = MODEL_MATRIX[3].xyz; float s = dot(sun_color.rgb, vec3(0.3, 0.5, 0.2)) * max(sun_dir.y, 0.0); float a = dot(gi_ground_lod(o, 1.0), vec3(0.3, 0.5, 0.2)); share = gi_rp.w > 0.5 && sun_par.x > 0.5 ? s / (s + a + 1e-4) : 0.0;
 }
 void fragment() {
+	if (below > 0.5) { vec2 e = smoothstep(vec2(0.04), vec2(-0.10), abs(lp.xz) - box.xz * vec2(0.90, 0.93)); ALBEDO = vec3(0.004); ALPHA = e.x * e.y * step(0.98, fade); }
+	else {
 	float a = texture(occ, UV).r * fade;
 	if (share > 0.05) {   // the sun is not dimmed by a car standing beside the point, only by one in front of it
 		float sh = 0.0; vec2 k = ls.xz / max(ls.y, 0.05);
@@ -20,4 +23,5 @@ void fragment() {
 		a *= 1.0 - share * sun_static(wpos, vec3(0.0, 1.0, 0.0)) * (1.0 - sh);
 	}
 	ALBEDO = vec3(0.0); ALPHA = a * 0.985 * haze(VERTEX, INV_VIEW_MATRIX).w;
+	}
 }

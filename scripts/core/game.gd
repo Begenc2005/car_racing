@@ -9,7 +9,7 @@ const Q := [
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-const VER := "4.6.0"
+const VER := "4.7.0"
 var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
@@ -67,7 +67,7 @@ func _career() -> void:
 	var T := [["marina", "race", "golden", 0, 2], ["downtown", "race", "day", 0, 2], ["marina", "time", "day", 0, 2], ["oldtown", "elim", "golden", 0, 9], ["skybridge", "race", "golden", 0, 1],
 		["downtown_r", "takedown", "dusk", 0, 9], ["tunnel", "race", "day", 0, 2], ["oldtown", "drift", "golden", 0, 9], ["marina_r", "race", "night", 0, 2], ["skybridge_r", "elim", "overcast", 1, 9],
 		["grand", "race", "golden", 0, 1], ["downtown", "drift", "night", 1, 9], ["tunnel_r", "takedown", "dusk", 0, 9], ["oldtown_r", "race", "overcast", 1, 2], ["skybridge", "time", "dusk", 0, 2],
-		["marina", "elim", "night", 1, 9], ["grand_r", "race", "dusk", 0, 1], ["downtown", "race", "night", 1, 3], ["oldtown", "takedown", "golden", 0, 9], ["tunnel", "time", "night", 0, 2],
+		["marina", "elim", "night", 1, 9], ["grand_r", "race", "dusk", 0, 1], ["downtown", "race", "night", 1, 3], ["oldtown", "takedown", "night", 1, 9], ["tunnel", "time", "night", 0, 2],
 		["skybridge_r", "race", "night", 1, 2], ["downtown_r", "elim", "night", 0, 9], ["marina_r", "drift", "dusk", 1, 9], ["tunnel_r", "race", "overcast", 1, 3], ["grand", "race", "night", 1, 2]]
 	var pools := [["kestrel", "vulcan", "toygar", "meltem"], ["vulcan", "sovereign", "toygar", "kestrel", "meltem", "nocturne"], ["nocturne", "falcone", "toygar", "sovereign", "meltem", "vulcan"], ["falcone", "vesper", "nocturne", "basilisk"], ["vesper", "basilisk", "solaris", "akhal", "falcone"]]
 	for i in T.size():

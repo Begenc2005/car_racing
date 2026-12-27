@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "lit.gdshaderinc"
+#include "mirror.gdshaderinc"
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D c1 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D c2 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D n1 : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D n2t : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform int hq = 1;
@@ -76,9 +77,10 @@ void fragment() {
 		vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); vec2 st = normalize(vd.xz + 1e-4); vec3 wn = normalize(vec3((nm.x - 0.5) * 1.4 * nd, 1.0, -(nm.y - 0.5) * 1.4 * nd)); float gz = pow(1.0 - clamp(-vd.y, 0.0, 1.0), 5.0); float rr = mix(mix(0.32, 0.20, gz), 0.06, pud); float sp = mix(0.085, 0.012, pud); vec3 rf = vec3(0.0);
 		for (int i = 0; i < 3; i++) { vec3 h = normalize(wn + vec3(st.x, 0.0, st.y) * sp * float(i - 1)); vec3 d = reflect(vd, h); d.y = abs(d.y) + 0.01 + 0.40 * rr; rf += gi_reflect_local(wpos, normalize(d), rr) * (i == 1 ? 0.5 : 0.25); }
 		{ vec4 sm = scr_mirror(wpos, reflect(vd, wn), mix(0.10, 0.012, pud)); rf = mix(rf, sm.rgb * mix(1.0, 0.8, pud), sm.a); }
-		RADIANCE = vec4(rf * mix(mix(0.85, 1.9, gz), mix(1.0, 1.15, gz), pud), wt);   // looking along the street the film of water turns into a mirror
+		vec2 tl = (VIEW_MATRIX * vec4(wn - vec3(0.0, 1.0, 0.0), 0.0)).xy; vec4 cm = car_mirror(wpos, SCREEN_UV, tl * mix(0.05, 0.10, pud), mix(0.055, 0.008, pud), FRAGCOORD.xy);
+		RADIANCE = vec4(rf * mix(mix(0.85, 1.9, gz), mix(1.0, 1.15, gz), pud) * (1.0 - cm.a), wt); em += cm.rgb * wt * mix(mix(0.30, 0.80, gz), mix(0.52, 0.90, gz), pud);   // looking along the street the film of water turns into a mirror
 		if (night > 0.01) { float k = 0.0; for (int i = 1; i < 5; i++) { vec3 q = wpos; q.xz += st * float(i) * float(i) * 2.6; k += lamp_at(groundmap, q) / float(i); }
-			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * night * wt * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
+			float fr = 0.03 + 0.97 * pow(1.0 - clamp(-vd.y, 0.0, 1.0), 4.0); em += LAMP_COL * k * fr * (1.0 - cm.a) * night * wt * mix(0.05, 0.22, pud) * (0.6 + 0.8 * n2.r); }
 	}
 	EMISSION = em + (c + vec3(0.012 * film)) * headbeam(wpos);
 	HAZE

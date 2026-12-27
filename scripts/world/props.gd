@@ -188,6 +188,7 @@ func tree_ranges(d: int) -> void:
 	for mi in forest[0]: mi.visibility_range_end = r[0]
 	for mi in forest[1]: mi.visibility_range_begin = r[0]; mi.visibility_range_end = r[1]
 	for mi in forest[2]: (mi.material_override as ShaderMaterial).set_shader_parameter("near_cut", r[1] - 3.0)
+const MIRRORED := ["tl_arm", "tl_pole", "lamp1", "lamp2", "lamp3", "chevron", "gantry", "nitro", "ramp"]   # seen upside down in wet streets
 func _batch(nm: String, L: Array, m0: Mesh, m1: Mesh, mat: Material, d0: float, d1: float, shadow: bool) -> void:
 	var cells := {}
 	for q in L:
@@ -203,6 +204,7 @@ func _batch(nm: String, L: Array, m0: Mesh, m1: Mesh, mat: Material, d0: float, 
 				if mm.use_custom_data: mm.set_instance_custom_data(i, Color(q[5], 0, 0, 0))
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "%s_%d_%d_%d" % [nm, k.x, k.y, lod]
 			if mat: mi.material_override = mat
+			if nm in MIRRORED: mi.layers |= RoadMirror.PROPS
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if shadow: mi.set_meta("sh", lod)
 			if m1:

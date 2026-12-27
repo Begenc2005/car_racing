@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, world_vertex_coords;
 // What the lamps of a car do to the air and the road: a small halo, long mirror streaks on wet asphalt and a pool of light in front.
 #include "lit.gdshaderinc"
+global uniform vec4 mir_p;
 uniform sampler2D pool_tex : filter_linear_mipmap, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 lf = vec4(0.6, 0.65, -2.0, 0.0);   // head lamps: half distance, height, z, power
 instance uniform vec4 lr = vec4(0.6, 0.75, 2.0, 0.0);    // tail lamps
@@ -23,6 +24,7 @@ void vertex() {
 	}
 	if (k == 8 && lf.w > 0.01) { kind = 2.0; o = (MODEL_MATRIX * vec4(q.x * 4.2, 0.05, lf.z + 0.3 - (0.5 - q.y * 0.5) * 16.0, 1.0)).xyz; amp = gnd * lf.w * 0.060 * (1.0 - 0.35 * wetness); col = vec3(1.0, 0.95, 0.82); }
 	if (k >= 4) amp *= smoothstep(0.86, 0.96, normalize(MODEL_MATRIX[1].xyz).y);   // a car on its side has no road below its lamps
+	if (k >= 4) amp *= (CAMERA_VISIBLE_LAYERS & 1u) == 0u ? 0.0 : (dot(mir_p.xyz, mir_p.xyz) > 0.5 && k < 8 ? 0.55 : 1.0);   // the mirror picture carries the lamps itself
 	nw = o.xz; VERTEX = amp > 0.001 ? o : vec3(0.0, -500.0, 0.0);
 }
 void fragment() {

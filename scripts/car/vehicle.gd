@@ -325,8 +325,12 @@ func _auto_shift(tr: float, thr: float) -> void:
 	if rev or shift_t > 0.0 or grounded < 2 or _since < 0.35: return
 	var g: Array = spec.gears; var red: float = spec.red
 	var upr := red * lerpf(0.62, 0.955, throttle); var ds := red * lerpf(0.26, 0.56, throttle)
-	if tr > upr and gear < g.size() and slip_long[2] < 2.5: _shift(gear + 1)
-	elif gear > 1 and tr < ds and tr * g[gear - 2] / g[gear - 1] < red * lerpf(0.62, 0.80, throttle): _shift(gear - 1)
+	var lim := red * lerpf(0.62, 0.80, throttle)
+	if tr > upr and gear < g.size() and slip_long[2] < 2.5 and absf(speed / _r[2] * ratio()) * 9.549 > upr * 0.62: _shift(gear + 1)      # not on wheels that only spin
+	elif gear > 1 and tr < ds and tr * g[gear - 2] / g[gear - 1] < lim:
+		var n := gear - 1
+		while throttle > 0.7 and n > 1 and tr * g[n - 2] / g[gear - 1] < lim * 0.9: n -= 1      # kick-down: straight into the right gear
+		_shift(n)
 func shift(d: int) -> void:
 	if shift_t > 0.0: return
 	if d > 0:

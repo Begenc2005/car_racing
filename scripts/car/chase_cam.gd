@@ -2,6 +2,7 @@ class_name ChaseCam
 extends Camera3D
 ## Race camera: chase (near / far), bonnet, bumper, cockpit, look-back, takedown and orbit shots.
 enum M { CHASE, FAR, HOOD, BUMPER, COCKPIT }
+const SEAT := {"falcone": Vector2(0.255, 0.48), "akhal": Vector2(0.17, 0.42)}   # eye above and behind the steering wheel
 var v: Vehicle; var mode := M.CHASE; var look_back := false; var shake := 0.0; var fv := 62.0; var base_fov := 62.0; var d := Vector3(0, 0, -1); var pos := Vector3.ZERO; var ready_pos := false; var t := 0.0; var special := ""; var sp_t := 0.0; var sp_target: Node3D; var shake_mul := 1.0; var noise := FastNoiseLite.new(); var up_s := Vector3.UP; var orbit := Vector2(0.6, 0.18); var orbit_d := 6.0; var lag := 0.0; var y_s := 0.0
 func _ready() -> void: near = 0.08; far = 4200.0; noise.frequency = 1.3; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 10
 func snap() -> void: ready_pos = false
@@ -33,9 +34,11 @@ func _frame(dt: float) -> void:
 		var p := Vector3(0, Hh * 0.80, -L * 0.16)
 		if mode == M.BUMPER: p = Vector3(0, 0.55, -L * 0.5 - 0.05)
 		if mode == M.COCKPIT:
-			var st: Array = v.vis.meta.steer.pos; p = Vector3(st[0], st[2] + 0.36, -st[1] + 0.62)
-		var b := x.basis.orthonormalized(); if look_back: b = b.rotated(b.y, PI)
-		global_transform = Transform3D(b, x * p); fv = lerpf(fv, base_fov + 4.0 + spd * 16.0 + nit * 1.5, 1.0 - exp(-dt * 4.0))
+			var st: Array = v.vis.meta.steer.pos; var e: Vector2 = SEAT.get(v.vis.id, Vector2(0.30, 0.55)); p = Vector3(st[0], st[2] + e.x, -st[1] + e.y)
+		var b := x.basis.orthonormalized()
+		if look_back: b = b.rotated(b.y, PI)
+		if mode == M.HOOD: b = b.rotated(b.x, 0.075)   # more road, less bonnet
+		global_transform = Transform3D(b, x * p); fv = lerpf(fv, base_fov + 4.0 + spd * (16.0 if mode != M.COCKPIT else 6.0) + nit * 1.5, 1.0 - exp(-dt * 4.0))
 	var a := (shake * 0.05 + pow(spd, 3.0) * 0.007 + (0.008 if v.nitro_on > 0 else 0.0)) * shake_mul
 	if a > 0.0001: rotate_object_local(Vector3.RIGHT, noise.get_noise_2d(t * 26.0, 0.0) * a); rotate_object_local(Vector3.UP, noise.get_noise_2d(0.0, t * 26.0) * a)
 	fov = clampf(fv, 40.0, 105.0)
