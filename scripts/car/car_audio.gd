@@ -77,7 +77,7 @@ func _player(dt: float) -> void:
 	for i in 4:
 		if not v.contact[i]: continue
 		var x := clampf((v.slip[i] - 1.08) * 0.62, 0.0, 1.0); var sf: String = v.surface[i]
-		if sf == "grass": gr += 0.25; continue
+		if sf != "road" and sf != "walk": gr += [0.25, 0.32][int(sf in ["gravel", "scree"])] * (1.0 + 0.8 * x); continue
 		if sf == "walk": rg += 0.25
 		sl = maxf(sl, x); if v.slip_long[i] > 1.2: lk = maxf(lk, clampf((v.slip_long[i] - 1.1) * 0.9, 0.0, 1.0))
 	var mv := clampf(s / 9.0, 0.0, 1.0); var dry := 1.0 - 0.72 * wet; var spin := clampf(maxf(absf(v.omega[2]), absf(v.omega[3])) * 0.34 / 14.0, 0.0, 1.0) * lk

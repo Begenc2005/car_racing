@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Meridian Rush"
-config/version="4.7.1"
+config/version="5.0.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.012, 0.014, 0.02, 1)
@@ -60,6 +60,70 @@ occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
+land_vis={
+"type": "sampler2D",
+"value": ""
+}
+land_sun={
+"type": "sampler2D",
+"value": ""
+}
+land_tun={
+"type": "sampler2D",
+"value": ""
+}
+land_h={
+"type": "sampler2D",
+"value": ""
+}
+land_up={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+land_gnd={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+land_lamp={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+land_dir={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+air_r={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+land_ix={
+"type": "sampler2D",
+"value": ""
+}
+land_tiles={
+"type": "sampler2D",
+"value": ""
+}
+land_rows={
+"type": "float",
+"value": 1.0
+}
+cloud_tex={
+"type": "sampler2D",
+"value": "res://assets/tex/cloud_shade.png"
+}
+cloud_p={
+"type": "vec4",
+"value": Vector4(0, 0, 0.0002, 0)
+}
+land_lampm={
+"type": "sampler2D",
+"value": ""
+}
+land_on={
+"type": "float",
+"value": 0.0
+}
 mir_tex={
 "type": "sampler2D",
 "value": ""
@@ -67,6 +131,10 @@ mir_tex={
 mir_p={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+mir_c={
+"type": "vec4",
+"value": Vector4(100000, 100000, 1, 0)
 }
 mir_h={
 "type": "float",

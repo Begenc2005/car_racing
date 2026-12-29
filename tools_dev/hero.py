@@ -305,6 +305,70 @@ CFG['vulcan']=dict(f='flat/a86896.blend',L=4.74,ax='+Y',front='rear',key2=1,spli
   (r'\|Car paint\.002','caliper'),(r'\|Car paint','paint'),(r'Wheel\..*\|Steel','rim'),(r'Wheel\..*\|','rim_dark'),(r'WheelBrake.*\|','caliper'),(r'\|(Emissionglass|Material\.002)','lamp_tail'),(r'\|Red car','glass_red'),(r'\|Carlight shingle chrome orange','lamp_signal'),(r'\|Carlight shingle chrome white','lamp_head'),
   (r'^light.*\|led','lamp_head'),(r'^light.*\|Material\.003','gloss_black'),(r'\|Material\.003','glass_dark'),(r'\|Glass','glass_clear'),(r'\|(Steel|led)','chrome'),(r'\|(Piano|Carbon)','gloss_black'),(r'\|','matte_black')],
   steer=r'^$',wheel=r'Muscle car-Wheel\.|@w',cal=r'WheelBrake')
+def pre_samum(sc):
+    """one clean shell: the canopy pieces become tinted glass, small decals go"""
+    for o in list(sc.objects):
+        if o.type=='MESH' and len(o.data.polygons)<12: bpy.data.objects.remove(o)
+def pre_alabay(sc):
+    for o in sc.objects:
+        if o.type=='MESH': o.data.transform(o.matrix_world) if False else None
+    for o in list(sc.objects):
+        if o.type=='MESH' and o.data.materials and re.search('Tire_|Material.02[78]$|Material.028',o.data.materials[0].name) and not re.match(r'Object_(43|46|49|52)',o.name): bpy.data.objects.remove(o)
+    for o in sorted([o for o in sc.objects if o.type=='MESH'],key=lambda o:-len(o.data.polygons))[:14]: print('BIG',o.name,len(o.data.polygons),o.data.materials[0].name)
+    r=[o for o in sc.objects if o.parent is None]
+    for o in r: o.matrix_world=Matrix.Scale(1.13,4,Vector((0,0,1)))@o.matrix_world
+    bpy.context.view_layer.update()
+CFG['samum']=dict(genuv=1,orient=1,f='new/2b4231d8.glb',L=4.98,sx=.94,ax='-Y',front='own',key2=1,pre=pre_samum,smooth=32,smoothonly=r'^(Body1__0|Body4(30|25|23|26|27|22)|Body64|Body202|Body3(90|25|66)|Body(47|52)_)',
+  drop=r'Paint_-_Enamel_Glossy_(Red|White)|Enamel Glossy \((White|Red)|^Body309__0|^(Body\d+_Steel)|Rubber - Bumpy \(1\)|^Body438',dec=[(r'^Body(209|8|92|6)_',.45),(r'Carbon Fiber',.12),(r'Nickel',.12),(r'^Body(390|366|325|47|52)_',.45),(r'Enamel|LCD|Glass \(Clear\)_0',.30),(r'^Body1__0',.75)],
+  gentyre=r'Rubber - Bumpy_0(\.\d+)?\|Rubber_-_Bumpy$',tw=1.0,rim=.765,rules=[
+  (r'^Body1__0','paint'),(r'^Body(430|425|423)__0|^Body64_','glass_dark'),(r'^Body(426|427|422|202)_','gloss_black'),(r'^Body(47|52|390|366)__0','paint'),(r'^Body(325|439|203)__0','gloss_black'),
+  (r'Glass.*\(Clear\)_0|Glass_Clear$','glass_clear'),(r'LCD \(1\)|LCD_1','lamp_tail'),(r'LCD','lamp_head'),(r'Metallic','paint'),(r'Carbon','gloss_black'),(r'Enamel','gloss_black'),(r'Anodized','accent'),
+  (r'^Body(209|8)__0','rim'),(r'^Body(92|6)__0','rim_dark'),(r'Nickel','chrome'),(r'Rubber','matte_black'),(r'Powder','matte_black'),(r'\|Body92__0','gloss_black'),(r'\|','matte_black')],
+  steer=r'^$',wheel=r'^Body(209|8|92|6)_|@w',cal=r'^$')
+CFG['alabay']=dict(genuv=1,orient=1,f='new/fa5b5c4f.glb',L=5.12,ax='-Y',front='own',key2=1,smooth=34,
+  dec=[(r'_rim_mesh',.42),(r'^seat_|buckle',.22),(r'suspension|motor',.35),(r'^(air_filter|exhaust|accelerator|break|clutch|staring)',.45),(r'interior|gasket',.45)],
+  gentyre=r'_tire_mesh',tw=1.0,tk=1.0,rim=.70,at=0,td=.0145,tp=.068,rules=[
+  (r'^(car_body|.*door_exterior)','paint'),(r'window|windshield','glass'),(r'^glass_top','gloss_black'),(r'_rim_mesh','rim_dark'),(r'^light_00[12]_|Material\.005','lamp_tail'),(r'Material\.003','lamp_head'),(r'^light_','gloss_black'),(r'^(left|right)_glass_mesh','mirror'),
+  (r'\|Fabric','interior_tan'),(r'Leather|Carpet|^seat|buckle|button|staring|^(accelerator|break|clutch)','interior'),(r'^spare_wheel_mesh','gloss_black'),(r'^(exhaust|front_susp|rear_susp|front_motor|rear_motor|pipe|.*lock_mesh)','chrome_dark'),(r'^Plane','console'),(r'^roof_plate','chrome_dark'),(r'\|Trim','gloss_black'),(r'\|','matte_black')],
+  steer=r'^staring_wheel',wheel=r'_rim_mesh|@w',cal=r'^$')
+CFG['gaplan']=dict(genuv=1,orient=1,f='new/pickup.glb',L=5.42,ax='-Y',front='own',key2=1,smooth=34,
+  drop=r'(Logo|white text|b[u]gatti)|\|suie|P_wiper|P_brake_FL|heating|P_Cylinder|P_pasy|P_vent_circular_145.*(Speedo|60MPH)',
+  dec=[(r'P_steering',.05),(r'P_vent_circular_145',.025),(r'P_vent_circular',.05),(r'^P_body_049',.20),(r'^P_(Retopo_Text_002|Retopo_Text_008|jotun_bed|bed)',.35),(r'^P_(low_poly|Generic_Car|seat|dark_leather|chromove|CeilingC|perfored|white_leather|plastic_dark|plastic_red)',.16),(r'^P_Brake_disc',.35),(r'^P_Circle_00[1367]',.42),(r'^P_Circle_00[2458]',.3),(r'^P_Brake_disc_hub',.2),(r'^P_welds',.08),(r'^P_(Bolt|Nut|parafusos|windscreen|windshield|screw|Rounded|Deck|Icosphere)',.4),(r'\|(Car Paint\.003)',.5),(r'chrome|glass|verre|metal TL|Orange',.45),(r'\|Black plastic PL$',.34)],
+  gentyre=r'^P_Tire',tw=.985,rim=.655,at=0,td=.0145,tp=.066,rules=[
+  (r'Car Paint\.003','paint'),(r'P_Circle_00[1367]\|','rim'),(r'P_Circle_00[2458]\|','rim_dark'),(r'P_Brake_disc_hub_(001|003|005|018)','caliper'),(r'Metal\.006','disc'),(r'P_Brake_disc','rim_dark'),
+  (r'emissive HL','lamp_head'),(r'emissive TL','lamp_tail'),(r'[Rr]ed (dark )?[Gg]lass|glass red','glass_red'),(r'Orange','lamp_signal'),(r'sunroof|glas windows|glass rear window','glass_dark'),(r'P_body_007\|glass','glass_dark'),(r'mirroir','mirror'),(r'clear|verre|diffuse glass|Realistic|^P_body_[^|]*\|glass|Icosphere[^|]*\|glass','glass_clear'),(r'\|glass','glass_dark'),
+  (r'skidplate|chrome|Chrome|metal TL|nickel|Alumini','chrome_dark'),(r'tow hooks','accent'),(r'piano|Piano|smooth black|smooth window','gloss_black'),(r'Leather|leather|Seat|Vinyl|Cloth|Fibre|Fiber|plastic$','interior'),(r'\|screen','console'),(r'light blocker','void'),(r'\|','matte_black')],
+  steer=r'^P_steering',wheel=r'^P_(Circle_00[1-8]|Brake_disc(_00[123])?|Brake_disc_hub(_00[246])?)\||@w',cal=r'P_Brake_disc_hub_(001|003|005|018)')
+def pre_jeren(sc):
+    D='/home/claude/assets/raw/new/baja/fix/'
+    for i in bpy.data.images:
+        m=re.match(r'Image_(\d+)',i.name)
+        if m and os.path.exists(D+m[1]+'.png'): i.unpack(method='REMOVE') if i.packed_file else None; i.source='FILE'; i.filepath=D+m[1]+'.png'; i.reload(); print('RETEX',i.name)
+    # rim and tyre of every wheel apart
+    for o in [o for o in sc.objects if o.type=='MESH' and re.match(r'(Roda|Rora)_',o.name)]:
+        me=o.data; q=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',q); q=q.reshape(-1,3); q=q@np.array(o.matrix_world.to_3x3()).T; d=q.max(0)-q.min(0); ax=int(np.argmin(d)); c=(q.max(0)+q.min(0))/2; a,b=[k for k in range(3) if k!=ax]; r=np.hypot(q[:,a]-c[a],q[:,b]-c[b]); R=r.max(); rim=me.materials[0].copy(); rim.name='rodas_rim'; me.materials.append(rim)
+        n=0
+        for p in me.polygons:
+            if r[list(p.vertices)].max()<R*.605: p.material_index=1; n+=1
+        print('SPLIT',o.name,'axis',ax,'R',float(R),'rim faces',n,'of',len(me.polygons)); bpy.context.view_layer.objects.active=o
+        for x in bpy.context.selected_objects: x.select_set(False)
+        o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
+CFG['jeren']=dict(pn=[(r'carenagem|Vidro',2),(r'chassi$|interiorparachoque|rodas_rim|lampadas',1)],f='new/eb080dfe.glb',L=4.20,ax='-Y',front='own',key2=1,pre=pre_jeren,drop=r'^Plane\.003_dummy',
+  dec=[(r'\|rodas_rim',.8),(r'^(Roda|Rora)_',.20),(r'^Cilindro\.000',.14),(r'^Circle',.45),(r'^lanterna_led\.005_Comp',.8)],rules=[
+  (r'\|carenagem','paint'),(r'\|rodas_rim','keep:rim_t'),(r'^(Roda|Rora)_','keep:tyre_t'),(r'^Disco','disc'),(r'\|rodas','keep:cal_t'),(r'\|suspensao','keep:susp_t'),(r'\|roda_step','keep:spare_t'),(r'\|Compoentes','keep:comp_t'),(r'\|interiorparachoque','keep:inn_t'),(r'\|bancos','keep:seat_t'),
+  (r'^luz vermelha','lamp_tail'),(r'\|Lampada','lamp_head'),(r'\|Espelho','mirror'),(r'^Plano\.001','keep:lamp_tail'),(r'\|lampadas','keep:lens_t'),(r'\|chassi','keep:chas_t'),(r'\|Vidro','keep:glass_t'),(r'\|Case','keep:case_t'),(r'\|placa','keep:strap_t'),(r'\|rede','keep:net_t')],
+  steer=r'^Circle\.002_',wheel=r'^(Roda|Rora|Disco)_',cal=r'^Cilindro\.(027|005|006|034)_rodas')
+def pre_yildirim(sc):
+    D='/home/claude/assets/raw/f1/fix/'
+    for i in bpy.data.images:
+        m=re.match(r'Image_(\d+)',i.name)
+        if m and os.path.exists(D+m[1]+'.png'): i.unpack(method='REMOVE') if i.packed_file else None; i.source='FILE'; i.filepath=D+m[1]+'.png'; i.reload(); print('RETEX',i.name)
+    for o in sc.objects:
+        if o.type=='MESH': print('PARTF',o.name,o.data.materials[0].name,len(o.data.polygons))
+CFG['yildirim']=dict(f='f1/55c119e7.glb',L=5.45,ax='-Y',front='own',key2=1,pre=pre_yildirim,smooth=40,
+  dec=[(r'\|tyres',.42),(r'\|Steer',.45),(r'^Object_9\|',.62),(r'\|Livery_Wings',.8)],rules=[
+  (r'^Object_6\|','gloss_black'),(r'\|Livery_Wings','paint2'),(r'\|Livery','paint'),(r'\|tyres','keep:tyre_t'),(r'\|rims','rim_dark'),(r'\|brake','disc'),(r'\|carbon','keep:carbon_t'),(r'\|chrome','chrome_dark'),(r'\|mirror','mirror'),(r'\|Steer','keep:steer_t'),(r'\|generic','keep:gen_t'),(r'\|','matte_black')],
+  steer=r'\|Steer',wheel=r'\|(tyres|rims|brake)',cal=r'^$')
 which=sys.argv[sys.argv.index('--')+1:] or list(CFG)
 for cid in which:
     C=CFG[cid]
@@ -442,6 +506,10 @@ for cid in which:
         for o in obs:
             if re.search(C.get('gentyre') or '$^',o.name+'|'+o['m0']): continue
             uv=o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap'); q=np.empty(len(o.data.vertices)*3,np.float32); o.data.vertices.foreach_get('co',q); q=q.reshape(-1,3); lv=np.empty(len(o.data.loops),np.int32); o.data.loops.foreach_get('vertex_index',lv); q=q[lv]; uv.data.foreach_set('uv',np.stack([q[:,1]*.5+q[:,0]*.31,q[:,2]*.7+q[:,0]*.43],1).astype(np.float32).ravel())
+    for rx,n in C.get('pn',[]):
+        import pnsub
+        for o in obs:
+            if re.search(rx,o.name+'|'+o['m0']): print('PN',o.name,*pnsub.run(o,n))
     if C.get('orient'): orient.run([o for o in obs if not (C.get('twoside') and re.search(C['twoside'],o.name))])
     for rx,r in C.get('join',[]):
         L=[o for o in obs if re.search(rx,o.name+'|'+o['m0'])]
@@ -507,7 +575,11 @@ for cid in which:
             for sy in(1,-1):
                 q=Q[(Q[:,0]*sx>0)&(Q[:,1]*sy>0)]; lo,hi=q.min(0),q.max(0); c=(lo+hi)/2; ro=float((hi[2]-lo[2])/2)*C.get('tk',1.0); ws=float(hi[0]-lo[0])*C.get('tw',1.0)
                 ri=C.get('rim',0.0)*ro or .74*ro
-                n=tyremod.make('gty',ro,ri,ws,tm,72,sx>0); n.data.transform(Matrix.Translation(Vector([float(x) for x in c]))); n['key']='gty|tyre_g|@w'; obs.append(n); print('TYRE',cid,sx,sy,'ro %.3f ri %.3f w %.3f'%(ro,ri,ws),[round(float(x),3) for x in c])
+                if C.get('at') is not None:
+                    tb=bpy.data.materials.get('tyre_b') or bpy.data.materials.new('tyre_b'); tb.use_nodes=True; canon['tyre_b']=tb; nn=tyremod.make_at('gty',ro,ri,ws,tm,tb,72,sx>0,style=C['at'],depth=C.get('td',.0135),pitch=C.get('tp',.060))
+                else: nn=[tyremod.make('gty',ro,ri,ws,tm,72,sx>0)]
+                for n in nn: n.data.transform(Matrix.Translation(Vector([float(x) for x in c]))); n['key']='gty|'+n.data.materials[0].name+'|@w'; obs.append(n)
+                print('TYRE',cid,sx,sy,'ro %.3f ri %.3f w %.3f'%(ro,ri,ws),[round(float(x),3) for x in c])
         for o in T: obs.remove(o); bpy.data.objects.remove(o)
     W=[o for o in obs if re.search(C['wheel'],o['key'])]; cal=[o for o in (obs if C.get('wfun') or C.get('key2') else W) if C['cal']!='^$' and re.search(C['cal'],o['key'])]; W=[o for o in W if o not in cal]
     st=[o for o in obs if C['steer']!='^$' and re.search(C['steer'],o['key'])]
@@ -598,7 +670,7 @@ for cid in which:
     # blurred rim: render outer side of wheel without tyre
     for o in list(sc.objects):
         if o is not wr: o.hide_render=True
-    tyrem={'tyre_g','tyre','tyreside','tyretread','tyre_t'}
+    tyrem={'tyre_g','tyre_b','tyre','tyreside','tyretread','tyre_t'}
     ortho=rR*2
     cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.type='ORTHO'; cam.data.ortho_scale=ortho; cam.location=(-3,0,0); cam.rotation_euler=(math.radians(90),0,math.radians(-90))
     sc.world.use_nodes=True; e=sc.world.node_tree.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load('/home/claude/tools/hdri/studio_small_08.hdr'); sc.world.node_tree.links.new(e.outputs[0],sc.world.node_tree.nodes['Background'].inputs[0])

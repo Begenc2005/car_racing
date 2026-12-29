@@ -1,14 +1,14 @@
 class_name Traffic
 extends Node3D
 ## Civilian traffic on the lane graph: car following, signals, turning, indicators and physical crashes.
-var lanes: Array = []; var L: Array[PackedVector3Array] = []; var D: Array[PackedFloat32Array] = []
+var file := "res://data/lanes.json"; var lanes: Array = []; var L: Array[PackedVector3Array] = []; var D: Array[PackedFloat32Array] = []
 var cars: Array = []; var by_lane := {}; var focus: Node3D; var count := 34; var route := {}; var racers: Array = []; var clock := 0.0
 var dark := 0.0; var near := 70.0; var far := 330.0; var rng := RandomNumberGenerator.new(); var _grid := {}
 const MIX := ["sedan10", "suvhd", "hatch", "taxi", "sedan86", "van", "suvhd", "compact95", "boxtruck", "wagon", "bus", "pickup2", "sedan80", "suv", "ambulance", "sedan10", "police", "boxpickup", "taxi", "pickup", "hatch", "suvhd"]
 class Car:
-	var body: RigidBody3D; var mi: MeshInstance3D; var type := ""; var lane := 0; var s := 0.0; var v := 0.0; var len := 4.5; var spin := 0.0; var dead := 0.0; var nxt := -1; var steer := 0.0; var active := false; var r := 0.31; var gl: LampGlow
+	var side := 0.0; var body: RigidBody3D; var mi: MeshInstance3D; var type := ""; var lane := 0; var s := 0.0; var v := 0.0; var len := 4.5; var spin := 0.0; var dead := 0.0; var nxt := -1; var steer := 0.0; var active := false; var r := 0.31; var gl: LampGlow
 func _ready() -> void:
-	lanes = JSON.parse_string(FileAccess.get_file_as_string("res://data/lanes.json"))
+	lanes = JSON.parse_string(FileAccess.get_file_as_string(file))
 	for l in lanes:
 		var a := PackedVector3Array(); var p: Array = l.p
 		for i in range(0, p.size(), 3): a.append(Vector3(p[i], p[i + 1], p[i + 2]))
@@ -21,7 +21,7 @@ func _ready() -> void:
 			if not _grid.has(k): _grid[k] = {}
 			_grid[k][i] = true
 ## lanes with a stunt ramp standing in them are closed for the length of the event
-var closed := {}
+var closed := {}; var narrow := false
 func close_lanes(at: Array) -> void:
 	closed = {}
 	for i in L.size():
@@ -59,7 +59,7 @@ func _unlist(c: Car) -> void:
 	if by_lane.has(c.lane): by_lane[c.lane].erase(c)
 func _pose(c: Car) -> Transform3D:
 	var a := L[c.lane]; var d := D[c.lane]; var i := clampi(d.bsearch(c.s) - 1, 0, a.size() - 2); var u := clampf((c.s - d[i]) / maxf(d[i + 1] - d[i], 0.01), 0.0, 1.0); var p := a[i].lerp(a[i + 1], u)
-	var d0 := (a[i + 1] - a[i]).normalized(); var d1 := (a[mini(i + 2, a.size() - 1)] - a[mini(i + 1, a.size() - 2)]).normalized() if i + 2 < a.size() else d0; var dd := d0.lerp(d1, u * 0.5 + 0.25).normalized(); c.steer = clampf(-d0.cross(d1).y * -2.0, -0.5, 0.5); return Transform3D(Basis.looking_at(dd, Vector3.UP), p + Vector3.UP * 0.02)
+	var d0 := (a[i + 1] - a[i]).normalized(); var d1 := (a[mini(i + 2, a.size() - 1)] - a[mini(i + 1, a.size() - 2)]).normalized() if i + 2 < a.size() else d0; var dd := d0.lerp(d1, u * 0.5 + 0.25).normalized(); c.steer = clampf(-d0.cross(d1).y * -2.0, -0.5, 0.5); return Transform3D(Basis.looking_at(dd, Vector3.UP), p + Vector3.UP * 0.02 + dd.cross(Vector3.UP) * c.side)
 func _spawn(c: Car, initial := false) -> void:
 	if focus == null: return
 	var fp := focus.global_position; var fw := -focus.global_transform.basis.z
@@ -114,6 +114,10 @@ func _drive(c: Car, dt: float) -> void:
 	if c.nxt >= 0 and int(lanes[c.nxt].t) >= 2 and rem < 30.0: v0 = lerpf(float(lanes[c.nxt].v), v0, clampf((rem - 4.0) / 26.0, 0.0, 1.0))
 	if ln.get("sig") != null and rem < 45.0 and sig_red(ln.sig) and rem > 0.5 and rem > c.v * c.v / 13.0 - 2.0: if rem - 1.0 < gap: gap = rem - 1.0; lv = 0.0
 	var p := c.body.global_position; var fw := -c.body.global_transform.basis.z
+	if narrow:      # country road: whoever hears a race coming keeps well to the right and slows down
+		var by := false
+		for r: Vehicle in racers: if is_instance_valid(r) and r.global_position.distance_squared_to(p) < 14400.0: by = true; break
+		c.side = move_toward(c.side, 0.95 if by else 0.0, dt * 0.55); if by: v0 *= 0.62
 	for r: Vehicle in racers:
 		var q := r.global_position - p; var ah := q.dot(fw)
 		if ah > 0.0 and ah < 32.0 and absf(q.dot(c.body.global_transform.basis.x)) < 1.7: var g := ah - c.len * 0.5 - 2.4; if g < gap: gap = g; lv = maxf(r.linear_velocity.dot(fw), 0.0)

@@ -33,3 +33,58 @@ def make(name,ro,ri,w,mat,seg=72,right=False):
     me.normals_split_custom_set_from_vertices([acc[(round(v.co.x,4),round(v.co.y,4),round(v.co.z,4))].normalized() for v in me.vertices])
     if right: me.transform(mathutils.Matrix.Rotation(math.pi,4,'Z'))
     return o
+# all-terrain tyre: the same side walls, but the tread is made of real rubber blocks that stand on the carcass
+def make_at(name,ro,ri,w,mat,matb,seg=72,right=False,depth=.0135,pitch=.060,style=0):
+    import random
+    from mathutils import Vector,Matrix
+    o=make(name+'_s',ro-.004,ri,w*.97,mat,seg,False); rf=ro-depth; hw=w/2; rng=random.Random(4)
+    # tread floor: push the smooth tread band of the carcass down
+    me=o.data; h=ro-ri; keep=[]
+    for v in me.vertices:
+        r=math.hypot(v.co.y,v.co.z)
+        if r>rf-.001: k=(rf-.0015-.010*(abs(v.co.x)/hw)**4)/r; v.co.y*=k; v.co.z*=k
+    V=[];F=[];S=[]
+    def add(vs,fs,sm=False):
+        b=len(V); V.extend(vs); F.extend([[b+i for i in f] for f in fs]); S.extend([sm]*len(fs))
+    P=lambda x,s,r: (x,r*math.cos(s/ro),r*math.sin(s/ro))
+    crown=lambda x: ro-.0055*(x/hw)**2-.004*max(0,abs(x)/hw-.6)
+    N=int(round(2*math.pi*ro/pitch)); p=2*math.pi*ro/N
+    def block(poly,d=0.0,ch=.0016,dr=.0022):
+        n=len(poly); cx=sum(q[0] for q in poly)/n; cs=sum(q[1] for q in poly)/n; a=sum(poly[i][0]*poly[(i+1)%n][1]-poly[(i+1)%n][0]*poly[i][1] for i in range(n)); poly=poly if a>0 else poly[::-1]
+        def off(e):
+            r=[]
+            for x,s in poly: L=math.hypot(x-cx,s-cs); r.append((x+(x-cx)/L*e,s+(s-cs)/L*e))
+            return r
+        vs=[P(x,s,rf-.004) for x,s in off(dr)]+[P(x,s,crown(x)-d-ch) for x,s in off(0)]+[P(x,s,crown(x)-d) for x,s in off(-ch)]+[P(cx,cs,crown(cx)-d)]
+        fs=[]
+        for k in(0,1):
+            for i in range(n): j=(i+1)%n; fs.append([k*n+i,k*n+j,k*n+n+j,k*n+n+i])
+        for i in range(n): fs.append([2*n+i,2*n+(i+1)%n,3*n])
+        add(vs,fs)
+    def lug(sg,s0,s1,long,sk):
+        e=.050 if long else .034
+        prof=[(.605*hw,rf-.004),(.615*hw,crown(.615*hw)-.0012),(.63*hw,crown(.63*hw)),(.875*hw,crown(.875*hw)-.0012),(.955*hw,ro-.0125),(1.0*hw+.0012,ro-e*.72),(.998*hw,ro-e),(.975*hw,ro-e-.004)]
+        n=len(prof); vs=[]
+        for s,t in((s0,-.0014),(s1,.0014)):
+            for i,(x,r) in enumerate(prof): k=1 if i in(0,n-1) else 0; vs.append(P(sg*x,s+t*k+sk*(x/hw-.6),r))
+        fs=[[i,i+1,n+i+1,n+i] for i in range(n-1)]+[list(range(n))[::-1],list(range(n,2*n))]
+        if sg<0: fs=[f[::-1] for f in fs]
+        add(vs,fs)
+    for i in range(N):
+        s=i*p; j=(rng.random()-.5)*p*.05
+        for sg in(1,-1):
+            t=s+(p*.5 if sg<0 else 0); X=lambda q: [(sg*x*hw,t+y*p) for x,y in q]
+            if style==0:      # interlocking chevron blocks, open shoulders
+                block(X([(.035,.06),(.17,-.02),(.285,.10),(.285,.62),(.16,.74),(.035,.66)]),0,.0016)
+                block(X([(.335,.24),(.47,.17),(.565,.30),(.555,.92),(.44,.98),(.325,.86)]),.0004,.0016)
+                lug(sg,t+.02*p,t+.66*p,i%2==0,.012)
+            else:             # deep paddles for sand and mud: long slanting bars
+                block(X([(.02,.02),(.30,.30),(.58,.36),(.58,.86),(.27,.80),(.02,.48)]),0,.0022,.003); lug(sg,t+.22*p,t+.80*p,i%2==0,.016)
+    mb=bpy.data.meshes.new(name+'_b'); mb.from_pydata(V,[],F); mb.materials.append(matb); mb.polygons.foreach_set('use_smooth',S); uv=mb.uv_layers.new(name='UVMap'); co=[mb.vertices[l.vertex_index].co for l in mb.loops]; uv.data.foreach_set('uv',[c for q in co for c in (q.x*4+.5,math.atan2(q.z,q.y)*ro*4)]); mb.update()
+    import bmesh
+    b=bpy.data.objects.new(name+'_b',mb); bpy.context.scene.collection.objects.link(b)
+    # every face has to look away from the carcass
+    bm=bmesh.new(); bm.from_mesh(mb); bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]); bm.to_mesh(mb); bm.free(); mb.update()
+    if right:
+        for q in(me,mb): q.transform(Matrix.Rotation(math.pi,4,'Z'))
+    return o,b

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha;
 #define LEAF_LIGHT
+#define TREE_LIT
 #include "lit.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ntex : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -8,7 +9,7 @@ uniform sampler2D bark : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0); uniform float vary = 1.0; uniform float sat = 0.98;
 uniform float wind = 1.0; uniform float near_cut = 0.0; uniform float mip_bias = -0.7; uniform vec3 crown = vec3(5.2, 2.9, 2.7);   // crown centre height, radius, half height
-uniform float bark_tri = 0.0; varying vec3 lpos; varying vec3 lnrm; varying float v_thru; varying vec3 wps;
+uniform float bark_tri = 0.0; varying vec3 lpos; varying vec3 lnrm; varying float v_thru; varying vec3 wps; varying float v_can;
 varying float leaf; varying vec3 wp; varying float rnd;
 void vertex() {
 	leaf = COLOR.r; lpos = VERTEX; lnrm = NORMAL; vec3 o = MODEL_MATRIX[3].xyz; rnd = fract(o.x * 0.37 + o.z * 0.61);
@@ -16,7 +17,7 @@ void vertex() {
 	float t = TIME * 1.3 + o.x * 0.13 + o.z * 0.09; VERTEX.x += (sin(t + w.y * 0.35) * 0.055 + sin(t * 2.9 + w.x * 1.7 + w.z) * 0.022 * leaf) * k; VERTEX.z += (cos(t * 0.83 + w.y * 0.3) * 0.045 + cos(t * 3.3 + w.z * 2.1) * 0.02 * leaf) * k;
 	wp = w; vec3 sd = -normalize(vec3(sun_mat[0].z, sun_mat[1].z, sun_mat[2].z)); vec3 od = normalize(sd * mat3(MODEL_MATRIX)); vec3 q = (VERTEX - vec3(0.0, crown.x, 0.0)) / crown.yzy; vec3 dq = od / crown.yzy;
 	float qa = dot(dq, dq), qb = dot(q, dq), qc = dot(q, q) - 1.0; float th = qc < 0.0 ? (-qb + sqrt(max(qb * qb - qa * qc, 0.0))) / qa : 0.0; v_thru = exp(-th * 0.45);
-	wps = wp;
+	wps = wp; v_can = 1.0; if (land_on > 0.5) { float cn = textureLod(land_vis, o.xz * 0.0001220703125 + 0.5, 0.0).w; v_can = mix(1.0, smoothstep(0.05, 0.85, (w.y - o.y) / max((crown.x + crown.z) * length(MODEL_MATRIX[1].xyz), 0.1)), cn * 0.85); }
 	if (near_cut > 0.0) {   // distant tree: one photograph that turns towards the viewer, lit like a round crown
 		if (distance(INSTANCE_CUSTOM.xyz, CAMERA_POSITION_WORLD) < near_cut || UV2.y > 0.5) VERTEX = vec3(0.0, -400.0, 0.0);
 		else {
@@ -40,10 +41,12 @@ void fragment() {
 		a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))) * vec3(1.02, 1.0, 0.94), a, mix(1.0, 0.62, night));   // lamp light has little green in it
 		float ao = COLOR.g * mix(0.25, 1.0, smoothstep(0.15, 0.95, nt.b)); ALBEDO = a * mix(0.55, 0.95, COLOR.g);
 		float gz = abs(dot(normalize(cross(dp1, dp2)), VIEW)); ALPHA = clamp(c.a * (1.0 + mip * 0.16), 0.0, 1.0) * smoothstep(0.12, 0.45, gz); ALPHA_SCISSOR_THRESHOLD = 0.45; ROUGHNESS = mix(0.62, 0.35, wetness); SPECULAR = 0.12; BACKLIGHT = a * vec3(0.90, 1.0, 0.22) * 0.55;
-		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 gE = gi_cube(wp, normalize(wn * 0.8 + vec3(0.0, 0.35, 0.0))); IRRADIANCE = vec4(gE * mix(0.30, 1.15, ao), 1.0); RADIANCE = vec4(gE * 0.25 * ao, 0.92);
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 gE = gi_cube(wp, normalize(wn * 0.8 + vec3(0.0, 0.35, 0.0))); IRRADIANCE = vec4(gE * mix(0.30, 1.15, ao) * mix(0.45, 1.0, v_can), 1.0); RADIANCE = vec4(gE * 0.25 * ao, 0.92);
 		// light that has to cross the crown: distance to the leaf shell towards the sun
-		v_sun = mix(0.10, 1.0, sun_static(wps, vec3(0.0))) * mix(0.30, 1.0, ao) * mix(0.45, 1.0, v_thru);
-	} else { vec3 b; if (bark_tri > 0.5) { vec2 w2 = lnrm.xz * lnrm.xz; w2 *= w2; w2 /= w2.x + w2.y + 1e-4; b = texture(bark, vec2(lpos.z, -lpos.y) * 0.85).rgb * w2.x + texture(bark, vec2(lpos.x, -lpos.y) * 0.85 + 0.37).rgb * w2.y; } else b = texture(bark, UV * vec2(1.0, 1.6)).rgb; b = mix(vec3(dot(b, vec3(0.33))), b, 0.6) * 0.8; ALBEDO = b; ROUGHNESS = 0.9; IRRADIANCE = vec4(gi_cube(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * COLOR.g, 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0)); BACKLIGHT = vec3(0.0); }
+		v_sun = mix(0.10, 1.0, sun_static(wps, vec3(0.0))) * mix(0.30, 1.0, ao) * mix(0.45, 1.0, v_thru) * mix(0.18, 1.0, v_can);
+	} else { vec3 b; if (bark_tri > 0.5) { vec2 w2 = lnrm.xz * lnrm.xz; w2 *= w2; w2 /= w2.x + w2.y + 1e-4; b = texture(bark, vec2(lpos.z, -lpos.y) * 0.85).rgb * w2.x + texture(bark, vec2(lpos.x, -lpos.y) * 0.85 + 0.37).rgb * w2.y; } else b = texture(bark, UV * vec2(1.0, 1.6)).rgb; b = mix(vec3(dot(b, vec3(0.33))) * vec3(1.0, 0.985, 0.95), b, 0.45) * 0.50; b = mix(b, b * vec3(0.80, 1.02, 0.62), 0.55 * smoothstep(2.6, 0.1, lpos.y) * smoothstep(0.02, 0.14, b.g));      // a little moss near the ground
+		 { float bh = dot(b, vec3(0.33)) * 0.16 * clamp(1.0 + VERTEX.z * 0.045, 0.0, 1.0); vec3 sx = dFdx(VERTEX), sy = dFdy(VERTEX); vec3 r1 = cross(sy, NORMAL), r2 = cross(NORMAL, sx); float dt = dot(sx, r1); NORMAL = normalize(abs(dt) * NORMAL - sign(dt) * (dFdx(bh) * r1 + dFdy(bh) * r2) + 1e-9); }     // furrows in the bark
+		ALBEDO = b; ROUGHNESS = 0.9; IRRADIANCE = vec4(gi_cube(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * COLOR.g, 1.0); v_sun = sun_static(wp, vec3(0.0, 1.0, 0.0)) * mix(0.1, 1.0, v_can); BACKLIGHT = vec3(0.0); }
 	HAZE BACKLIGHT *= hz_.w;
 }
 

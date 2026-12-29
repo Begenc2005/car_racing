@@ -1,13 +1,14 @@
 class_name UIRoot
 extends CanvasLayer
 ## All menu screens. Screens are rebuilt on demand so language and size changes apply at once.
-var main; var root: Control; var scr: Control; var name_ := ""; var fade: Wid.Fade; var args := []; var top: Control; var hudbox: Control; var toast: Label; var hist: Array = []; var ch := 0; var qk := {"track": 0, "dir": 0, "mode": 0, "laps": 2, "time": 1, "wet": 0, "opp": 7, "lvl": 1, "traffic": 2}; var gtab := "cars"; var stab := "g"; var gsel := ""; var stats: Array = []; var ginfo := {}; var confirm := 0.0; var busy := false; var tips: Label; var bar: Wid.Bar; var binding := false
-const TR := ["marina", "downtown", "skybridge", "oldtown", "tunnel", "grand"]; const MD := ["race", "elim", "time", "drift", "takedown"]; const TM := ["day", "golden", "overcast", "dusk", "night"]
+var main; var root: Control; var scr: Control; var name_ := ""; var fade: Wid.Fade; var args := []; var top: Control; var hudbox: Control; var toast: Label; var hist: Array = []; var ch := 0; var qk := {"track": 0, "dir": 0, "mode": 0, "laps": 2, "time": 1, "wet": 0, "opp": 7, "lvl": 1, "traffic": 2}; var rg := 0; var fr := {"region": 1, "time": 1, "wet": 0, "traffic": 2}; var gtab := "cars"; var stab := "g"; var gsel := ""; var gscroll := -1.0; var stats: Array = []; var ginfo := {}; var confirm := 0.0; var busy := false; var tips: Label; var bar: Wid.Bar; var binding := false
+const TR := ["marina", "downtown", "skybridge", "oldtown", "tunnel", "grand", "lake", "coast", "pinewood", "serpentine", "cliffs", "summit", "dust", "rally", "highlands"]; const MD := ["race", "elim", "time", "drift", "takedown"]; const TM := ["day", "golden", "overcast", "dusk", "night"]
 const PAL := ["8c0a0a", "d01515", "ff3b00", "ff7a00", "ffb400", "e8e337", "6fbf1f", "0d6b3a", "0b8f8a", "12b5e5", "1766d6", "0a2f8f", "3a1d8f", "8a2bd0", "d62c8a", "f4f4f2", "a9adb3", "5c6168", "24272c", "070708"]; const RPAL := ["9ea1a6", "d8dade", "2a2b2e", "08080a", "b08a3a", "7a4a2a", "8c0a0a", "12457a"]
 func setup(m) -> UIRoot:
 	main = m; layer = 10; process_mode = Node.PROCESS_MODE_ALWAYS; root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); hudbox = Control.new(); hudbox.set_anchors_preset(Control.PRESET_FULL_RECT); hudbox.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hudbox); hudbox.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var f := CanvasLayer.new(); f.layer = 20; add_child(f); fade = Wid.Fade.new(); f.add_child(fade); toast = Kit.shadow(Kit.label("", 24, Kit.TX, Kit.font(700), HORIZONTAL_ALIGNMENT_CENTER)); toast.modulate.a = 0.0; f.add_child(toast); get_viewport().size_changed.connect(func(): await get_tree().process_frame; if name_ != "" and name_ != "loading": rebuild()); return self
 func S() -> Vector2: return root.get_viewport_rect().size
+var word := ""
 func say(t: String, col := Kit.TX) -> void: toast.text = t; toast.add_theme_color_override("font_color", col); toast.position = Vector2(0, S().y - 150); toast.size = Vector2(S().x, 40); toast.modulate.a = 1.0; var tw := toast.create_tween(); tw.tween_interval(1.8); tw.tween_property(toast, "modulate:a", 0.0, 0.5)
 func open(n: String, a := [], push := true) -> void:
 	if push and name_ != "" and name_ not in ["loading", "splash", "lang"] and n != name_: hist.append([name_, args])
@@ -44,9 +45,11 @@ func _input(e: InputEvent) -> void:
 	if name_ == "splash" and ((e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed) or (e is InputEventJoypadButton and e.pressed)): get_viewport().set_input_as_handled(); Snd.ui("whoosh"); main.after_splash(); return
 	if busy: return
 	if e.is_action_pressed("ui_cancel"):
-		if name_ in ["career", "quick", "garage", "settings", "credits", "event"]: get_viewport().set_input_as_handled(); back()
+		if name_ in ["career", "quick", "garage", "settings", "credits", "event", "free"]: get_viewport().set_input_as_handled(); back()
 		elif name_ == "pause": get_viewport().set_input_as_handled(); main.resume()
 		elif name_ == "photo": get_viewport().set_input_as_handled(); main.photo_end()
+	if name_ == "garage" and e is InputEventKey and e.pressed and not e.echo and Game.hidden(gsel):      # a word for those who know it
+		word = (word + OS.get_keycode_string(e.physical_keycode).left(1)).right(8); if word == "YYLDYRYM": word = ""; Game.win(gsel); _in_say(gsel); rebuild(true); return
 	if name_ == "garage" and main.show_room:
 		if e is InputEventMouseMotion and e.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) and dragging: main.show_room.drag(e.relative)
 	if name_ == "photo":
@@ -109,7 +112,7 @@ func _pick_lang(l: String) -> void: Loc.lang = l; Game.s.lang = l; Game.d.seen =
 # ------------------------------------------------------------------ main menu
 func _s_main() -> void:
 	var s := S(); _bar(); var ph := s.y - 214.0; var g := Kit.glass(0.0, 0.62, 4.6, 13.0); add(g, 42, 138, 334, ph); _in(g, -40); var l := MenuHead.new(); add(l, 42, 138, 334, 104); _in(l, -40, 0.05)
-	var L := [["quick", "flag", func(): open("quick")], ["career", "trophy", func(): open("career")], ["garage", "car", func(): _garage("cars")], ["upgrade", "wrench", func(): _garage("up")], ["free", "route", main.free_drive], ["settings", "gear", func(): open("settings")], ["credits", "info", func(): open("credits")], ["quit", "power", func(): main.quit()]]
+	var L := [["quick", "flag", func(): open("quick")], ["career", "trophy", func(): open("career")], ["garage", "car", func(): _garage("cars")], ["upgrade", "wrench", func(): _garage("up")], ["free", "route", func(): open("free")], ["settings", "gear", func(): open("settings")], ["credits", "info", func(): open("credits")], ["quit", "power", func(): main.quit()]]
 	var y := 254.0; var i := 0; var h := minf((ph - 116.0 - 64.0) / L.size(), 63.0)
 	for a in L: var b := Wid.MenuItem.new(Loc.up(a[0]), a[1], 334, h - 3.0, a[2]); add(b, 42, y, 334, h - 3.0); _in(b, -50, 0.04 * i); b.pressed.connect(func(): main.last_menu = a[0]); y += h; i += 1; if a[0] == main.last_menu: b.set_meta("def", 1)
 	var ln := ColorRect.new(); ln.color = Color(1, 1, 1, 0.13); ln.mouse_filter = Control.MOUSE_FILTER_IGNORE; add(ln, 64, 138 + ph - 56, 290, 1); hints(scr, [["↑ ↓", Loc.t("menu")]], 64, 138 + ph - 28)
@@ -137,18 +140,41 @@ static func hp(id: String) -> int:
 	return int(round(b))
 static func drive(id: String) -> String: var x := float(CarLibrary.CARS[id].front); return "RWD" if x < 0.02 else ("FWD" if x > 0.98 else "AWD")
 # ------------------------------------------------------------------ career
+func _region_tabs(cur: int, cb: Callable) -> void:
+	var s := S()
+	for i in 2: var b := btn(Loc.up(["r_city", "r_land"][i]), 62 + i * 330, 134, 322, 52, 22, cb.bind(i), i); b.on = i == cur; b.align = 1
 func _s_career() -> void:
-	var s := S(); _shade(0.82, 0.55); _head(Loc.t("career")); var tot := Game.stars_total(); var x := 62.0
+	var s := S(); _shade(0.82, 0.55); _head(Loc.t("career")); var tot := Game.stars_total(); var x := 62.0; _region_tabs(rg, func(i): rg = i; ch = 0; rebuild(true))
 	for c in 5:
-		var need: int = Game.career[c * 5].need; var lk := tot < need; var got := 0; for k in 5: got += int(Game.d.stars.get("c%d" % (c * 5 + k), 0))
-		var b := btn("%s %d" % [Loc.t("chapter"), c + 1], x, 134, 238, 60, 21, func(): ch = c; rebuild(true), c, ("%d / 15 ★" % got) if not lk else "%d %s" % [need, Loc.t("need_stars")]); b.on = c == ch; b.disabled = lk; x += 246
+		var b0 := (rg * 5 + c) * 5; var need: int = Game.career[b0].need; var lk := tot < need; var got := 0; for k in 5: got += int(Game.d.stars.get(Game.career[b0 + k].id, 0))
+		var b := btn("%s %d" % [Loc.t("chapter"), c + 1], x, 200, 238, 60, 21, func(): ch = c; rebuild(true), c, ("%d / 15 ★" % got) if not lk else "%d %s" % [need, Loc.t("need_stars")]); b.on = c == ch; b.disabled = lk; x += 246
 	var n := 0; var cx: float = (s.x - (5 * 278 + 4 * 14)) * 0.5; var def := false
 	for k in 5:
-		var e: Dictionary = Game.career[ch * 5 + k]; var st := int(Game.d.stars.get(e.id, 0)); var lk: bool = tot < e.need; var c := Wid.Card.new(e, st, lk); c.disabled = lk; add(c, cx + k * 292, 238, 278, 430); _in(c, 90, 0.06 * n); c.pressed.connect(func(): open("event", [e])); n += 1; if st == 0 and not lk and not def: c.set_meta("def", 1); def = true
+		var e: Dictionary = Game.career[(rg * 5 + ch) * 5 + k]; var st := int(Game.d.stars.get(e.id, 0)); var lk: bool = tot < e.need; var c := Wid.Card.new(e, st, lk); c.disabled = lk; add(c, cx + k * 292, 300, 278, 430); _in(c, 90, 0.06 * n); c.pressed.connect(func(): open("event", [e])); n += 1; if st == 0 and not lk and not def: c.set_meta("def", 1); def = true
 	_backbtn(); _keys([["Enter", Loc.t("select")], ["Esc", Loc.t("back")]])
+# ------------------------------------------------------------------ free drive
+func _s_free() -> void:
+	var s := S(); _shade(0.82, 0.55); _head(Loc.t("free")); var w := (s.x - 120.0 - 24.0) * 0.5; var h := s.y * 0.40
+	for i in 2:
+		var c := Place.new("res://assets/ui/%s.jpg" % ["poster0", "poster1"][i], Loc.t(["r_city", "r_land"][i]), Loc.t(["r_city_d", "r_land_d"][i]), i == int(fr.region)); add(c, 60 + i * (w + 24), 134, w, h); _in(c, -60 if i == 0 else 60, 0.05 * i); c.pressed.connect(func(): fr.region = i; rebuild(true))
+	var g := Kit.glass(0.0, 0.62); add(g, 60, 134 + h + 22, 780, 224); _in(g, -60); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); add(v, 70, 134 + h + 34, 760, 200); _in(v, -60)
+	v.add_child(Row.option(Loc.t("time"), TM.map(func(z): return Loc.t(z)), int(fr.time), func(i): fr.time = i)); v.add_child(Row.option(Loc.t("weather"), ["dry", "damp", "rain"].map(func(z): return Loc.t(z)), int(fr.wet), func(i): fr.wet = i)); v.add_child(Row.option(Loc.t("traffic"), ["none", "low", "medium", "high"].map(func(z): return Loc.t(z)), int(fr.traffic), func(i): fr.traffic = i))
+	_carbox(870, 134 + h + 22, s.x - 930); var b := btn(Loc.up("start"), s.x - 402, s.y - 130, 360, 72, 32, func(): main.start_race({"mode": "free", "track": "lake" if int(fr.region) == 1 else "marina", "region": "land" if int(fr.region) == 1 else "city", "time": TM[fr.time], "wet": int(fr.wet) == 2, "damp": int(fr.wet) == 1, "opponents": 0, "traffic": [0, 10, 22, 34][int(fr.traffic)], "laps": 1, "reward": 0}), 3); b.on = true; b.align = 1; b.set_meta("def", 1); _backbtn()
+class Place extends Button:
+	var tex: Texture2D; var t := ""; var d := ""; var on := false; var k := 0.0
+	func _init(p: String, a: String, b: String, o: bool) -> void:
+		t = a; d = b; on = o; flat = true; if ResourceLoader.exists(p): tex = load(p)
+		for x in ["normal", "hover", "pressed", "focus", "disabled"]: add_theme_stylebox_override(x, StyleBoxEmpty.new())
+	func _ready() -> void: mouse_entered.connect(grab_focus); focus_entered.connect(func(): Snd.ui("hover", -8.0, 1.2)); pressed.connect(func(): Snd.ui("click", -6.0))
+	func _process(dt: float) -> void: k = lerpf(k, 1.0 if has_focus() else 0.0, 1.0 - exp(-dt * 13.0)); queue_redraw()
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size); Kit.rrect(self, r, Color(Kit.BG, 0.9), 12.0)
+		if tex: var z := tex.get_size(); var u := size.x / size.y; var sw := minf(z.x, z.y * u) / (1.0 + 0.04 * k); var sh := sw / u; draw_texture_rect_region(tex, r.grow(-2.0), Rect2((z - Vector2(sw, sh)) * 0.5, Vector2(sw, sh)), Color(1, 1, 1) * (0.95 if on else 0.55 + 0.2 * k))
+		draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.45), Vector2(size.x, size.y * 0.45), size, Vector2(0, size.y)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0.01, 0.012, 0.02, 0.88), Color(0.01, 0.012, 0.02, 0.88)]))
+		draw_string(Kit.title(), Vector2(28, size.y - 62), Loc.upper(t), HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 40, Color.WHITE); draw_string(Kit.font(500), Vector2(28, size.y - 28), d, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 21, Color(0.86, 0.87, 0.88)); Kit.rrect(self, r, Color(0, 0, 0, 0), 12.0, Kit.ACC2 if on else Color(0.85, 0.87, 0.9, 0.22 + 0.5 * k), 3 if on else 1)
 func _s_event() -> void:
 	var s := S(); var e: Dictionary = args[0]; var tid := String(e.track).trim_suffix("_r"); _shade(0.88, 0.45); _head(Loc.t("m_" + e.mode)); add(Kit.shadow(Kit.label(Loc.t("t_" + tid) + ("  ·  " + Loc.t("rev") if String(e.track).ends_with("_r") else ""), 30, Kit.ACC2, Kit.font(700, true))), 66, 124); add(Kit.shadow(Kit.label(Loc.t("d_" + e.mode), 22, Kit.TX)), 66, 168)
-	var g := Kit.glass(24.0, 0.66); add(g, 60, 222, 640, 440); _in(g, -60, 0.05); var m := Wid.TrackMap.new(e.track, 7.0); add(m, 110, 246, 540, 330); var km: float = Track.all()[e.track].length / 1000.0; add(Kit.label("%.1f km%s     %s · %s" % [km, "   ×%d" % e.laps if e.mode in ["race", "time"] else "", Loc.t(e.time), Loc.t("rain" if e.wet else "dry")], 23, Kit.TX, Kit.font(700)), 104, 606)
+	var g := Kit.glass(24.0, 0.66); add(g, 60, 222, 640, 440); _in(g, -60, 0.05); var m := Wid.TrackMap.new(e.track, 7.0); add(m, 110, 246, 540, 330); var km: float = Track.all()[e.track].length / 1000.0; add(Kit.label("%.1f km%s     %s · %s" % [km, "   ×%d" % e.laps if e.mode in ["race", "time"] else "", Loc.t(e.time), Loc.t(Game.sky(e))], 23, Kit.TX, Kit.font(700)), 104, 606)
 	var g2 := Kit.glass(24.0, 0.66); add(g2, 740, 222, s.x - 800, 286); _in(g2, 60, 0.1); var st := int(Game.d.stars.get(e.id, 0)); var goals := []
 	match e.mode:
 		"race", "elim": goals = [Loc.t("goal1"), Loc.t("goal2"), Loc.t("goal3")]
@@ -167,25 +193,32 @@ func _s_quick() -> void:
 	var upd := func(): m.set_track(tid.call()); km.text = "%s   %.1f km" % [Loc.t("t_" + TR[qk.track]), Track.all()[tid.call()].length / 1000.0]; ds.text = Loc.t("d_" + MD[qk.mode])
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); var g := Kit.glass(0.0, 0.62); add(g, 60, 134, 780, 508); _in(g, -60); add(v, 70, 146, 760, 480); _in(v, -60)
 	var o := func(l: String, a: Array, k: String, tr := true): v.add_child(Row.option(Loc.t(l), a.map(func(z): return Loc.t(z)) if tr else a, int(qk[k]), func(i): qk[k] = i; upd.call()))
-	o.call("mode", MD.map(func(z): return "m_" + z), "mode"); o.call("track", TR.map(func(z): return "t_" + z), "track"); o.call("reverse", ["fwd", "rev"], "dir"); v.add_child(Row.option(Loc.t("laps"), ["1", "2", "3", "4", "5"], int(qk.laps) - 1, func(i): qk.laps = i + 1)); o.call("time", TM, "time"); o.call("weather", ["dry", "rain"], "wet"); v.add_child(Row.option(Loc.t("rivals"), range(0, 8).map(func(z): return str(z)), int(qk.opp), func(i): qk.opp = i)); o.call("level", ["easy", "normal", "hard", "expert"], "lvl"); o.call("traffic", ["none", "low", "medium", "high"], "traffic")
+	o.call("mode", MD.map(func(z): return "m_" + z), "mode"); o.call("track", TR.map(func(z): return "t_" + z), "track"); o.call("reverse", ["fwd", "rev"], "dir"); v.add_child(Row.option(Loc.t("laps"), ["1", "2", "3", "4", "5"], int(qk.laps) - 1, func(i): qk.laps = i + 1)); o.call("time", TM, "time"); o.call("weather", ["dry", "damp", "rain"], "wet"); v.add_child(Row.option(Loc.t("rivals"), range(0, 8).map(func(z): return str(z)), int(qk.opp), func(i): qk.opp = i)); o.call("level", ["easy", "normal", "hard", "expert"], "lvl"); o.call("traffic", ["none", "low", "medium", "high"], "traffic")
 	var g2 := Kit.glass(24.0, 0.62); add(g2, 870, 134, s.x - 930, 376); _in(g2, 60, 0.05); add(m, 910, 154, s.x - 1010, 270); add(km, 900, 432); add(ds, 900, 468); _carbox(870, 524, s.x - 930); upd.call(); var b := btn(Loc.up("start"), s.x - 402, s.y - 130, 360, 72, 32, func(): main.start_race(_quick_cfg()), 3); b.on = true; b.align = 1; _backbtn()
 func _quick_cfg() -> Dictionary:
-	var md: String = MD[qk.mode]; var t: String = TR[qk.track] + ("_r" if qk.dir else ""); var L: float = Track.all()[t].length; var l := int(qk.lvl); var pools := [["kestrel", "vulcan", "sovereign", "toygar", "meltem"], ["vulcan", "meltem", "toygar", "sovereign", "nocturne", "falcone"], ["falcone", "nocturne", "vesper", "basilisk", "meltem"], ["vesper", "basilisk", "solaris", "akhal", "falcone"]]; var opp := int(qk.opp); if md in ["elim", "takedown"]: opp = maxi(opp, 3)
+	var md: String = MD[qk.mode]; var t: String = TR[qk.track] + ("_r" if qk.dir else ""); var L: float = Track.all()[t].length; var l := int(qk.lvl); var pools := [["kestrel", "vulcan", "sovereign", "toygar", "alabay", "meltem"], ["vulcan", "meltem", "toygar", "sovereign", "nocturne", "falcone"], ["falcone", "nocturne", "vesper", "basilisk", "meltem"], ["vesper", "basilisk", "solaris", "akhal", "samum", "falcone"]]; var opp := int(qk.opp); if md in ["elim", "takedown"]: opp = maxi(opp, 3)
 	if md in ["time", "drift"]: opp = 0
-	var c := {"track": t, "mode": md, "time": TM[qk.time], "wet": bool(qk.wet), "laps": int(qk.laps) if md in ["race", "time"] else 20, "opponents": opp, "pool": pools[l], "skill": [0.2, 0.48, 0.74, 0.95][l], "ai_up": [l, l, 0, l], "traffic": [0, 7, 14, 22][int(qk.traffic)], "reward": int((900 + 1100 * l) * (L * qk.laps / 3000.0 if md in ["race", "time"] else 1.0)), "seed": randi() % 9999}
+	var c := {"track": t, "mode": md, "time": TM[qk.time], "wet": int(qk.wet) == 2, "damp": int(qk.wet) == 1, "laps": int(qk.laps) if md in ["race", "time"] else 20, "opponents": opp, "pool": pools[l], "skill": [0.2, 0.48, 0.74, 0.95][l], "ai_up": [l, l, 0, l], "traffic": [0, 7, 14, 22][int(qk.traffic)], "reward": int((900 + 1100 * l) * (L * qk.laps / 3000.0 if md in ["race", "time"] else 1.0)), "seed": randi() % 9999}
 	if md == "time": c.limit = L * qk.laps / [30.0, 36.0, 42.0, 48.0][l]
 	if md in ["drift", "takedown"]: c.limit = 90.0; c.target = [7000, 11000, 16000, 22000][l] if md == "drift" else [2, 3, 5, 7][l]
 	return c
 # ------------------------------------------------------------------ garage
 func _s_garage() -> void:
-	var s := S(); _head(Loc.t("garage")); if gsel == "": gsel = Game.d.car
+	var s := S(); _head(Loc.t("garage")); var won := Game.secret(); if won != "": gsel = won; _in_say(won)
+	if gsel == "": gsel = Game.d.car
+	var hid := Game.hidden(gsel)
 	var c: Dictionary = CarLibrary.CARS[gsel]; var own: bool = Game.d.cars.has(gsel); var o: Dictionary = Game.car_opts(gsel); main.show_room.show_car(gsel, o); var g := Kit.glass(0.0, 0.5); add(g, 60, 132, 440, 366); _in(g, -60)
-	add(Kit.label(c.maker, 17, Kit.DIM, Kit.font(700)), 84, 146); add(Kit.label(c.name, 38, Kit.TX, Kit.title()), 80, 166); var cl := Kit.label(c.cls, 40, Kit.ACC, Kit.title(), HORIZONTAL_ALIGNMENT_RIGHT); add(cl, 400, 150, 80, 50); add(Kit.label("%s  %d" % [Loc.t("rating"), CarLibrary.rating(gsel, o.up)], 22, Kit.ACC2, Kit.num()), 84, 218); var y := 258.0; stats = []; var base := _stats(gsel, o.up)
-	for i in 4:
-		var st := Wid.Stat.new(Loc.t(["s_speed", "s_accel", "s_handling", "s_nitro"][i]), 392); add(st, 84, y, 392, 44); st.put(base[i])
-		if noanim: st.k = base[i]; st.kn = base[i]
-		y += 50; stats.append(st)
-	add(Kit.label("%d %s   ·   %.1f s  0–100   ·   %d kg" % [int(c.vmax * (1.0 if int(Game.s.units) == 0 else 0.6214)), Loc.t("km") if int(Game.s.units) == 0 else Loc.t("mph"), _acc(gsel, o.up), int(c.mass)], 18, Kit.DIM), 84, 462)
+	stats = []
+	if hid:
+		var need := int(c.secret); var got := mini(Game.stars_total(), need); add(Kit.label(Loc.t("sec"), 17, Kit.DIM, Kit.font(700)), 84, 146); add(Kit.label("? ? ?", 46, Kit.TX, Kit.title()), 80, 164); add(Kit.label("?", 40, Kit.ACC, Kit.title(), HORIZONTAL_ALIGNMENT_RIGHT), 400, 150, 80, 50)
+		var tl := Kit.label(Loc.t("sec_d"), 21, Kit.TX); tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; add(tl, 84, 240, 392, 130); var ic := Wid.Stars.new(1, 17.0); ic.tot = 1; add(ic, 84, 398); add(Kit.label("%d / %d" % [got, need], 34, Kit.ACC2, Kit.num()), 132, 390); var pb := Bar.new(); pb.v = float(got) / need; add(pb, 84, 452, 392, 10)
+	else:
+		add(Kit.label(c.maker, 17, Kit.DIM, Kit.font(700)), 84, 146); add(Kit.label(c.name, 38, Kit.TX, Kit.title()), 80, 166); var cl := Kit.label(c.cls, 40, Kit.ACC, Kit.title(), HORIZONTAL_ALIGNMENT_RIGHT); add(cl, 400, 150, 80, 50); add(Kit.label("%s  %d" % [Loc.t("rating"), CarLibrary.rating(gsel, o.up)], 22, Kit.ACC2, Kit.num()), 84, 218); var y := 258.0; stats = []; var base := _stats(gsel, o.up)
+		for i in 4:
+			var st := Wid.Stat.new(Loc.t(["s_speed", "s_accel", "s_handling", "s_nitro"][i]), 392); add(st, 84, y, 392, 44); st.put(base[i])
+			if noanim: st.k = base[i]; st.kn = base[i]
+			y += 50; stats.append(st)
+		add(Kit.label("%d %s   ·   %.1f s  0–100   ·   %d kg" % [int(c.vmax * (1.0 if int(Game.s.units) == 0 else 0.6214)), Loc.t("km") if int(Game.s.units) == 0 else Loc.t("mph"), _acc(gsel, o.up), int(c.mass)], 18, Kit.DIM), 84, 462)
 	var tx := s.x - 430.0
 	if own:
 		var k := 0
@@ -203,12 +236,30 @@ func _s_garage() -> void:
 			var fr := Row.option(Loc.t("finish"), range(5).map(func(z): return Loc.t("f%d" % z)), int(o.finish), func(i): _cos("finish", i), 380.0); add(fr, tx - 24, 398, 380, 46); add(Kit.label(Loc.t("rims"), 19, Kit.DIM), tx - 20, 456); var g3 := GridContainer.new(); g3.columns = 8; add(g3, tx - 26, 484)
 			for h in RPAL: var w := Wid.Swatch.new(Color(h), 46); w.sel = Color(h).is_equal_approx(o.rims); w.pressed.connect(func(): _cos("rims", h, g3, w); main.show_room.view("wheel")); g3.add_child(w)
 	# carousel
-	var n := CarLibrary.ORDER.size(); var cw := (s.x - 120.0) / n
-	for i in n:
-		var id: String = CarLibrary.ORDER[i]; var b := CarTile.new(id, id == gsel); add(b, 60 + i * cw, s.y - 264, cw - 8, 140); _in(b, 60, 0.03 * i); b.pressed.connect(func(): gsel = id; rebuild(true)); if id == gsel: b.set_meta("def", 1)
+	var sp := CarStrip.new(); add(sp, 44, s.y - 280, s.x - 88, 172); sp.build(gsel, gscroll); sp.moved.connect(func(v): gscroll = v); _in(sp, 60)
+	for b in sp.tiles: b.pressed.connect(func(): gsel = b.id; rebuild(true)); if b.id == gsel: b.set_meta("def", 1)
 	_backbtn()
 	if own: var b := btn(Loc.up("selected") if Game.d.car == gsel else Loc.up("select"), s.x - 402, s.y - 110, 360, 56, 26, func(): Game.d.car = gsel; Game.save(); Snd.ui("buy"); main.menu_car(); rebuild(true)); b.on = Game.d.car != gsel; b.align = 1
-	else: var b := btn("%s   %s CR" % [Loc.up("buy"), Kit.money(c.price)], s.x - 402, s.y - 110, 360, 56, 26, _buy_car); b.on = true; b.align = 1
+	elif not hid: var b := btn("%s   %s CR" % [Loc.up("buy"), Kit.money(c.price)], s.x - 402, s.y - 110, 360, 56, 26, _buy_car); b.on = true; b.align = 1
+## all cars side by side; the row slides so that the one in focus is always in sight
+class CarStrip extends Control:
+	signal moved(v: float)
+	var tiles: Array[CarTile] = []; var row := Control.new(); var cw := 0.0; var tx := 0.0; var x := 0.0; var full := 0.0
+	func build(sel: String, at: float) -> void:
+		clip_contents = true; add_child(row); var n := CarLibrary.ORDER.size(); var vis := size.x - 32.0; cw = maxf(vis / n, 162.0); cw = vis / floorf(vis / cw); full = cw * n; x = at; tx = at
+		for i in n: var t := CarTile.new(CarLibrary.ORDER[i], CarLibrary.ORDER[i] == sel); row.add_child(t); t.position = Vector2(i * cw, 16); t.size = Vector2(cw - 8, 140); tiles.append(t); t.focus_entered.connect(func(): bring(i))
+		bring(CarLibrary.ORDER.find(sel)); if at < 0.0: x = tx
+		row.position.x = 16.0 - x
+	func bring(i: int) -> void:
+		var vis := size.x - 32.0; if i * cw - tx < cw * 0.6: tx = (i - 1) * cw
+		elif (i + 1) * cw - tx > vis - cw * 0.6: tx = (i + 2) * cw - vis
+		tx = clampf(tx, 0.0, maxf(full - vis, 0.0)); moved.emit(tx)
+	func _process(dt: float) -> void: x = lerpf(x, tx, 1.0 - exp(-dt * 9.0)) if not Kit.still else tx; row.position.x = roundf(16.0 - x); queue_redraw()
+	func _draw() -> void:
+		for q in [[x > 4.0, 5.0, -1.0], [x < full - size.x + 28.0, size.x - 5.0, 1.0]]: if q[0]: draw_polyline(PackedVector2Array([Vector2(q[1] - 4.0 * q[2], 76), Vector2(q[1] + 3.0 * q[2], 86), Vector2(q[1] - 4.0 * q[2], 96)]), Kit.ACC2, 2.5, true)
+class Bar extends Control:
+	var v := 0.0
+	func _draw() -> void: Kit.rrect(self, Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.16), 5.0); if v > 0.01: Kit.rrect(self, Rect2(0, 0, size.x * v, size.y), Kit.ACC2, 5.0)
 class Pips extends Control:
 	var n := 0
 	func _draw() -> void: for i in 5: Kit.rrect(self, Rect2(i * 30, 2, 25, 9), Kit.ACC2 if i < n else Color(1, 1, 1, 0.18), 3.0)
@@ -222,11 +273,18 @@ class CarTile extends Button:
 	func _draw() -> void:
 		var w := size.x; var h := size.y; var own: bool = Game.d.cars.has(id); if k > 0.02: for i in 3: Kit.rrect(self, Rect2(0, 0, w, h).grow(2.0 + 4.0 * i), Color(Kit.ACC, snappedf(0.12 * k / (i + 1), 0.005)), 10.0 + 4.0 * i)
 		Kit.rrect(self, Rect2(0, 0, w, h), Color(Kit.BG.r, Kit.BG.g, Kit.BG.b, snappedf(0.66 + 0.14 * k, 0.02)), 9.0, Color(0.85, 0.87, 0.9, 0.20).lerp(Kit.ACC2, snappedf(maxf(k, 0.9 if on else 0.0), 0.05)), 1 if k < 0.5 and not on else 2); if on: Kit.rrect(self, Rect2(w * 0.5 - 18, h - 5, 36, 3), Kit.ACC2, 1.5)
-		if tex: var iw := w - 10; var ih := iw * tex.get_height() / tex.get_width(); draw_texture_rect(tex, Rect2(5, h * 0.47 - ih * 0.5 - 4 * k, iw, ih), false, Color.WHITE if own else Color(0.42, 0.43, 0.45))
+		if tex: var iw := w - 10; var ih := iw * tex.get_height() / tex.get_width(); draw_texture_rect(tex, Rect2(5, h * 0.47 - ih * 0.5 - 4 * k, iw, ih), false, Color.WHITE if own else (Color(0.03, 0.03, 0.035) if Game.hidden(id) else Color(0.42, 0.43, 0.45)))
+		if Game.hidden(id): _secret(w, h); return
 		draw_string(Kit.font(600), Vector2(10, h - 14), CarLibrary.CARS[id].name, HORIZONTAL_ALIGNMENT_LEFT, w - 16, 17, Kit.TX if own else Kit.DIM); Kit.rrect(self, Rect2(8, 8, 22, 20), Color(0.84, 0.84, 0.83) if own else Color(1, 1, 1, 0.22), 4.0); draw_string(Kit.title(), Vector2(8, 24), CarLibrary.CARS[id].cls, HORIZONTAL_ALIGNMENT_CENTER, 22, 16, Color(0.1, 0.1, 0.1) if own else Kit.TX)
 		if not own: draw_string(Kit.num(), Vector2(0, 24), Kit.money(CarLibrary.CARS[id].price), HORIZONTAL_ALIGNMENT_RIGHT, w - 10, 16, Kit.ACC2)
+	## the car nobody has seen yet
+	func _secret(w: float, h: float) -> void:
+		draw_string(Kit.title(), Vector2(0, h * 0.5 + 14), "?", HORIZONTAL_ALIGNMENT_CENTER, w, 58, Kit.ACC2.lerp(Color.WHITE, 0.25 * k)); draw_string(Kit.font(600), Vector2(10, h - 14), "? ? ?", HORIZONTAL_ALIGNMENT_LEFT, w - 16, 17, Kit.DIM)
+		Kit.rrect(self, Rect2(8, 8, 22, 20), Color(1, 1, 1, 0.22), 4.0); draw_string(Kit.title(), Vector2(8, 24), "?", HORIZONTAL_ALIGNMENT_CENTER, 22, 16, Kit.TX); draw_string(Kit.num(), Vector2(0, 24), "%d / %d" % [mini(Game.stars_total(), int(CarLibrary.CARS[id].secret)), int(CarLibrary.CARS[id].secret)], HORIZONTAL_ALIGNMENT_RIGHT, w - 10, 16, Kit.ACC2)
+## said once, when the secret car has just been won
+func _in_say(id: String) -> void: say.call_deferred("%s — %s" % [Loc.up("sec_won"), CarLibrary.CARS[id].name], Kit.ACC2); Snd.ui("result", -4.0)
 func _stats(id: String, up: Array) -> Array: return st(id, up)
-const A100 := {"kestrel": 6.1, "vulcan": 6.6, "sovereign": 3.6, "toygar": 3.6, "meltem": 3.0, "nocturne": 3.0, "falcone": 4.4, "vesper": 2.9, "basilisk": 2.8, "solaris": 2.7, "akhal": 2.5}
+const A100 := {"kestrel": 6.1, "vulcan": 6.6, "sovereign": 3.6, "toygar": 3.6, "meltem": 3.0, "nocturne": 3.0, "falcone": 4.4, "vesper": 2.9, "basilisk": 2.8, "solaris": 2.7, "akhal": 2.5, "samum": 2.4, "alabay": 4.6, "gaplan": 5.8, "jeren": 3.7, "yildirim": 2.4}
 func _acc(id: String, up: Array) -> float: return A100[id] * (1.0 - 0.018 * up[0] - 0.012 * up[1])
 static func up_cost(id: String, l: int) -> int: return int((800 + CarLibrary.CARS[id].price * 0.012) * (l + 1) / 50.0) * 50
 func _buy_up(i: int) -> void:
@@ -255,7 +313,7 @@ func _s_settings() -> void:
 			for k in ["v_master", "v_music", "v_engine", "v_sfx"]: v.add_child(Row.slide(Loc.t(k), float(S2[k]), 0.0, 1.0, 0.05, func(q): Game.s[k] = q; Game.save(); Snd.volumes(), "%d%%", 100.0, W))
 		"p":
 			var ap := func(k: String, q): Game.s[k] = q; Game.save(); main.apply_input()
-			o.call("handling", ["sim", "arcade"], int(S2.arcade), func(q): ap.call("arcade", q)); o.call("gearbox", ["manual", "auto"], int(S2.autogear), func(q): ap.call("autogear", q)); for k in ["abs", "tcs", "esc"]: o.call(k, OO, int(S2[k]), func(q): ap.call(k, q))
+			o.call("handling", ["sim", "sport", "arcade"], int(S2.arcade), func(q): ap.call("arcade", q)); o.call("gearbox", ["manual", "auto"], int(S2.autogear), func(q): ap.call("autogear", q)); for k in ["abs", "tcs", "esc"]: o.call(k, OO, int(S2[k]), func(q): ap.call(k, q))
 			v.add_child(Row.option(Loc.t("units"), [Loc.t("km"), Loc.t("mph")], int(S2.units), func(q): ap.call("units", q), W)); v.add_child(Row.slide(Loc.t("shake"), float(S2.shake), 0.0, 1.0, 0.05, func(q): ap.call("shake", q), "%d%%", 100.0, W)); v.add_child(Row.slide(Loc.t("fov"), float(S2.fov), 50.0, 80.0, 1.0, func(q): ap.call("fov", q), "%d°", 1.0, W)); o.call("kocam", OO, int(S2.kocam), func(q): ap.call("kocam", q))
 			var r := SkButton.make(Loc.t("reset_all"), W, 46, 19, _reset); r.skew = 0; v.add_child(r)
 		"c":
@@ -316,6 +374,11 @@ func _s_results() -> void:
 	if r.table.size() > 1:
 		var g2 := Kit.glass(20.0, 0.62); add(g2, 720, 240, s.x - 780, 360); _in(g2, 80, 0.25); var k := 0
 		for q in r.table: var yy := 254.0 + k * 42; var c := Kit.ACC2 if q.player else (Kit.TX if not q.out else Color(1, 1, 1, 0.35)); add(Kit.label(str(k + 1), 22, c, Kit.num()), 758, yy); add(Kit.label(Loc.t("you") if q.player else q.name, 22, c, Kit.font(700)), 800, yy); add(Kit.label(CarLibrary.CARS[q.id].name, 19, Color(c, 0.6)), 1040, yy + 2); add(Kit.label(Kit.ftime(q.time) if q.time > 0 else ("KO" if q.out else "—"), 21, c, Kit.num(), HORIZONTAL_ALIGNMENT_RIGHT), s.x - 260, yy, 160, 30); k += 1
+	if not p.has("sec"): p.sec = Game.secret()
+	if p.sec != "":
+		var g3 := Kit.glass(20.0, 0.78); add(g3, 60, 612, s.x - 120, 162); _in(g3, -120, 1.6); var th := "res://assets/ui/car_%s.png" % p.sec
+		if ResourceLoader.exists(th): var tr := TextureRect.new(); tr.texture = load(th); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; add(tr, 90, 616, 380, 154); _in(tr, -160, 1.8)
+		var a1 := Kit.label(Loc.up("sec_won"), 30, Kit.ACC2, Kit.font(800)); add(a1, 510, 632); _in(a1, 90, 1.9); var a2 := Kit.label("%s  %s" % [CarLibrary.CARS[p.sec].maker, CarLibrary.CARS[p.sec].name], 58, Kit.TX, Kit.title()); add(a2, 508, 670); _in(a2, 90, 2.0); gsel = p.sec
 	var b := btn(Loc.up("next"), s.x - 420, s.y - 112, 360, 72, 32, main.next, 6); b.on = true; b.align = 1; b.set_meta("def", 1); btn(Loc.t("retry"), s.x - 690, s.y - 106, 250, 60, 23, main.restart, 5); btn(Loc.t("garage"), s.x - 960, s.y - 106, 250, 60, 23, func(): main.to_menu("garage"), 4)
 func _count(x: float, m: Label) -> void:
 	m.text = Kit.money(int(x)) + " CR"

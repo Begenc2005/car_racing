@@ -10,7 +10,7 @@ void fragment() {
 	vec2 q4 = UV * 4.0; vec2 c4 = floor(q4); vec2 m4 = clamp(fwidth(q4) * 0.8, vec2(0.006), vec2(0.5));   // stay inside the own field of the sheet, no white from the neighbour at the rim
 	vec4 c = textureGrad(tex, (c4 + clamp(q4 - c4, m4, 1.0 - m4)) * 0.25, dFdx(UV), dFdy(UV)) * COLOR; if (UV.x > 0.25 && UV.y > 0.25 && UV.y < 0.5) c.rgb *= 0.30; ALBEDO = c.rgb * mix(1.0, 0.7, wetness); ALPHA = c.a * 0.94; ROUGHNESS = mix(0.92, 0.28, wetness); SPECULAR = mix(0.12, 0.45, wetness);
 	v_sun = sun_static(wpos, vec3(0.0, 1.0, 0.0)); IRRADIANCE = vec4(gi_ground_at(wpos), 1.0);
-	if (wetness > 0.01) { vec4 cm = car_mirror(wpos, SCREEN_UV, vec2(0.0), 0.050, FRAGCOORD.xy); float gz = pow(1.0 - clamp(dot(VIEW, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.0, 1.0), 5.0); EMISSION = cm.rgb * wetness * mix(0.30, 0.80, gz); ALBEDO *= 1.0 - 0.45 * cm.a * wetness; RADIANCE = vec4(0.0, 0.0, 0.0, cm.a * wetness); }
+	if (wetness > 0.01) { vec4 cm = car_mirror(wpos, SCREEN_UV, vec2(0.0), 0.070, FRAGCOORD.xy); float gz = pow(1.0 - clamp(dot(VIEW, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.0, 1.0), 5.0); EMISSION = cm.rgb * wetness * mix(0.30, 0.80, gz); ALBEDO *= 1.0 - 0.45 * cm.a * wetness; RADIANCE = vec4(0.0, 0.0, 0.0, cm.a * wetness); }
 	HAZE
 }
 

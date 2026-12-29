@@ -94,11 +94,9 @@ func _draw() -> void:
 	var v := race.player; var c := Vector2(size.x - 210, size.y - 190) + Vector2(randf_range(-4, 4), randf_range(-4, 4)) * hitf; var R := 132.0; var a0 := deg_to_rad(140.0); var a1 := deg_to_rad(400.0); draw_texture_rect(soft, Rect2(c - Vector2.ONE * (R + 62), Vector2.ONE * (R + 62) * 2.0), false); draw_arc(c, R, a0, a1, 96, Color(1, 1, 1, 0.16), 5.0, true); draw_arc(c, R + 9.0, a0, a1, 96, Color(1, 1, 1, 0.10), 1.5, true)
 	var u := clampf(rp, 0.0, 1.02); var col := Kit.TX.lerp(Kit.ACC, smoothstep(0.72, 0.95, u)); draw_arc(c, R, a0, lerpf(a0, a1, u), 96, Color(col, 0.22), 15.0, true); draw_arc(c, R, a0, lerpf(a0, a1, u), 96, col, 7.0, true); draw_arc(c, R + 9.0, lerpf(a0, a1, 0.92), a1, 16, Color(1, 0.16, 0.10, 0.95), 3.0, true); var tip := lerpf(a0, a1, minf(u, 1.0)); draw_circle(c + Vector2(cos(tip), sin(tip)) * R, 6.5, Color.WHITE, true, -1.0, true)
 	if v.spec.idle > 0.0:
-		var n := int(ceil(v.spec.red / 1000.0)); for i in n + 1: var a := lerpf(a0, a1, minf(i * 1000.0 / v.spec.red, 1.0)); var d := Vector2(cos(a), sin(a)); draw_line(c + d * (R - 15), c + d * (R - 9), Color(1, 1, 1, 0.7), 2.0, true); draw_string(Kit.font(600), c + d * (R - 28) + Vector2(-5, 5), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
+		var n := int(v.spec.red / 1000.0); for i in n + 1: var a := lerpf(a0, a1, i * 1000.0 / v.spec.red); var d := Vector2(cos(a), sin(a)); draw_line(c + d * (R - 15), c + d * (R - 9), Color(1, 1, 1, 0.7), 2.0, true); draw_string(Kit.font(600), c + d * (R - 28) + Vector2(-5, 5), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
 	var s := str(int(round(sp))); draw_string(Kit.num(), c + Vector2(-110, 26), s, HORIZONTAL_ALIGNMENT_CENTER, 210, 78, Color.WHITE); draw_string(Kit.font(600), c + Vector2(-110, 50), Loc.up("km") if int(Game.s.units) == 0 else Loc.up("mph"), HORIZONTAL_ALIGNMENT_CENTER, 220, 18, Kit.DIM); var g := "R" if v.rev else ("N" if race.state == Race.S.COUNT or race.state == Race.S.INTRO else ("D" if v.spec.gears.size() == 1 else str(v.gear))); Kit.rrect(self, Rect2(c.x - 21, c.y + 64, 42, 42), Color(Kit.ACC2, 0.95), 7.0); draw_string(Kit.title(), c + Vector2(-21, 97), g, HORIZONTAL_ALIGNMENT_CENTER, 42, 34, Color(0.08, 0.06, 0.03))
-	if int(Game.s.arcade) == 0:
-		var x := c.x - R - 90.0; var lb := ["ABS", "TCS", "ESC"]; var on := [v.abs_active, v.tcs_active, v.esc_active]; for i in 3: draw_string(Kit.font(700), Vector2(x - 40, c.y - 60 + i * 22), lb[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.ACC2 if on[i] else Color(1, 1, 1, 0.25))
-		for i in 4: var p := Vector2(x + (i % 2) * 26, c.y + 20 + (i / 2) * 36); var h := clampf((v.temp[i] - 60.0) / 80.0, 0.0, 1.0); draw_rect(Rect2(p, Vector2(16, 28)), Color(0.2, 0.55, 1.0).lerp(Color(1.0, 0.2, 0.1), h).lerp(Color.WHITE, clampf(v.slip[i] - 1.0, 0.0, 0.8))) 
+	_tyres(v, Vector2(c.x - R - 84.0, c.y + 8.0))
 	# nitro bar: three charges
 	var bw := 420.0; var bx := size.x * 0.5 - bw * 0.5; var by := size.y - 54.0; Kit.rrect(self, Rect2(bx - 5, by - 5, bw + 10, 20), Color(0.05, 0.05, 0.055, 0.55), 10.0, Color(1, 1, 1, 0.14)); var nc: Color = [Kit.CY, Color(0.35, 0.58, 1.0), Color(0.35, 0.95, 1.0), Color(0.80, 0.35, 1.0)][v.nitro_on]; var full := v.nitro > 0.93
 	if full and v.nitro_on == 0: nc = Color(0.80, 0.35, 1.0).lerp(Kit.CY, 0.5 + 0.5 * sin(pulse * 7.0))
@@ -109,6 +107,17 @@ func _draw() -> void:
 		var q := clampf(v.nitro_t / 1.6, 0.0, 1.0); Kit.rrect(self, Rect2(bx + bw * 0.344, by - 14.0, bw * 0.375, 5), Color(0.35, 1.0, 0.70, 0.9), 2.5); Kit.rrect(self, Rect2(bx + bw * q - 2.5, by - 19.0, 5, 15), Color.WHITE, 2.5)
 	Wid.ico(self, "nitro", Vector2(bx - 24, by + 5), 24.0, nc.lightened(0.3)); draw_string(Kit.font(700), Vector2(bx, by - 16), Loc.up("hud_nitro"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, nc.lightened(0.45))
 	_map()
+## the four tyres: temperature as colour, white rim when they slide, blue when they float on water; what they stand on and how much of it holds
+var _gs := 1.0; var _sf := ""
+func _tyres(v: Vehicle, o: Vector2) -> void:
+	if int(Game.s.arcade) == 0: var on := [v.abs_active, v.tcs_active, v.esc_active]; for i in 3: draw_string(Kit.font(700), Vector2(o.x - 62, o.y - 26 + i * 22), ["ABS", "TCS", "ESC"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.ACC2 if on[i] else Color(1, 1, 1, 0.25))
+	Kit.rrect(self, Rect2(o.x - 1, o.y - 26, 24, 62), Color(1, 1, 1, 0.07), 7.0, Color(1, 1, 1, 0.16))
+	for i in 4:
+		var p := o + Vector2(-13 if i % 2 == 0 else 24, -30 if i < 2 else 14); var h := clampf((float(v.temp[i]) - 50.0) / 80.0, 0.0, 1.0); var col := Color(0.30, 0.62, 1.0).lerp(Color(0.55, 0.92, 0.55), smoothstep(0.0, 0.45, h)).lerp(Color(1.0, 0.36, 0.10), smoothstep(0.55, 1.0, h)); var sl := clampf((float(v.slip[i]) - 1.0) * 0.9, 0.0, 1.0); var wt := clampf(float(v.wat[i]) / 3.0, 0.0, 1.0)
+		Kit.rrect(self, Rect2(p, Vector2(11, 26)), Color(col, 0.85 if v.contact[i] else 0.25), 4.0, Color(1, 1, 1, sl) if sl > 0.05 else (Color(0.45, 0.80, 1.0, wt) if wt > 0.05 else Color(0, 0, 0, 0)))
+	_gs = lerpf(_gs, v.grip_avg, 0.12); if v.grounded > 1: _sf = v.surface[2] if v.surface[2] == v.surface[3] or v.surface[2] != "road" else v.surface[3]
+	var nm := ("aqua" if v.aqua > 0.25 else ("wet_r" if maxf(v.wat[0], v.wat[1]) > 0.12 else "asphalt")) if _sf in ["road", "walk", ""] else _sf; var gc := Color(1.0, 0.36, 0.10).lerp(Color(0.62, 0.95, 0.62), clampf((_gs - 0.45) / 0.5, 0.0, 1.0))
+	draw_string(Kit.font(600), Vector2(o.x - 60, o.y + 62), Loc.up("s_" + nm), HORIZONTAL_ALIGNMENT_CENTER, 142, 14, Color(1, 1, 1, 0.72)); draw_string(Kit.num(), Vector2(o.x - 60, o.y + 82), "%d%%" % int(round(_gs * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, 142, 19, gc)
 func _map() -> void:
 	var c := Vector2(160, size.y - 160); var v := race.player; draw_texture_rect(soft, Rect2(c - Vector2.ONE * 168, Vector2.ONE * 336), false); draw_arc(c, 118, 0, TAU, 96, Color(1, 1, 1, 0.20), 1.5, true); var xf := v.get_global_transform_interpolated(); var p0 := Vector2(xf.origin.x, xf.origin.z); var f := -xf.basis.z; var rot := -atan2(f.x, -f.z); var sc := 0.42; var T := func(p: Vector2) -> Vector2: return c + ((p - p0) * sc).rotated(rot)
 	if race.cfg.mode == "free":

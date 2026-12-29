@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dphjltck8100s"
-path="res://.godot/imported/t_sedan10.png-e6e3cbc3eadab99931a3c04d39450674.ctex"
+path.s3tc="res://.godot/imported/t_sedan10.png-e6e3cbc3eadab99931a3c04d39450674.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/t_sedan10.png"
-dest_files=["res://.godot/imported/t_sedan10.png-e6e3cbc3eadab99931a3c04d39450674.ctex"]
+dest_files=["res://.godot/imported/t_sedan10.png-e6e3cbc3eadab99931a3c04d39450674.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

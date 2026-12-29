@@ -124,6 +124,8 @@ func setup(cid: String, opts := {}) -> CarVisual:
 		i += 1
 	src.free()
 	if meta.has("tailbar"): _tailbar(meta.tailbar)
+	if meta.has("tailq"): for q in meta.tailq: _lampq(q, "tail")
+	if meta.has("headq"): for q in meta.headq: _lampq(q, "head")
 	if meta.has("rplate"):
 		var rp: Array = meta.rplate; var a := []; a.resize(Mesh.ARRAY_MAX); var hw: float = rp[2] * 0.5; var hh: float = rp[2] * 0.12; a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-hw, rp[0] - hh, rp[1]), Vector3(hw, rp[0] - hh, rp[1]), Vector3(hw, rp[0] + hh, rp[1]), Vector3(-hw, rp[0] + hh, rp[1])]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK]); _plates(a)
 	set_paint(opts.get("paint", Color(0.55, 0.02, 0.02)), opts.get("finish", 0))
@@ -140,6 +142,18 @@ func _tailbar(L: Array) -> void:
 		var a: Array = L[i]; var b: Array = L[i + 1]; var q := [Vector3(a[0], a[1], a[2]), Vector3(a[0], a[3], a[4]), Vector3(b[0], b[3], b[4]), Vector3(b[0], b[1], b[2])]; var n: Vector3 = (q[2] - q[0]).cross(q[1] - q[0]).normalized(); if n.z < 0.0: n = -n
 		for k in [0, 1, 2, 0, 2, 3]: st.set_normal(n); st.add_vertex(q[k])
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _lampmat("tail", null, Color(0.34, 0.003, 0.0015)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(mi)
+
+## a small lamp from four points (rain light, strips on the wing ends)
+func _lampq(L: Array, kind: String) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var q: Array[Vector3] = []
+	for a in L: q.append(Vector3(a[0], a[1], a[2]))
+	for k in [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]: st.set_normal(Vector3(0, 0, 1 if kind == "tail" else -1)); st.add_vertex(q[k])
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _lampmat(kind, null, Color(0.34, 0.003, 0.0015) if kind == "tail" else Color(0.85, 0.93, 1.0)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(mi)
+
+## the secret car before it is won: only its outline can be seen
+func veil() -> void:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/secret.gdshader")
+	for n in _all(self): if n is GeometryInstance3D and n != shadow_blob: (n as GeometryInstance3D).material_override = m; (n as GeometryInstance3D).material_overlay = null
 
 func _all(n: Node) -> Array:
 	var r := [n]
@@ -208,6 +222,7 @@ func _canon(nm: String, im: Material) -> Material:
 		"disc_bell": return _std("disc_bell", Color(0.13, 0.13, 0.135), 0.9, 0.40)
 		"caltext": return _std("caltext_" + id, Color(0.80, 0.80, 0.80) if CALIPER.get(id, [Color.RED])[0].v < 0.62 or id == "basilisk" else Color(0.02, 0.02, 0.02), 0.0, 0.4)
 		"tyre": return _std("tyre", Color(0.016, 0.016, 0.017), 0.0, 0.82)
+		"tyre_b": return _std("tyre_b", Color(0.019, 0.0185, 0.018), 0.0, 0.86)
 		"plate": return _std("plate", Color(0.75, 0.76, 0.78), 0.0, 0.35)
 		"interior": return _std("interior", Color(0.018, 0.018, 0.02), 0.0, 0.7)
 		"interior_accent": return _std("interior_accent", Color(0.23, 0.02, 0.015), 0.0, 0.55)
@@ -229,6 +244,9 @@ func _canon(nm: String, im: Material) -> Material:
 			if not _shared.has("tyre_g"):
 				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/cars/tyre/tyre_a.png"); m.normal_enabled = true; m.normal_texture = load("res://assets/cars/tyre/tyre_n.png"); m.normal_scale = 1.0; m.roughness_texture = load("res://assets/cars/tyre/tyre_orm.png"); m.roughness = 1.0; m.metallic = 0.0; m.metallic_specular = 0.28; m.albedo_color = Color(0.55, 0.55, 0.56); _shared["tyre_g"] = lit(m)
 			return _shared["tyre_g"]
+		"susp_t":   # open suspension: the arms follow the wheels
+			if im is StandardMaterial3D and susp_mat == null: var m: StandardMaterial3D = im.duplicate(); susp_mat = lit(m); susp_mat.shader = load("res://shaders/car_susp.gdshader"); susp_mat.set_shader_parameter("trx", Vector2(absf(meta.wheels.FL[0]) * 0.50, absf(meta.wheels.FL[0]) * 0.93))
+			return susp_mat
 		"tyretread", "tyreside", "tyre_t":
 			if im is StandardMaterial3D:
 				if not _shared.has(id + nm):
@@ -245,9 +263,9 @@ func _canon(nm: String, im: Material) -> Material:
 	return null
 
 ## brake rotors: carbon-ceramic on the fast cars, drilled steel on the others
-const CERAMIC := ["solaris", "akhal", "basilisk", "vesper", "falcone", "nocturne"]
+const CERAMIC := ["yildirim", "samum", "solaris", "akhal", "basilisk", "vesper", "falcone", "nocturne"]
 const CALIPER := {"kestrel": [Color(0.55, 0.015, 0.01), 0.1], "vulcan": [Color(0.80, 0.42, 0.01), 0.0], "sovereign": [Color(0.30, 0.30, 0.31), 0.85], "toygar": [Color(0.42, 0.25, 0.07), 0.9], "meltem": [Color(0.60, 0.03, 0.01), 0.1], "nocturne": [Color(0.03, 0.42, 0.30), 0.35], "falcone": [Color(0.014, 0.014, 0.015), 0.0],
-	"vesper": [Color(0.014, 0.014, 0.015), 0.0], "basilisk": [Color(0.78, 0.17, 0.01), 0.1], "solaris": [Color(0.014, 0.014, 0.015), 0.0], "akhal": [Color(0.50, 0.32, 0.10), 0.9]}
+	"vesper": [Color(0.014, 0.014, 0.015), 0.0], "basilisk": [Color(0.78, 0.17, 0.01), 0.1], "solaris": [Color(0.014, 0.014, 0.015), 0.0], "akhal": [Color(0.50, 0.32, 0.10), 0.9], "samum": [Color(0.02, 0.10, 0.42), 0.6], "alabay": [Color(0.42, 0.25, 0.07), 0.9], "gaplan": [Color(0.62, 0.05, 0.012), 0.2], "jeren": [Color(0.42, 0.02, 0.012), 0.2], "yildirim": [Color(0.02, 0.02, 0.02), 0.3]}
 func _discmat() -> ShaderMaterial:
 	var c := CERAMIC.has(id); var k := "disc_c" if c else "disc_s"
 	if not _shared.has(k): var m := ShaderMaterial.new(); m.shader = load("res://shaders/rotor.gdshader"); m.set_shader_parameter("ceramic", 1.0 if c else 0.0); _shared[k] = m
@@ -259,12 +277,18 @@ func _paintmat() -> ShaderMaterial:
 	var tp := "res://assets/cars/trim/%s.png" % id
 	if ResourceLoader.exists(tp): m.set_shader_parameter("trim", load(tp)); m.set_shader_parameter("trim_on", 1.0)
 	if ROOF.has(id): m.set_shader_parameter("roof_y", ROOF[id])
+	if ResourceLoader.exists("res://assets/cars/skin/%s_a.png" % id): m.set_shader_parameter("skin_on", 1.0); for q in ["a", "n", "r"]: m.set_shader_parameter("skin_" + q, load("res://assets/cars/skin/%s_%s.png" % [id, q]))
 	return m
-const ROOF := {}
+const ROOF := {"alabay": 2.16}
 ## the garage has its own light rig, the road uses the baked city light
 func set_studio(on: bool) -> void:
 	for m in [paint_mat, paint2_mat]: if m: m.shader = load("res://shaders/car_paint_studio.gdshader" if on else "res://shaders/car_paint.gdshader")
 ## finish: 0 metallic, 1 gloss, 2 matte, 3 pearl/chameleon, 4 satin chrome
+var susp_mat: ShaderMaterial; var mud := 0.0; var _mudw := -1.0
+## dust and mud build up on loose ground, rain washes them off
+func set_mud(v: float, col := Color(0.44, 0.36, 0.27)) -> void:
+	mud = clampf(v, 0.0, 1.0)
+	if paint_mat and absf(mud - _mudw) > 0.012: _mudw = mud; paint_mat.set_shader_parameter("dirt", mud); paint_mat.set_shader_parameter("mud_col", col)
 func set_paint(c: Color, finish := 0) -> void:
 	if not paint_mat: return
 	var e := c.darkened(0.55); var me := 0.55; var ro := 0.36; var co := 1.0; var fl := 0.7
@@ -331,6 +355,7 @@ func animate(dt: float, steer: float, omega: Array, comp: Array, camber := 0.0) 
 			if b > 0.02 and absf(b - _bl[i]) > 0.004: _bl[i] = b; blurs[i].set_instance_shader_parameter("amount", b)
 		var bk := Vector2(clampf((heat[i] - 330.0) / 480.0, 0.0, 1.0) if heat.size() == 4 else 0.0, smoothstep(12.0, 40.0, absf(omega[i])))
 		if bk.distance_squared_to(_brk[i]) > 1e-4: _brk[i] = bk; wheel_mi[i].set_instance_shader_parameter("brk", bk)
+	if susp_mat: susp_mat.set_shader_parameter("trv", Vector4(comp[0], comp[1], comp[2], comp[3]))
 	if shadow_blob: lay_shadow(comp)
 	if steer_node: steer_node.basis = Basis(steer_axis, -steer * 6.0 * signf(steer_axis.z if absf(steer_axis.z) > 0.1 else 1.0))
 

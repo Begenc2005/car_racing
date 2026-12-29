@@ -2,12 +2,12 @@ extends Node3D
 ## VIEW="id,yaw,pitch,dist,fov[,ty];..."  quick looks in the garage -> /tmp/v_<n>.jpg
 func _ready() -> void:
 	var cam := Camera3D.new(); add_child(cam); cam.current = true; var sr := Showroom.new(); add_child(sr); cam.environment = sr.env; get_viewport().msaa_3d = Viewport.MSAA_4X
-	var n := 0
+	var n := 0; sr.bind()
 	if OS.get_environment("VFAR") != "": CarVisual.far_d = float(OS.get_environment("VFAR"))
 	for q in OS.get_environment("VIEW").split(";", false):
 		var p := q.split(","); var id: String = p[0]; var c: Dictionary = CarLibrary.CARS[id]
 		sr.show_car(id, {"paint": Color(OS.get_environment("VPAINT")) if OS.get_environment("VPAINT") != "" else c.paint, "finish": c.finish, "rims": Color(0.62, 0.63, 0.65)}); if sr.busy: sr._swap()
-		sr.auto = false; sr.lvl = 1.0
+		sr.auto = false; sr.lvl = 1.0; if OS.get_environment("MUD") != "": sr.car.set_mud(float(OS.get_environment("MUD")))
 		var br := OS.get_environment("BRAKE") != ""; sr.car.set_lights(OS.get_environment("HEAD") != "", 1.0 if br else 0.0, false, 0)
 		if OS.get_environment("OMEGA") != "": var om := float(OS.get_environment("OMEGA")); var ht := float(OS.get_environment("HEAT")) if OS.get_environment("HEAT") != "" else 60.0; sr.car.heat = [ht, ht, ht, ht]; sr.car.animate(0.016, 0.0, [om, om, om, om], [0.0, 0.0, 0.0, 0.0])
 		for i in (14 if n == 0 else 5): await get_tree().process_frame; sr.lvl = 1.0; sr.camera(cam)

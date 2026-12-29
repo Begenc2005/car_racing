@@ -41,7 +41,7 @@ var rev := false
 var locked := false; var cut_t := 0.0; var shift_up := true; var eng_load := 0.0; var ign_cut := false; var limiter := false; var _je := 0.16
 var draft := 0.0; var btemp := [60.0, 60.0, 60.0, 60.0]; var _sa := [0.0, 0.0, 0.0, 0.0]; var _bn := [0.0, 0.0, 0.0, 0.0]; var _dt_n := 0
 static var all: Array[Vehicle] = []; static var _rn1: FastNoiseLite; static var _rn2: FastNoiseLite
-var pud := [0.0, 0.0, 0.0, 0.0]; static var _pn := PackedByteArray()
+var pud := [0.0, 0.0, 0.0, 0.0]; var wat := [0.0, 0.0, 0.0, 0.0]; var grip := [1.0, 1.0, 1.0, 1.0]; var aqua := 0.0; var grip_avg := 1.0; var feel := 2; var soft := 1.0; static var _pn := PackedByteArray(); static var _pv_n := 0.5
 ## standing water under a wheel, 0..1: the same pattern the road shader paints
 static func puddle(p: Vector3) -> float:
 	if _pn.is_empty():
@@ -49,7 +49,7 @@ static func puddle(p: Vector3) -> float:
 		im.convert(Image.FORMAT_RGB8); var d := im.get_data(); var n := im.get_width() * im.get_height(); _pn.resize(n); for i in n: _pn[i] = d[i * 3 + 1]
 	if p.z < -903.0 and absf(p.x) < 250.0 and p.y < 53.0: return 0.0
 	var a := _pn[(int(floorf(p.z * 6.144)) & 511) * 512 + (int(floorf(p.x * 6.144)) & 511)]; var b := _pn[(int(floorf(p.z * 56.32)) & 511) * 512 + (int(floorf(p.x * 56.32)) & 511)]
-	return smoothstep(0.58, 0.74, (a * 0.7 + b * 0.3) / 255.0)
+	_pv_n = (a * 0.7 + b * 0.3) / 255.0; return smoothstep(0.56, 0.72, _pv_n)
 var _k := [0.0, 0.0]; var _c := [0.0, 0.0]; var _fs := [0.0, 0.0]; var _wp: Array[Vector3] = []; var _r := [0.34, 0.34, 0.34, 0.34]
 var _q: Array[PhysicsRayQueryParameters3D] = []
 var _tqm := 1.0; var _tqx: PackedFloat32Array; var _tqy: PackedFloat32Array
@@ -58,6 +58,7 @@ var wheel_base := 2.6
 var _spin_dir := 1.0
 var last_dir := 1.0
 
+var _tv := 0.13   # how far a wheel can drop: long legs on the off-roaders
 func _enter_tree() -> void: if not all.has(self): all.append(self)
 func _exit_tree() -> void: all.erase(self)
 ## height error of a real road: long waves that move the body, short ones that work the dampers (metres)
@@ -65,14 +66,12 @@ static func rough(p: Vector3, sf: String) -> float:
 	if _rn1 == null:
 		_rn1 = FastNoiseLite.new(); _rn1.noise_type = FastNoiseLite.TYPE_SIMPLEX; _rn1.frequency = 0.045; _rn1.fractal_octaves = 2; _rn1.seed = 11
 		_rn2 = FastNoiseLite.new(); _rn2.noise_type = FastNoiseLite.TYPE_VALUE; _rn2.frequency = 0.42; _rn2.fractal_type = FastNoiseLite.FRACTAL_NONE; _rn2.seed = 5
-	var a := 0.0085; var b := 0.0016
-	if sf == "grass": a = 0.030; b = 0.014
-	elif sf == "walk": a = 0.006; b = 0.0030
+	var t: Array = Tyre.at(sf); var a: float = t[5]; var b: float = t[6]
 	return _rn1.get_noise_2d(p.x, p.z) * a + _rn2.get_noise_2d(p.x, p.z) * b
 func setup(id: String, opts := {}) -> Vehicle:
 	spec = CarLibrary.tuned(id, opts.get("up", []))
 	vis = CarVisual.new(); vis.setup(id, {"paint": opts.get("paint", spec.paint), "finish": opts.get("finish", spec.finish), "rims": opts.get("rims", Color(0.62, 0.63, 0.65))})
-	add_child(vis)
+	add_child(vis); _tv = float(spec.get("trv", 0.13))
 	mass = spec.mass; var s: Array = vis.meta.size
 	_wp = vis.wheel_pos; for i in 4: _r[i] = vis.radii[i]
 	var zf := (_wp[0].z + _wp[1].z) * 0.5; var zr := (_wp[2].z + _wp[3].z) * 0.5; wheel_base = zr - zf
@@ -138,7 +137,7 @@ func _phys(dt: float) -> void:
 		elif brk > 0.1 and speed < 1.2 and thr < 0.1: rev = true; thr = brk; brk = 0.0
 	# --- steering
 	var lock := deg_to_rad(spec.lock); var sp := absf(speed)
-	var ay: float = 17.0 * spec.mu if arcade else 11.0 * spec.mu
+	soft = 0.0 if not arcade else (1.0 if ai or feel >= 2 else 0.42); var ay: float = lerpf(11.0, 17.0, soft) * spec.mu * lerpf(1.0, grip_avg, 0.7)
 	var lim := minf(lock, atan(wheel_base * ay / maxf(sp * sp, 1.0)) + deg_to_rad(5.0 if arcade else 7.5))
 	var target := -st * lim
 	if not arcade and sp > 6.0: target += clampf(atan2(vlat, sp), -0.5, 0.5) * -0.35   # caster self-alignment / counter steer help
@@ -150,15 +149,17 @@ func _phys(dt: float) -> void:
 		var a := 0 if i < 2 else 1; var hp := xf * (_wp[i] + Vector3(0, 0.42, 0)); var q := _q[i]; q.from = hp; q.to = hp - up * (0.42 + _r[i] + 0.13)
 		var h := space.intersect_ray(q)
 		if h.is_empty():
-			contact[i] = false; pud[i] = 0.0; comp[i] = move_toward(comp[i], -0.13, dt * 1.6); vcomp[i] = 0.0; load_n[i] = 0.0; continue
-		var d: float = (hp - h.position).length() - rough(h.position, surface[i]); var x := clampf(0.42 + _r[i] - d, -0.13, 0.22); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
+			contact[i] = false; pud[i] = 0.0; wat[i] = 0.0; comp[i] = move_toward(comp[i], -_tv, dt * 1.6); vcomp[i] = 0.0; load_n[i] = 0.0; continue
+		var d: float = (hp - h.position).length() - rough(h.position, surface[i]); var x := clampf(0.42 + _r[i] - d, -_tv, 0.22 + (_tv - 0.13) * 0.4); var vx: float = clampf((x - comp[i]) / dt, -4.0, 4.0) if contact[i] else 0.0
 		var over: float = 0.42 + _r[i] - d - 0.19
 		if over > 0.0 and wreck_t <= 0.0: # hard bump stop: never let the chassis sink through steep ramps
 			var rp: Vector3 = h.position - xf.origin; var pv: float = (lv + av.cross(rp - xf.basis * center_of_mass)).dot(h.normal); var need := minf(over * 9.0, 1.4) - pv
 			if need > 0.0: apply_impulse(h.normal * need * mass * 0.26, rp)
 		comp[i] = x; vcomp[i] = vx; contact[i] = true; cpoint[i] = h.position; cnormal[i] = h.normal; grounded += 1; nx[i] = x
 		surface[i] = h.collider.get_meta("surface", "road") if h.collider else "road"
-		pud[i] = lerpf(pud[i], puddle(h.position), minf(1.0, dt * 40.0)) if _wet > 0.5 and surface[i] == "road" else 0.0
+		if surface[i] == "ground": surface[i] = Tyre.ground.call(h.position) if Tyre.ground.is_valid() else "grass"
+		pud[i] = lerpf(pud[i], puddle(h.position), minf(1.0, dt * 40.0)) if _wet > 0.05 and (surface[i] == "road" or surface[i] == "gravel") else 0.0
+		wat[i] = Tyre.film(h.position, _wet, pud[i], _pv_n) * (0.55 if i >= 2 and absf(beta) < 0.06 and speed > 5.0 else 1.0) if surface[i] == "road" or surface[i] == "walk" else 0.0      # the rear wheels follow in the track that the front ones have cleared
 	if grounded == 0 and up.y > 0.2:   # safety net: a chassis that got below the road surface is put back on it
 		var qs := PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 2.4, xf.origin + Vector3.UP * 0.05, MASK, [get_rid()]); qs.hit_back_faces = false; var hs := space.intersect_ray(qs)
 		if not hs.is_empty() and hs.normal.y > 0.5: global_position.y = hs.position.y + 0.06; linear_velocity.y = maxf(linear_velocity.y, 0.0)
@@ -175,7 +176,7 @@ func _phys(dt: float) -> void:
 		if not contact[i]: continue
 		var a := 0 if i < 2 else 1; var o := i ^ 1; var F: float = _fs[a] + _k[a] * comp[i] + _c[a] * vcomp[i] * (0.34 if vcomp[i] > 0.0 else 0.62)
 		F += _k[a] * (0.55 if a == 0 else 0.40) * (comp[i] - comp[o]) * 0.5 + ride * clampf(1.0 + comp[i] * 8.0, 0.0, 1.0)
-		if comp[i] > 0.07: F += _k[a] * 0.42 * pow((comp[i] - 0.07) / 0.09, 2.0) + (_c[a] * 1.1 * vcomp[i] if vcomp[i] > 0.0 else 0.0)
+		if comp[i] > _tv * 0.54: F += _k[a] * 0.42 * pow((comp[i] - _tv * 0.54) / (_tv * 0.69), 2.0) + (_c[a] * 1.1 * vcomp[i] if vcomp[i] > 0.0 else 0.0)
 		FZ[i] = clampf(F, 0.0, _fs[a] * 9.0); load_n[i] = FZ[i]
 		apply_force(cnormal[i] * FZ[i], cpoint[i] + up * 0.1 - xf.origin)
 	# --- aero
@@ -197,7 +198,7 @@ func _phys(dt: float) -> void:
 	var tr := absf(wd * rt) * 9.549; var red: float = spec.red; var idle: float = spec.idle; var Tm := 0.0; ign_cut = false; limiter = false; var ie := 0.0
 	throttle = move_toward(throttle, thr, dt * 9.0); cut_t = maxf(cut_t - dt, 0.0)
 	boost = move_toward(boost, throttle if cut_t <= 0.0 else 0.4, dt * (2.4 if boost < throttle else 5.0) * clampf(rpm / 4000.0, 0.3, 1.2))
-	var pk: float = (1.0 - spec.turbo * (1.0 - boost) * 0.75) * power_mul * (1.22 if arcade else 1.0)
+	var pk: float = (1.0 - spec.turbo * (1.0 - boost) * 0.75) * power_mul * lerpf(1.0, 1.22, soft)
 	if idle <= 0.0:      # electric: one fixed gear, torque at once
 		if shift_t > 0.0: shift_t -= dt
 		rpm = lerpf(rpm, tr, 1.0 - exp(-dt * 40.0)); Tm = torque_at(tr) * throttle * pk - (0.10 * _tqm * minf(tr / 1500.0, 1.0) * (1.0 - throttle) if grounded > 0 else 0.0) * signf(wd * rt)
@@ -239,6 +240,7 @@ func _phys(dt: float) -> void:
 		if ms > 1.25: Tm *= clampf(1.0 - (ms - 1.25) * (0.9 if arcade else 0.75), 0.12, 1.0); tcs_active = true
 	var Tax := Tm * rt * 0.92
 	if auto_gear or ai: _auto_shift(tr, thr)
+	_grip()
 	# --- tyres, sub-stepped wheel dynamics with implicit spin integration
 	var bt: float = spec.brake * mass * 9.81 * r2 * (0.78 if arcade else 0.62); var h := dt / SUBS; abs_active = false
 	ie *= 0.25
@@ -256,24 +258,25 @@ func _phys(dt: float) -> void:
 		if i < 2: wf = fwd.rotated(up, steer)
 		wf = (wf - n * wf.dot(n)).normalized(); var ws := wf.cross(n)      # right
 		var pv := lv + av.cross(cpoint[i] - com); var vx := pv.dot(wf); var vy := pv.dot(ws)
-		var mu: float = spec.mu * grip_mul * (1.32 if arcade else 1.0) * _surf(i); var fz: float = FZ[i]; mu *= 1.0 - 0.10 * clampf(fz / _fs[a] - 1.0, -0.6, 1.6)
+		var mu: float = spec.mu * grip_mul * lerpf(1.0, 1.32, soft) * float(grip[i]); var ts: Array = Tyre.at(surface[i]); var fz: float = FZ[i]; mu *= 1.0 - 0.10 * clampf(fz / _fs[a] - 1.0, -0.6, 1.6)
 		mu *= 1.0 - 0.10 * clampf(absf(temp[i] - 88.0) / 60.0, 0.0, 1.0)
 		var fy_scale := 1.0
-		if drift and arcade: fy_scale = 0.42 if a == 1 else 0.55
-		var kp := 0.105; var ap := 0.145 if a == 0 else 0.132; var vr := maxf(absf(vx), 3.0); var Fx := 0.0; var Fy := 0.0; var FD := mu * fz; var w: float = omega[i]; var sfx := 0.0; var sfy := 0.0; var ss := 0.0; var lk := 0.0
+		if drift and arcade: fy_scale = lerpf(0.72, 0.42, soft) if a == 1 else lerpf(0.80, 0.55, soft)
+		var kp: float = 0.105 * ts[2]; var ap: float = (0.145 if a == 0 else 0.132) * ts[2]; var cs: float = ts[3]; var bs_ := Tyre.shape_b(cs); var roll: float = ts[4]; var vr := maxf(absf(vx), 3.0); var Fx := 0.0; var Fy := 0.0; var FD := mu * fz; var w: float = omega[i]; var sfx := 0.0; var sfy := 0.0; var ss := 0.0; var lk := 0.0
 		_sa[i] += (-vy / vr - _sa[i]) * minf(1.0, maxf(absf(vx), 2.0) * dt / 0.38); var sa: float = _sa[i]      # a tyre needs about a third of a metre to build up side force
 		for k in SUBS:
 			lk = (w * r - vx) / vr; var sx := lk / kp; var sy := sa / ap; ss = sqrt(sx * sx + sy * sy) + 1e-6
-			var m := sin(1.5 * atan(1.732 * ss)); Fx = FD * m * sx / ss; Fy = FD * m * sy / ss * fy_scale
+			var m := sin(cs * atan(bs_ * ss)); Fx = FD * m * sx / ss; Fy = FD * m * sy / ss * fy_scale
 			var stiff := FD * 2.6 / (kp * vr) * r * minf(1.0, 1.0 / ss)
 			var bb := B
 			if abs_on and brk > 0.0 and lk < -0.10 and absf(vx) > 3.0 and not (hand and a == 1): bb *= clampf(1.0 + (lk + 0.10) * 7.0, 0.15, 1.0); abs_active = true
-			w += h * (T - Fx * r - 0.012 * fz * r * signf(w)) / (I + h * stiff * r)
+			w += h * (T - Fx * r - roll * fz * r * signf(w)) / (I + h * stiff * r)
 			var db := h * bb / (I + h * stiff * r); w = move_toward(w, 0.0, db)
 			sfx += Fx; sfy += Fy
 		omega[i] = w; Fx = sfx / SUBS; Fy = sfy / SUBS; slip_long[i] = absf(lk) / kp; slip[i] = ss
 		temp[i] = clampf(temp[i] + (absf(lk * vr) * absf(Fx) + absf(vy * Fy)) * 0.000022 * dt * 6.0 - (temp[i] - 55.0) * (0.010 + vabs * 0.0006) * dt, 25.0, 170.0)
 		if pud[i] > 0.02 and vabs > 3.0: Fx -= signf(vx) * minf(float(pud[i]) * 0.62 * vx * vx * (1.0 if a == 0 else 0.45), 2600.0) * (0.7 if arcade else 1.0)      # ploughing through standing water: a tug at the wheel
+		if ts[7] > 0.0 and vabs > 1.0: var dg: float = ts[7] * fz * 0.16 * minf(vabs / 12.0, 1.0) * (1.0 + 1.6 * absf(sa)); Fx -= signf(vx) * dg      # loose ground piles up in front of the wheel
 		apply_force(wf * Fx + ws * Fy, cpoint[i] + up * (spec.cg * (0.40 if arcade else 0.12)) - xf.origin)
 	# --- electronic / arcade yaw control
 	beta = atan2(vlat, maxf(sp, 0.5)) if sp > 3.0 else 0.0
@@ -311,14 +314,18 @@ func _scrape(dt: float) -> void:
 			linear_velocity.y = minf(linear_velocity.y, 0.8); var av := angular_velocity; var yaw := av.dot(Vector3.UP); angular_velocity = Vector3.UP * yaw + (av - Vector3.UP * yaw) * exp(-dt * 14.0)
 			if n.y > 0.55: var side := global_position - o.global_position; side.y = 0.0; linear_velocity += (side.normalized() if side.length() > 0.2 else global_transform.basis.x) * dt * 14.0
 func mu_lim() -> float: return 9.81 * spec.mu * grip_mul
-func _surf(i: int) -> float:
-	match surface[i]:
-		"road": return 1.0 - 0.22 * _wet - float(pud[i]) * (0.18 if arcade else 0.38) * smoothstep(17.0, 45.0, absf(speed))      # the tyre starts to float
-		"walk": return 0.95 - 0.2 * _wet
-		"grass": return 0.62 - 0.12 * _wet
-	return 1.0
 var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0; var _hold := 0.0; var _lim := 0.0; var _hp := Vector3.ZERO; var _hn := Vector3.ZERO; var _hs := 0.0
 func set_wet(v: float) -> void: _wet = v
+## what every tyre can hold right now
+func _grip() -> void:
+	var s := 0.0; var n := 0; aqua = 0.0; var v := absf(speed)
+	for i in 4:
+		if not contact[i]: grip[i] = 1.0; continue
+		grip[i] = Tyre.mu(surface[i], _wet, wat[i], v, soft) * (1.0 if surface[i] == "road" or surface[i] == "walk" or surface[i] == "rock" else 1.0 + float(spec.get("at", 0.0)));
+		if surface[i] != "road" and surface[i] != "walk" and grip[i] > 0.8: grip[i] = 0.8 + 0.13 * (1.0 - exp(-(grip[i] - 0.8) / 0.13))      # block treads help, but loose ground never holds like asphalt
+		if wat[i] > 0.08: grip[i] *= 1.0 - float(spec.get("slick", 0.0)) * minf(wat[i] / 0.4, 1.0)      # slicks have no grooves to move the water
+		s += grip[i]; n += 1; aqua = maxf(aqua, 1.0 - Tyre.aqua(wat[i], v))
+	grip_avg = lerpf(grip_avg, s / n if n > 0 else 1.0, 0.25)
 
 func _auto_shift(tr: float, thr: float) -> void:
 	var dt := get_physics_process_delta_time(); _since += dt; _hold = 1.4 if in_brake > 0.35 else maxf(_hold - dt, 0.0)      # keep the gear for the way out of the corner
@@ -353,7 +360,7 @@ func _arcade_yaw(dt: float, st: float, hand: bool, brk: float, thr: float, up: V
 		var into := -st * drift_dir       # +1 steering into the drift, -1 counter steering
 		var hold := 1.0 if absf(st) > 0.18 or hand else 0.0; _dh = move_toward(_dh, hold, dt * (6.0 if hold > 0.5 else 2.4))
 		var bt := drift_dir * clampf(deg_to_rad(25.0 + 17.0 * into + (6.0 if hand else 0.0)), 0.0, deg_to_rad(48.0)) * smoothstep(0.0, 0.35, drift_t + 0.1) * _dh
-		var turn := drift_dir * clampf(0.60 + 0.52 * into, 0.0, 1.12) * maxf(_dh, 0.25) * minf(17.5 * spec.mu * grip_mul, sp * 1.5)     # path acceleration
+		var turn := drift_dir * clampf(0.60 + 0.52 * into, 0.0, 1.12) * maxf(_dh, 0.25) * minf(17.5 * spec.mu * grip_mul * grip_avg * lerpf(0.80, 1.0, soft), sp * 1.5)     # path acceleration
 		var wv := turn / maxf(sp, 6.0); var yt := wv + (bt - b) * 4.2
 		apply_torque(up * (yt - yr) * inertia.y * 10.0)
 		var vd := lv - up * lv.dot(up); var vl := vd.length()
@@ -362,9 +369,9 @@ func _arcade_yaw(dt: float, st: float, hand: bool, brk: float, thr: float, up: V
 		if nitro_on == 0: nitro = minf(nitro + gain, 1.0)
 		if sp < 9.0 or (drift_t > 0.35 and absf(b) < 0.12 and (into < 0.15 or _dh < 0.5)) or (nitro_on > 0 and drift_t > 0.3 and into < 0.3): drift = false
 	else:
-		var ymax: float = 17.0 * spec.mu * grip_mul / maxf(sp, 5.0); var yt := clampf(speed / wheel_base * tan(steer), -ymax, ymax)
-		apply_torque(up * (yt - yr) * inertia.y * 7.0)
-		if sp > 5.0: apply_central_force(-right * vlat * mass * 3.2)
+		var ymax: float = lerpf(13.0, 17.0, soft) * spec.mu * grip_mul * grip_avg / maxf(sp, 5.0); var yt := clampf(speed / wheel_base * tan(steer), -ymax, ymax)
+		apply_torque(up * (yt - yr) * inertia.y * lerpf(3.4, 7.0, soft) * lerpf(0.55, 1.0, grip_avg))
+		if sp > 5.0: apply_central_force(-right * vlat * mass * lerpf(0.9, 3.2, soft) * grip_avg * grip_avg)
 
 func air_landing() -> void:
 	if air_t > 0.25:

@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c36ltoh80ubmu"
-path="res://.godot/imported/t_hatch.png-e085e469b65a20ac85b1098f4ec2860b.ctex"
+path.s3tc="res://.godot/imported/t_hatch.png-e085e469b65a20ac85b1098f4ec2860b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/t_hatch.png"
-dest_files=["res://.godot/imported/t_hatch.png-e085e469b65a20ac85b1098f4ec2860b.ctex"]
+dest_files=["res://.godot/imported/t_hatch.png-e085e469b65a20ac85b1098f4ec2860b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

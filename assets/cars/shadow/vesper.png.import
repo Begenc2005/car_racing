@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm3yrpgy7v5al"
-path="res://.godot/imported/vesper.png-923fa2a398b740fe5af3c07e6e36c7d5.ctex"
+path.s3tc="res://.godot/imported/vesper.png-923fa2a398b740fe5af3c07e6e36c7d5.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/cars/shadow/vesper.png"
-dest_files=["res://.godot/imported/vesper.png-923fa2a398b740fe5af3c07e6e36c7d5.ctex"]
+dest_files=["res://.godot/imported/vesper.png-923fa2a398b740fe5af3c07e6e36c7d5.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

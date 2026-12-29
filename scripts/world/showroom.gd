@@ -45,17 +45,21 @@ func _maps(s: ShaderMaterial, n: String) -> void: for q in [["alb", "a"], ["nrm"
 ## the light of this room takes the place of the city's in all car shaders; World.bind_gi() puts the city back
 func bind() -> void:
 	var r := RenderingServer; r.global_shader_parameter_set("gi_refl", tex.refl.get_rid()); r.global_shader_parameter_set("gi_probe", tex.probe.get_rid()); r.global_shader_parameter_set("gi_ground", tex.ground.get_rid()); r.global_shader_parameter_set("gi_gain", 1.0); r.global_shader_parameter_set("gi_rp", Vector4(0, 0, 0, 1)); r.global_shader_parameter_set("scr_w", Vector4.ZERO); r.global_shader_parameter_set("sun_par", Vector4.ZERO)
+	r.global_shader_parameter_set("land_on", 0.0); r.global_shader_parameter_set("air_r", Vector4.ZERO); r.global_shader_parameter_set("cloud_p", Vector4(0, 0, 0.0002, 0))
 	r.global_shader_parameter_set("wetness", 0.0); r.global_shader_parameter_set("rain_amount", 0.0); r.global_shader_parameter_set("night", 0.0); r.global_shader_parameter_set("haze_p", Vector4.ZERO); r.global_shader_parameter_set("sun_dir", SUN); r.global_shader_parameter_set("head_p", Vector4.ZERO)
 func quality(p: int) -> void: if air: air.material_override.set_shader_parameter("steps", [9, 14, 22, 32, 14][p]); sun.shadow_blur = 1.2 if p > 0 else 0.8
+var veil := false
 func show_car(cid: String, o: Dictionary) -> void:
-	if cid == id and car: opts = o; repaint(o); return
+	if cid == id and car and veil == Game.hidden(cid): opts = o; if not veil: repaint(o)
+	if cid == id and car and veil == Game.hidden(cid): return
 	id = cid; opts = o
 	if car == null: _swap(); lvl = 1.0; return
 	busy = true; tgt = 0.0
 func repaint(o: Dictionary) -> void: opts = o; if car: car.set_paint(o.paint, int(o.finish)); car.set_rims(o.rims)
 func _swap() -> void:
 	if car: car.queue_free()
-	car = CarVisual.new(); car.setup(id, opts); add_child(car); car.animate(0.0, -0.30, [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]); car.set_lights(true, 0.0, false, 0); tgt = 1.0; busy = false; Snd.ui("whoosh", -10.0, 0.8)
+	car = CarVisual.new(); car.setup(id, opts); add_child(car); if Game.hidden(id): car.veil()
+	car.animate(0.0, -0.30, [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]); car.set_lights(true, 0.0, false, 0); veil = Game.hidden(id); tgt = 1.0; busy = false; Snd.ui("whoosh", -10.0, 0.8)
 func _process(dt: float) -> void:
 	if not visible or not ready_: return
 	t += dt; lvl = move_toward(lvl, tgt, dt * (6.0 if tgt < lvl else 2.6)); if busy and lvl <= 0.01: _swap()

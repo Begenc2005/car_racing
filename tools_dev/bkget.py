@@ -1,6 +1,6 @@
 # bkget.py OUTDIR ID8... : download free BlenderKit models through the public API (same call as the add-on)
 import json,urllib.request,uuid,sys,os
-L=json.load(open('/home/claude/assets/meta/bk.json')); out=sys.argv[1]; os.makedirs(out,exist_ok=True); kind=os.environ.get('KIND','gltf')
+L=json.load(open(os.environ.get('BK','/home/claude/assets/meta/bk.json'))); out=sys.argv[1]; os.makedirs(out,exist_ok=True); kind=os.environ.get('KIND','gltf')
 for p in sys.argv[2:]:
     m=[m for m in L if m['id'].startswith(p)][0]; fs=[f for f in m['files'] if f['fileType']==kind] or [f for f in m['files'] if f['fileType'] in('gltf_godot','gltf','resolution_1K','blend')]
     ext='.glb' if 'gltf' in fs[0]['fileType'] else '.blend'; o=f'{out}/{p}{ext}'

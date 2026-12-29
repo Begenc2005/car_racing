@@ -1,5 +1,9 @@
 [b]3D CARS[/b]
-Kestrel RS — "Generic Sport Sedan 2022 PL", Meltem GT — "Generic Sportscar PL" by [b]Pierre-Louis Baril[/b] (BlenderKit, Royalty Free)
+Kestrel RS — "Generic Sport Sedan 2022 PL", Meltem GT — "Generic Sportscar PL", Gaplan TT — "Midsize Pickup Truck PL" by [b]Pierre-Louis Baril[/b] (BlenderKit, Royalty Free)
+Alabay EV — "Sci-fi SUV Power Van" by [b]Professor Franco Difilippo[/b] (BlenderKit, Royalty Free)
+Jeren X — "Baja" by [b]Leandro.Gomes[/b] (CC BY 4.0), lettering removed, own number plate
+Samum LT — "vacum gt" by [b]MZdesignart[/b] (CC BY 4.0)
+Ýyldyrym F — generic 2022 single-seater "V3" by [b]TheoDevF1[/b], shared by [b]DaniFold[/b] (CC BY 4.0), all lettering removed
 Vulcan R — "Muscle car" by [b]sadawn 322[/b] (BlenderKit, Royalty Free)
 Basilisk V12 — "Afsona – Modern Electric Vehicle" by [b]gbarzu[/b] (CC BY 4.0)
 Falcone V10 — "Pt Sportscoupe", Toygar R6 — "Project One" by [b]seibold.sketchfab[/b] (CC BY 4.0)
@@ -27,11 +31,16 @@ Blue Bicycle by [b]Salman Ramezani[/b] · Digital Billboard by [b]Seatla Morake[
 Models were found through BlenderKit, Poly Haven, the Objaverse archive (Allen Institute for AI) and Sketchfab. They were re-materialled, split and optimised for this game.
 
 [b]MATERIALS, HDR SKIES AND SCANNED PROPS[/b]
-Poly Haven (CC0): textures, the workshop gear of the garage, skies "Zwartkops Straight Sunset" (Dimitrios Savva, Jarod Guest), "Kloppenheim 07 Pure Sky", "Overcast Soil Pure Sky", "Belfast Sunset Pure Sky" and others · ambientCG (CC0)
+Poly Haven (CC0): textures, the workshop gear of the garage, rocks, ferns, flowers, grasses, stumps and bark of the highlands, skies "Zwartkops Straight Sunset" (Dimitrios Savva, Jarod Guest), "Kloppenheim 07 Pure Sky", "Overcast Soil Pure Sky", "Belfast Sunset Pure Sky" and others · ambientCG (CC0)
 
 [b]STREETS OF THE OLD TOWN[/b]
 House fronts, doors, shop windows and street details: "Amazon Lumberyard Bistro" by [b]Amazon Lumberyard[/b], Open Research Content Archive (ORCA), 2017 (CC BY 4.0). Cut into modules, simplified and relit for this game.
 developer.nvidia.com/orca/amazon-lumberyard-bistro
+
+[b]MOUNTAINS, WOODS AND VILLAGES[/b]
+Rock faces and boulders, spruce: photogrammetry by [b]EB Adventure Photoscans[/b] · Oak and Norway maple: [b]Digi Motion Studio by Viet Luan Tran[/b] · Birch and Scots pine: [b]Andrei Petrukovich[/b] · Silver maple: [b]Pandora Land[/b] · Fir: [b]Poly Haven[/b] (CC0)
+Church: [b]Kyb3r Project[/b] · Timber-framed house: [b]Mutanzom3D[/b] · Tiled house, white farm and stone barn: [b]Jan Holinka[/b] · Weathered cottage: [b]Rodrigo Marini[/b] · Open barn: [b]Waldemar Dad[/b] · Half-timbered shed: [b]Ibrohim Toxirov[/b]
+All through BlenderKit, royalty free licence (fir: CC0). Simplified, partly recoloured, light inside the crowns and shade baked for this game.
 
 [b]MUSIC[/b]
 Shockwave Drift · Phonk Execution · Racing · Fury · Ultra Lag · Metaphonk · Fight · Bass Technology · Night Drive · Digital World — by [b]Alex-Productions[/b] | onsound.eu (CC BY 3.0)

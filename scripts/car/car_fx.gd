@@ -53,6 +53,25 @@ const HEAD := 1.0
 func _v4(a: Vector3) -> Vector4: return Vector4(a.x, a.y, a.z, 0.0)
 func _exit_tree() -> void: if player: RenderingServer.global_shader_parameter_set("head_p", Vector4.ZERO)
 var dns := [0.2, 0.2]; var spr: GPUParticles3D; var sprm: ShaderMaterial; static var _sprd: ShaderMaterial; static var _cam_v := Vector3.ZERO
+## dust from loose ground, in the colour of what lies there; wet ground throws clods instead of clouds
+const DUST := {"gravel": Vector3(0.62, 0.55, 0.46), "scree": Vector3(0.58, 0.56, 0.52), "dirt": Vector3(0.40, 0.30, 0.21), "grass": Vector3(0.44, 0.40, 0.26), "sand": Vector3(0.80, 0.70, 0.54), "rock": Vector3(0.52, 0.51, 0.49), "snow": Vector3(1.0, 1.0, 1.04)}
+var dust: Array[GPUParticles3D] = []; var dmat: Array[ShaderMaterial] = []; var dlv := [0.0, 0.0]; static var _dm: ParticleProcessMaterial
+func _mk_dust() -> void:
+	if _dm == null: _dm = _sm.duplicate(); _dm.initial_velocity_min = 0.6; _dm.initial_velocity_max = 2.6; _dm.gravity = Vector3(0.25, -0.25, 0.1); _dm.damping_min = 1.0; _dm.damping_max = 2.4; _dm.scale_min = 1.0; _dm.scale_max = 2.3; _dm.inherit_velocity_ratio = 0.22; _dm.spread = 55.0
+	for i in 2:
+		var p := GPUParticles3D.new(); p.process_material = _dm; var q: QuadMesh = _smm.duplicate(); var m: ShaderMaterial = _smm.material.duplicate(); q.material = m; p.draw_pass_1 = q; p.amount = [54, 64, 84, 110, 84][clampi(int(Game.s.preset), 0, 4)] if player else 30; p.lifetime = 2.4 if player else 1.8; p.local_coords = false; p.emitting = false; p.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 18, 80)); p.interpolate = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.add_child(p); p.position = v._wp[2 + i] - Vector3(0, v._r[2] * 0.6, 0); dust.append(p); dmat.append(m)
+func _dust(dt: float) -> void:
+	var sv := v.linear_velocity.length(); var ls: String = v.surface[2]
+	if v.contact[2] and DUST.has(ls) and ls != "rock":     # a few kilometres of gravel and the paint has another colour; asphalt in the rain washes it off again
+		var mc: Vector3 = DUST[ls]; if v.vis: v.vis.set_mud(v.vis.mud + dt * clampf(sv / 30.0, 0.0, 1.5) * (0.022 if ls == "gravel" else 0.034) * (1.0 + 1.6 * wet) * (1.0 - 0.6 * v.vis.mud), Color(mc.x, mc.y, mc.z) * 0.82)
+	elif wet > 0.5 and v.vis and v.vis.mud > 0.0: v.vis.set_mud(v.vis.mud - dt * 0.006 * clampf(sv / 20.0, 0.2, 1.5))
+	for i in 2:
+		var w := 2 + i; var sf: String = v.surface[w]; var on: bool = v.contact[w] and DUST.has(sf) and sv > 3.5
+		if on and dust.is_empty(): _mk_dust()
+		if dust.is_empty(): return
+		var t := (clampf(sv / 32.0, 0.0, 1.0) * 0.55 + clampf((float(v.slip[w]) - 0.8) * 0.5, 0.0, 0.8)) * (1.0 - 0.88 * wet) * (0.35 if sf in ["grass", "rock"] else 1.0) if on else 0.0
+		dlv[i] = lerpf(dlv[i], t, 1.0 - exp(-dt * 6.0)); dust[i].emitting = on and dlv[i] > 0.04; dust[i].amount_ratio = clampf(0.4 + dlv[i], 0.3, 1.0); dust[i].set_instance_shader_parameter("dn", clampf(dlv[i] * 0.95, 0.0, 0.9)); dust[i].set_instance_shader_parameter("gy", v.global_position.y)
+		if on: dmat[i].set_shader_parameter("tint", DUST[sf])
 func _spray() -> void:
 	if _sprd == null: _sprd = ShaderMaterial.new(); _sprd.shader = load("res://shaders/spray.gdshader"); _sprd.set_shader_parameter("tex", load("res://assets/fx/spray.png"))
 	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); qm.material = _sprd; sprm = ShaderMaterial.new(); sprm.shader = load("res://shaders/spray_p.gdshader")
@@ -63,7 +82,7 @@ func set_env(n: float, w: float) -> void:
 	if w > 0.5 and spr == null: _spray()
 	if player and n <= 0.2: RenderingServer.global_shader_parameter_set("head_p", Vector4.ZERO)
 	night = n; wet = w; v.set_wet(w)
-	if spot: spot.light_energy = 3.4 * smoothstep(0.35, 1.0, n); spot.visible = n > 0.2
+	if spot: spot.light_energy = (1.9 if Tyre.ground.is_valid() else 3.4) * smoothstep(0.35, 1.0, n); spot.visible = n > 0.2
 	dark = LampGlow.dark(n, w); lampl.visible = n > 0.3
 func _on_hit(s: float, p: Vector3, _o: Node) -> void:
 	Prof.mark("hit%d" % int(s))
@@ -85,9 +104,11 @@ func _phys(_dt: float) -> void:
 		if v.contact[w]:
 			s = clampf((v.slip[w] - 1.35) * 0.55, 0.0, 1.0) * clampf(vl / 6.0 + v.slip_long[w] * 0.3, 0.0, 1.0)
 			if v.drift: s = maxf(s, 0.75)
+			if DUST.has(v.surface[w]): s *= 0.0 if v.surface[w] != "gravel" else 0.15
 		if wet > 0.5: smoke[i].emitting = s > 0.6; smoke[i].amount_ratio = 0.6; smoke[i].set_instance_shader_parameter("dn", 0.25); s *= 0.25
 		else: smoke[i].emitting = s > 0.12; smoke[i].amount_ratio = 0.7 + 0.3 * clampf(s, 0.0, 1.0); dns[i] = move_toward(dns[i], clampf(s * 1.1, 0.12, 1.0), _dt * 2.5); smoke[i].set_instance_shader_parameter("dn", dns[i])
 		if skids: skids.mark(key + w, v.cpoint[w], v.cnormal[w], 0.27, s * 0.8 if v.contact[w] else 0.0)
+	_dust(_dt)
 	if spr:
 		var sv := v.linear_velocity.length(); var gr: bool = v.contact[2] or v.contact[3]; spr.emitting = gr and sv > 6.0 and not in_tun
 		if spr.emitting: spr.amount_ratio = clampf(sv / 45.0, 0.25, 1.0); sprm.set_shader_parameter("pw", smoothstep(6.0, 52.0, sv)); sprm.set_shader_parameter("base_v", v.linear_velocity); sprm.set_shader_parameter("pud", Vector4(v.pud[0], v.pud[1], v.pud[2], v.pud[3]))

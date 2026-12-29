@@ -15,6 +15,14 @@ func setup(w: World) -> void:
 		var l := Label3D.new(); l.text = "MERIDIAN RUSH"; l.font = load("res://assets/fonts/RussoOne-Regular.ttf"); l.font_size = 160; l.pixel_size = 0.018; l.modulate = Color(1.0, 0.33, 0.12); l.outline_size = 0; l.double_sided = false; l.shaded = false; ship.add_child(l); l.rotation.y = PI * 0.5 * sx; l.position = Vector3(7.25 * sx, 0.3, 0)
 	for c in ship.get_children(): if c is GeometryInstance3D: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.layers = 4
 	_leaves(); _steam(); _sail()
+## the open country: drifting leaves, balloons over the lake, a few boats
+var land: Land
+func setup_land(l: Land) -> void:
+	world = l; land = l; rng.seed = 7; _leaves(); var bm := Props.decor_mesh("balloon")
+	for p in [Vector3(-700, 330, -900), Vector3(-1500, 290, 500), Vector3(400, 380, -300), Vector3(1500, 420, 800), Vector3(-2600, 350, 900), Vector3(300, 300, 1500), Vector3(-900, 260, 1900)]:
+		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.position = p; mi.rotation.y = rng.randf() * TAU; ball.append([mi, p, rng.randf() * TAU])
+	for q in [["yacht", Vector3(1150, 0.0, 2750), 320.0, 95.0, 5.2], ["sail1", Vector3(1400, 0.0, 2500), 190.0, 90.0, 2.6], ["speedboat", Vector3(900, 0.0, 2600), 300.0, 90.0, 13.0], ["fish1", Vector3(-900, 0.0, 3150), 220.0, 90.0, 3.6], ["sail2", Vector3(-900, Land.LAKE, -150), 260.0, 110.0, 2.4]]:
+		var mi := MeshInstance3D.new(); mi.mesh = Props.decor_mesh(q[0], 1.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 2600.0; add_child(mi); fleet.append([mi, q[1] + Vector3(0, Props.DRAFT[q[0]], 0), q[2], q[3], q[4], rng.randf() * TAU, PI * 0.5 if q[0] in ["speedboat", "fish1"] else 0.0])
 ## yachts under way in the bay and balloons over the hills
 var fleet := []; var ball := []
 func _sail() -> void:
@@ -48,6 +56,7 @@ func start(tr: Track) -> void:
 	hint = -1.0
 	if tr == null: return
 	var L := []
+	if land: return
 	for nm in ["lamp1", "lamp2"]:
 		for q in world.props.data.inst.get(nm, []):
 			var p := Vector3(q[0], q[1], q[2]); var best := 1e9; var bi := -1
@@ -61,11 +70,13 @@ func _frame(dt: float) -> void:
 	if world == null or not world.ready_ok or world.studio: return
 	t += dt; _cruise(); var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var fc: Node3D = world.follow if is_instance_valid(world.follow) else cam; var p := fc.global_position; var wet := world.env.rain; var nt: float = SkyEnv.P[world.env.cur].night if world.env.cur != "" else 0.0
-	var a := t * 0.012; ship.visible = not wet; ship.position = Vector3(cos(a) * 420.0, 190.0 + sin(t * 0.1) * 4.0, sin(a) * 330.0 - 40.0); ship.rotation.y = -a + PI
+	var a := t * 0.012
+	if ship: ship.visible = not wet; ship.position = Vector3(cos(a) * 420.0, 190.0 + sin(t * 0.1) * 4.0, sin(a) * 330.0 - 40.0); ship.rotation.y = -a + PI
 	for bl in ball: bl[0].visible = nt < 0.4 and not wet
 	leaves.emitting = not wet and track != null
 	if leaves.emitting: var fw := -cam.global_transform.basis.z; fw.y = 0.0; leaves.global_position = cam.global_position + fw.normalized() * 13.0 + Vector3.UP * 1.6
 	if track == null: return
+	if land: return
 	hint = track.locate(p, hint); var pi := int(hint) % track.n
 	for i in 2:
 		var s := steam[i]

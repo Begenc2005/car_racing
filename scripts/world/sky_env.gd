@@ -30,8 +30,9 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_SKY; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_contrast = 1.48; env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.0; env.adjustment_saturation = 1.08
-func apply(name: String, wet := false) -> void:
-	cur = name; rain = wet
+var lvl := 0.0      # water on the road: 0 dry, 0.5 after the rain, 1 in the rain
+func apply(name: String, wet := false, damp := false) -> void:
+	cur = name; rain = wet; lvl = 1.0 if wet else (0.5 if damp else 0.0)
 	var p: Dictionary = P[name]
 	var sky := Sky.new(); var pano: Texture2D = load("res://assets/hdri/sky_%s.hdr" % p.sky); var knee: float = {"dusk": 0.62, "golden": 1.15}.get(name, 0.0); var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/sky.gdshader"); pm.set_shader_parameter("pano", pano); pm.set_shader_parameter("energy", p.sky_e); pm.set_shader_parameter("knee", knee)
 	sky.sky_material = pm; sky.radiance_size = Sky.RADIANCE_SIZE_256; sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky = sky
@@ -41,5 +42,5 @@ func apply(name: String, wet := false) -> void:
 	env.ambient_light_energy = p.amb; env.adjustment_saturation = 1.02 if name == "dusk" else 1.08; env.adjustment_color_correction = grade(name); exp0 = p.exp * 1.05; env.tonemap_exposure = exp0
 	env.fog_enabled = false; env.tonemap_agx_contrast = {"overcast": 1.62, "day": 1.36, "golden": 1.40}.get(name, 1.48)
 	RenderingServer.global_shader_parameter_set("haze_tex", pano.get_rid()); RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * (1.35 if wet else 1.0), p.sky_e, 0.0045 if p.night < 0.5 else 0.007, knee))
-	RenderingServer.global_shader_parameter_set("night", p.night); RenderingServer.global_shader_parameter_set("wetness", 1.0 if wet else 0.0); RenderingServer.global_shader_parameter_set("rain_amount", 1.0 if wet else 0.0)
+	RenderingServer.global_shader_parameter_set("night", p.night); RenderingServer.global_shader_parameter_set("wetness", lvl); RenderingServer.global_shader_parameter_set("rain_amount", 1.0 if wet else 0.0)
 	RenderingServer.global_shader_parameter_set("sun_color", p.sun * sun.light_energy); RenderingServer.global_shader_parameter_set("sun_dir", d); pass

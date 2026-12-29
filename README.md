@@ -6,36 +6,44 @@
 
 | | |
 |---|---|
+| ![](docs/coast.jpg) | ![](docs/pass.jpg) |
+| ![](docs/dust.jpg) | ![](docs/village.jpg) |
+| ![](docs/lake.jpg) | ![](docs/hnight.jpg) |
 | ![](docs/menu.jpg) | ![](docs/day.jpg) |
 | ![](docs/marina.jpg) | ![](docs/bridge.jpg) |
-| ![](docs/night.jpg) | ![](docs/dusk.jpg) |
-| ![](docs/rain.jpg) | ![](docs/cliffs.jpg) |
-| ![](docs/city.jpg) | ![](docs/park.jpg) |
-| ![](docs/mountain.jpg) | |
+| ![](docs/night.jpg) | ![](docs/rain.jpg) |
 
-Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje için yapıldı. Godot 4.7 ile çalışır.
+Büyük, yarı açık dünyalı bir araba yarışı: bir şehir ve 8×8 km'lik dağ, göl ve sahil bölgesi. Haritalar, parkurlar, fizik ve arayüz bu proje için yapıldı. Godot 4.7 ile çalışır.
 
-- 11 detaylı araba (90–360 bin üçgen), renk / kaplama / jant seçimi, 4 yükseltme, plaka, göçük ve çizik
-- Canlı bir şehir: 574 bina, 824 ayrıntılı bina cephesi, 18 km yol, trafik, sinyaller, köprü, dağ tüneli, plaj, dalgalı deniz, zeplin, balonlar, tepelerde 3.500 ağaçlık orman
-- Marina ve kaldırımlar: yatlar, yelkenliler, balıkçı tekneleri, iskeleler, duraklar, scooter ve bisikletler, büfeler; çarpınca devrilirler
-- Her yaprağı modellenmiş ağaçlardan üretilen ıhlamur, akçaağaç, palmiye, jakaranda ve göknarlar
-- Her araba için ayrı dövme jant, delikli çelik ya da karbon seramik fren diski, markalı kaliper; jant kolları hızlanınca gerçekten bulanıklaşır
-- Yol izlemeyle önceden hesaplanmış ışık, bütün parkur için gerçek güneş gölgeleri, yağmurda yere vuran vitrin ve lamba yansımaları
-- Sesler gerçek kayıtlardan: her motor, araç üstü kayıtlardan kesilip krank açısına göre eşitlenmiş gaz açık / gaz kapalı döngülerden canlı karıştırılır; lastik, sürtünme, çarpma, rüzgâr, tünel yankısı ve trafik sesleri ayrı ayrı
-- 19 parçalık müzik listesi
-- Kulelerde ve kaldırım üstlerinde 27 dev LED ekran: görüntüleri değişir, ışığı sokağa vurur, ıslak asfalta yansır; büyük köprü geceleri renk renk aydınlanır
-- Her arabanın kendi biçiminden hesaplanmış temas gölgesi, trafikteki her aracın kendi plakası, uzaklaştıkça gökyüzünün rengine karışan hava
-- Fırtına bulutları, su birikintileri ve suda kızaklama, kırılınca fışkıran yangın muslukları
-- Işıklandırılmış hacimli lastik dumanı, yere çarpıp sıçrayan kıvılcımlar, kırılan cam ve plastik parçaları, kızaran fren diskleri, katmanlı nitro alevi, şimşek
-- 6 parkur, iki yönde; Kariyer (25 etkinlik), Hızlı Yarış, Serbest Sürüş
-- Modlar: Yarış, Eleme, Zamana Karşı, Drift, Nakavt
-- Arcade veya Simülasyon sürüşü: Magic Formula lastik modeli, lastik gevşeme mesafesi, süspansiyon, diferansiyel, ayrı volanlı motor ve kavrama, devir kesici, hava koridoru, fren sıcaklığı, ABS / TCS / ESC
-- Hareket bulanıklığı, alan derinliği, ıslak yol yansımaları, hacimsel ışık, 5 günün saati, yağmur, fotoğraf modu
+**Dünya**
+- Meridian şehri: 574 bina, 18 km yol, marina, köprü, dağ tüneli, 27 dev LED ekran, canlı trafik ve sinyaller
+- Meridian Highlands: su erozyonu hesaplanmış 8×8 km arazi, 57 km yol, göl, koy üstünde asma köprü, köyler, çiftlikler, rüzgâr türbinleri, tüneller, viyadükler, 1.300 metreyi geçen zirveler
+- 15 parkur, iki yönde (2 – 27 km): sahil yolu, dağ geçidi, orman, uçurum yolu, zirve ve iki toprak ralli
+- Yaklaşık 580 bin ağaç: meşe, akçaağaç, huş, çam, köknar ve ladin. Her biri yaprak yaprak modellenmiş gerçek ağaçlardan hazırlandı, güneşin taç içinden geçişi beş yönde hesaplandı
+- Gerçek kaya taramaları, çok ölçekli erozyon, çatlaklı ve yamalı asfalt, yola kadar uzanan çimen
+- Yedi köy, her birinde kilise; taş ahırlar, ahşap ve kiremitli evler
+
+**Arabalar**
+- 15 araba ve bir gizli araç; üçü gerçek arazi aracı: bloklu lastik, uzun süspansiyon, çamurlanan ve yağmurda yıkanan kaporta
+- Renk, kaplama, jant ve 4 yükseltme; karbon seramik frenler, göçük, çizik, kırılan cam
+
+**Fizik**
+- Magic Formula lastik modeli; asfalt, ıslak asfalt, su birikintisi, çakıl, toprak, çim, kum ve karın ayrı tutuşu ve sürüklemesi
+- Su filmi milimetreyle hesaplanır: yol yer yer kurur, birikintide kızaklama olur, arka lastik ön lastiğin açtığı izden gider
+- Arcade veya Simülasyon sürüşü, ABS / TCS / ESC, diferansiyel, hava koridoru, yere basma kuvveti
+
+**Görüntü**
+- PBR malzemeler, önceden hesaplanmış yansıyan ışık, Rayleigh / Mie hava saçılması, hacimsel ışık hüzmeleri, nesne hareketinden bulanıklık, alan derinliği, saatine göre film renk ayarı
+- Günün beş hâli, kuru / nemli / yağmurlu hava, ıslak yolda araba ve lamba yansımaları
+
+**Oyun**
+- 50 etkinlikli kariyer, Hızlı Yarış, iki bölgede Serbest Sürüş; Yarış, Eleme, Zamana Karşı, Drift, Nakavt
+- Gerçek kayıtlardan motor, lastik ve çarpma sesleri, 19 parçalık müzik listesi, fotoğraf modu
 - Türkçe, İngilizce, Rusça, Türkmence
 
 ## Oynamak
 
-`MeridianRush.exe` dosyasına çift tıkla, kurulum gerekmez. Exe bu depoda durmaz: [Releases](../../releases) sayfasında varsa oradan indir, yoksa aşağıdaki gibi derle. Windows 10 / 11, 64 bit, Vulkan destekli ekran kartı.
+`MeridianRush-Setup.exe` tek kurulum dosyasıdır: çift tıkla, dili seç, kur. Yönetici izni istemez, masaüstüne kısayol koyar, Windows ayarlarından kaldırılır. Dosya bu depoda durmaz, çünkü GitHub tek dosyada 100 MB sınırı koyar. Windows 10 / 11, 64 bit, Vulkan destekli ekran kartı.
 
 | | Klavye | Gamepad |
 |---|---|---|
@@ -49,27 +57,29 @@ Asphalt tarzı bir araba yarışı. Şehir, parkurlar, fizik ve arayüz bu proje
 
 ## Kaynaktan derlemek
 
-Godot 4.7.2 ile projeyi aç, `Project > Export > Windows Desktop`. İki dosya (`world/fronts_*.blk`, `world/gi/*.gi`) hazır pişirilmiş ışık ve cephe dokularıdır, silme. Şehir `generator/` içindeki Python betikleriyle üretildi; hazır hâli `world/` klasöründe.
+Godot 4.7.2 ile projeyi aç, `Project > Export > Windows Desktop`. `world/` altındaki `.blk`, `.gi`, `.zst` ve `.bin` dosyaları hazır pişirilmiş ışık, doku ve bitki verisidir, silme. Şehir `generator/`, Highlands `generator/land/` içindeki betiklerle üretildi. Kurulum programı `generator/setup/` içindeki NSIS betiği ve `mrz` eklentisiyle hazırlanır.
 
-Üç arabanın gövdesi (Kestrel RS, Vulcan R, Meltem GT) BlenderKit'in Royalty Free lisansıyla geliyor. Bu lisans modeli oyunun içinde dağıtmaya izin verir, ayrı dosya olarak dağıtmaya vermez; bu yüzden bu üç `.glb` dosyası depoda yok. Kaynaktan derlersen onların yerine Nocturne E gövdesi görünür. Ihlamur ve akçaağaç da aynı lisansla geldiği için depoda yok, kaynak sürüm eski ağaçları kullanır.
+Beş arabanın gövdesi (Kestrel RS, Vulcan R, Meltem GT, Gaplan TT, Alabay EV) BlenderKit'in Royalty Free lisansıyla geliyor. Bu lisans modeli oyunun içinde dağıtmaya izin verir, ayrı dosya olarak dağıtmaya vermez; bu yüzden depoda yoklar. Kaynaktan derlersen onların yerine Nocturne E gövdesi görünür. Highlands'in kaya taramaları, köy evleri ve köknar dışındaki ağaçları da aynı lisansla geldiği için depoda yok: kaynak sürümde yerlerinde sade yüzeyler ve köknarlar görünür.
 
-Aynı sebeple `assets/audio/pro` klasörü de burada yok: oyundaki yeni motor, lastik, çarpma ve ortam sesleri Sonniss GDC paketlerinden kesildi, bunlar bir oyunun içinde kullanılabilir ama ayrı dosya olarak paylaşılamaz. Kaynaktan derlenen sürüm depodaki CC0 sesleri çalar.
+Aynı sebeple `assets/audio/pro` klasörü de burada yok: motor, lastik, çarpma ve ortam sesleri Sonniss GDC paketlerinden kesildi, bunlar bir oyunun içinde kullanılabilir ama ayrı dosya olarak paylaşılamaz. Kaynaktan derlenen sürüm depodaki CC0 sesleri çalar.
 
 ---
 
 ## English
 
-An arcade street racer in the spirit of Asphalt, with its own city, tracks, cars and brand names. If `MeridianRush.exe` is on the [Releases](../../releases) page, download and run it. Otherwise open the project with Godot 4.7.2 and export it yourself. The city was generated by the Python scripts in `generator/`; the baked result is in `world/`.
+A big arcade racer with two regions: the city of Meridian and the Highlands, an 8 × 8 km country of mountains, lake and coast with 57 km of roads, shaped by simulated water erosion, with scanned rock faces, about 580,000 trees made from fully modelled ones and seven villages. 15 tracks from 2 to 27 km in both directions, 15 cars plus a secret one, three of them real off-roaders, 50 career events. Grip depends on the ground (asphalt, gravel, dirt, grass, sand, snow) and on the water film in millimetres.
 
-The bodies of three cars (Kestrel RS, Vulcan R, Meltem GT) are under BlenderKit's Royalty Free licence, which allows them inside a game but not as loose files, so those `.glb` files are not in this repository. A build from source shows the Nocturne E body instead. The linden and field maple trees come under the same licence and are left out too; a source build uses the older trees. For the same reason `assets/audio/pro` (engine, tyre, crash and ambience sounds cut from the Sonniss GDC bundles) is missing; a build from source plays the older CC0 sounds.
+`MeridianRush-Setup.exe` installs the game on Windows 10 / 11 (64 bit, Vulkan). It is not in this repository because GitHub limits files to 100 MB. To build it yourself, open the project with Godot 4.7.2 and export. The city was generated by the scripts in `generator/`, the Highlands by those in `generator/land/`.
+
+The bodies of five cars (Kestrel RS, Vulcan R, Meltem GT, Gaplan TT, Alabay EV), the rock scans, the village houses and all trees except the fir are under BlenderKit's Royalty Free licence, which allows them inside a game but not as loose files, so they are left out here. A build from source shows the Nocturne E body, plain ground and fir trees instead. For the same reason `assets/audio/pro` (sounds cut from the Sonniss GDC bundles) is missing; a build from source plays the older CC0 sounds.
 
 ## Русский
 
-Аркадные уличные гонки в духе Asphalt: свой город, трассы, машины и бренды. Если `MeridianRush.exe` есть на странице [Releases](../../releases), скачайте и запустите его. Иначе откройте проект в Godot 4.7.2 и соберите.
+Большие аркадные гонки с двумя регионами: город Меридиан и Нагорье — 8 × 8 км гор, озера и побережья, 57 км дорог. 15 трасс в обе стороны, 15 машин и одна секретная, три настоящих внедорожника, 50 заездов карьеры. Сцепление зависит от покрытия и от толщины водяной плёнки. Установка — один файл `MeridianRush-Setup.exe` (Windows 10 / 11, 64 бита, Vulkan). Чтобы собрать самому, откройте проект в Godot 4.7.2.
 
 ## Türkmençe
 
-Asphalt görnüşli köçe ýaryşy: öz şäheri, trassalary we ulaglary bar. `MeridianRush.exe` [Releases](../../releases) sahypasynda bar bolsa, ýükläp al we aç. Ýok bolsa, taslamany Godot 4.7.2 bilen aç we ýygna.
+Iki sebitli uly ýaryş oýny: Meridian şäheri we Highlands — 8 × 8 km daglar, köl we kenar, 57 km ýol. Iki ugra 15 trassa, 15 ulag we bir gizlin ulag, üç sany hakyky ýolsuz ýer ulagy, 50 çäre. Tutuş ýoluň görnüşine we suwuň galyňlygyna bagly. Gurnamak üçin bir faýl: `MeridianRush-Setup.exe` (Windows 10 / 11, 64 bit, Vulkan). Özüň ýygnamak üçin taslamany Godot 4.7.2 bilen aç.
 
 ---
 

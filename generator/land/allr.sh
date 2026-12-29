@@ -1,0 +1,1 @@
+python3 net.py | grep -E "tunnel|bridge|no way"; python3 shape.py | grep -E "bad [3-9][0-9]"; python3 prof.py 2>&1 | grep -v Warn | grep -vE "^  (A|ret)" | grep -E "bad [1-9]|  |total|CROSS|over"; python3 draw.py

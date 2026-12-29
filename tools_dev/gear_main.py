@@ -1,6 +1,6 @@
 exec(open('/home/claude/tools/gear_cars.py').read())
 from trimesh.ray.ray_pyembree import RayMeshIntersector as RI
-MAKER=dict(kestrel='NORDEN',vulcan='IRONSIDE',sovereign='GOURAMI',toygar='ANKA',meltem='LODOS',nocturne='UMBRA',falcone='SCUDERI',vesper='HELIX',basilisk='ATHERIS',solaris='AETHER',akhal='GARAGUM')
+MAKER=dict(kestrel='NORDEN',vulcan='IRONSIDE',sovereign='GOURAMI',toygar='ANKA',meltem='LODOS',nocturne='UMBRA',falcone='SCUDERI',vesper='HELIX',basilisk='ATHERIS',solaris='AETHER',akhal='GARAGUM',samum='MERGEN',alabay='TURAN',gaplan='KOPET',jeren='SAHRA',yildirim='MERIDIAN')
 # rim: new design or None (keep); cap: (radius, height) on a kept rim; lock: centre-lock on a kept rim; drop: old parts (material, highest a, largest r); R1: largest disc
 SPK=('rim','rim_dark','chrome#lug')
 CAR=dict(
@@ -14,7 +14,12 @@ CAR=dict(
  vesper=dict(rim=None,drop=[],cap='auto',R1=.215,pots=(3,2)),
  basilisk=dict(rim=None,drop=[('rim_dark',.035,.215)],R1=.212,pots=(3,2)),
  solaris=dict(rim=rim_race,drop=[('rim',9,9)],R1=.205,pots=(3,3)),
- akhal=dict(rim=None,drop=[('rim_dark',9,9),('chrome',9,.05)],cap='auto',R1=.222,pots=(3,2)))
+ akhal=dict(rim=None,drop=[('rim_dark',9,9),('chrome',9,.05)],cap='auto',R1=.222,pots=(3,2)),
+ samum=dict(rim=None,drop=[('accent',9,9),('rim_dark',9,9),('chrome',9,9)],R1=.222,pots=(3,3)),
+ alabay=dict(rim=None,drop=[],R1=.215,pots=(3,2)),
+ gaplan=dict(rim=None,drop=[('rim_dark',9,9)],cap='auto',R1=.195,pots=(3,2)),
+ jeren=dict(rim=None,drop=[],R1=.170,pots=(3,2)),
+ yildirim=dict(rim=None,drop=[],R1=.165,pots=(3,3)))
 rng=np.random.default_rng(5)
 def ao(P,N,occ,dist=.16,K=64,bias=6e-4,floor=.0):
     n=len(P); s=np.zeros(n); 

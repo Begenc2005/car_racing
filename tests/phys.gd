@@ -3,7 +3,7 @@ extends Node3D
 var v: Vehicle; var t := 0.0; var phase := 0; var ids: Array; var arc := true; var log := {}; var t0 := 0.0; var x0 := Vector3.ZERO; var mxg := 0.0; var us := 0
 func _ready():
 	var b := StaticBody3D.new(); b.set_meta("surface", "road"); var c := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(6000, 2, 12000); c.shape = bs; c.position.y = -1.0; b.add_child(c); add_child(b)
-	ids = CarLibrary.ORDER.duplicate(); arc = OS.get_environment("SIM") == ""; _next()
+	ids = Array(OS.get_environment("IDS").split(",")) if OS.get_environment("IDS") != "" else CarLibrary.ORDER.duplicate(); arc = OS.get_environment("SIM") == ""; _next()
 func _next():
 	if v: v.queue_free()
 	if ids.is_empty(): OS.kill(OS.get_process_id()); return

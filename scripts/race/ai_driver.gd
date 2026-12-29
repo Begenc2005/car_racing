@@ -31,7 +31,7 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 			if absf(ol - lat) < 2.5 and closing > -2.0: want = ol + (2.9 if (lat > ol if absf(lat - ol) > 0.3 else ol < 0.0) else -2.9) - t.o[(i + int(ah / t.step)) % t.n]
 	for e in obstacles:
 		var q: Vector3 = e.global_position - p; var ah := q.dot(fwd)
-		if ah > -3.0 and ah < 16.0 + sp * 1.7:
+		if ah > -3.0 and ah < 14.0 + maxf(sp - (e.vel as Vector3).dot(fwd), 4.0) * 1.9:
 			var ol := t.lateral(e.global_position, f + ah / t.step)
 			if absf(ol - lat) < 3.3:
 				var W2 := t.w[(i + int(ah / t.step)) % t.n] - 1.2; var sd := 1.0 if lat > ol else -1.0
@@ -52,11 +52,11 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 		var lf := t.left(i); var tw := clampf(t.o[i] + off, 1.4 - t.w[i], t.w[i] - 1.4); v.apply_central_force(lf * clampf(((tw - lat) * 1.6 - v.linear_velocity.dot(lf)) * 3.0, -7.0, 7.0) * v.mass)
 	var tgt := t.at(f + la, tl)
 	var loc := v.global_transform.affine_inverse() * tgt; var dist := maxf(Vector2(loc.x, loc.z).length(), 1.0); var curv := 2.0 * loc.x / (dist * dist)
-	var ang := atan(v.wheel_base * curv * 1.15); var lim := minf(deg_to_rad(v.spec.lock), atan(v.wheel_base * 17.0 * v.spec.mu / maxf(sp * sp, 1.0)) + deg_to_rad(5.0)); v.in_steer = clampf(ang / lim, -1.0, 1.0)
+	var ang := atan(v.wheel_base * curv * 1.15); var lim := minf(deg_to_rad(v.spec.lock), atan(v.wheel_base * 17.0 * v.spec.mu * lerpf(1.0, v.grip_avg, 0.7) / maxf(sp * sp, 1.0)) + deg_to_rad(5.0)); v.in_steer = clampf(ang / lim, -1.0, 1.0)
 	# --- drifting: the show-offs throw the car into the tight corners and hold it there on the throttle
 	v.in_hand = false; dr_cool = maxf(dr_cool - dt, 0.0); dr_t = maxf(dr_t - dt, 0.0); var side := 1.0 if curv > 0.0 else -1.0
 	if v.drift:
-		var g := v.linear_velocity; g.y = 0.0; var to := tgt - p; to.y = 0.0; var A: float = 17.5 * v.spec.mu * v.grip_mul
+		var g := v.linear_velocity; g.y = 0.0; var to := tgt - p; to.y = 0.0; var A: float = 17.5 * v.spec.mu * v.grip_mul * v.grip_avg
 		var need := -2.0 * g.cross(to).y / maxf(g.length() * to.length_squared(), 1.0) * sp * sp * 1.10      # sideways pull the line asks for, + to the right
 		var into := (-need * v.drift_dir / A - 0.60) / 0.52; v.in_steer = clampf(-into * v.drift_dir, -1.0, 1.0) if into > -0.85 and v.drift_t < 2.8 else 0.0; dr_cool = 2.2
 		if dr_t > 0.0 and v.grounded > 2: v.in_hand = true; v.in_steer = -v.drift_dir

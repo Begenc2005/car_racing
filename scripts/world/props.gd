@@ -3,6 +3,7 @@ extends Node3D
 ## Street furniture, trees, signals, cables, lamps and parked cars. Everything is batched per cell with distance fade.
 const TREES := ["treeA", "treeB", "treeC", "palm", "pine"]
 const CROWN2 := {"treeA": Vector3(7.10, 3.22, 4.22), "treeB": Vector3(7.34, 3.46, 3.96)}; const NEW := {"treeA": "linden", "treeB": "acer"}; const NEWT := {"treeA": "tH", "treeB": "tG"}      # finer trees, not part of the public source
+const WOOD := {"treeA": ["maple", 0.72], "treeB": ["birch", 0.76], "pine": ["pine", 0.70]}      # fully modelled trees, every tuft photographed
 const CROWN := {"treeA": Vector3(5.3, 3.2, 3.1), "treeB": Vector3(5.9, 3.35, 3.55), "treeC": Vector3(6.5, 4.8, 3.85), "palm": Vector3(9.5, 3.2, 2.5), "pine": Vector3(8.5, 2.3, 4.0)}   # centre height, radius, half height
 const BARKT := {"treeA": "tA", "treeB": "tB", "treeC": "tC", "pine": "tF", "palm": "palm"}
 const CODE := ["lamp1", "lamp2", "lamp3", "tl_arm", "tl_pole", "grate", "spire", "cable"]
@@ -95,12 +96,15 @@ func _tunnel() -> void:
 	prop_mat.set_shader_parameter("tun_tex", load("res://assets/tex/tunnel.png")); var P: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/tunnel.json"))
 	for i in P.size():
 		var mi := MeshInstance3D.new(); mi.mesh = load("res://world/props/tunkit%d_0.res" % i); mi.material_override = prop_mat; mi.position = Vector3(P[i][0], P[i][1], P[i][2]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 330.0; mi.name = "tunkit%d" % i; add_child(mi)
+## only what a race puts on the road (used by the highlands, which have no street furniture of their own)
+func setup_mat() -> void:
+	data = {"inst": {}, "lamps": [], "cars": [], "water": []}; prop_mat = ShaderMaterial.new(); prop_mat.shader = load("res://shaders/prop.gdshader"); prop_mat.set_shader_parameter("groundmap", load("res://assets/tex/groundmap.png")); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png"))
 func build(city: Node3D) -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/instances.json")); _decor()
 	var gm: Texture2D = load("res://assets/tex/groundmap.png")
 	prop_mat = ShaderMaterial.new(); prop_mat.shader = load("res://shaders/prop.gdshader"); prop_mat.set_shader_parameter("groundmap", gm); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png")); prop_mat.set_shader_parameter("screen_tex", load("res://assets/tex/gantry.png"))
 	var fol := ShaderMaterial.new(); fol.shader = load("res://shaders/foliage.gdshader"); fol.set_shader_parameter("tex", load("res://assets/tex/tC.png")); fol.set_shader_parameter("ntex", load("res://assets/tex/tC_d.png")); fol.set_shader_parameter("bark", load("res://assets/tex/tC_bark.jpg")); fol.set_shader_parameter("groundmap", gm)
-	var fine := ResourceLoader.exists("res://world/props/linden_0.res"); var fn := "res://assets/tex/trees_far%s" % ("2" if fine else "")
+	var fine := ResourceLoader.exists("res://world/props/linden_0.res"); var real := fine and ResourceLoader.exists("res://assets/tex/trees_far3.png"); var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wood.json")) if real else {}; var fn := "res://assets/tex/trees_far%s" % ("3" if real else "2" if fine else "")
 	var ff := fol.duplicate(); ff.set_shader_parameter("tex", load(fn + ".png")); ff.set_shader_parameter("ntex", load(fn + "_d.png"))
 	ff.set_shader_parameter("near_cut", 115.0)
 	var wild: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wild.json")); data.inst.palm.append_array(wild.palm); data.inst.treeC.append_array(wild.bush); _tufts(wild.tuft)
@@ -108,6 +112,18 @@ func build(city: Node3D) -> void:
 		var nw: bool = fine and NEW.has(t); var fa := fol.duplicate(); var fb := ff.duplicate(); var cr: Vector3 = CROWN2[t] if nw else CROWN[t]; fa.set_shader_parameter("crown", cr); fb.set_shader_parameter("crown", cr); var tn: String = NEWT[t] if nw else BARKT[t]; var mn: String = NEW[t] if nw else t
 		fa.set_shader_parameter("tex", load("res://assets/tex/%s.png" % tn)); fa.set_shader_parameter("ntex", load("res://assets/tex/%s_d.png" % tn)); fa.set_shader_parameter("bark", load("res://assets/tex/%s_bark.jpg" % tn)); fa.set_shader_parameter("mip_bias", -0.55 if t == "palm" else -0.4); fa.set_shader_parameter("bark_tri", 1.0 if t in ["treeA", "treeB"] else 0.0)
 		var vy: float = 0.35 if t == "palm" else 0.6; fa.set_shader_parameter("vary", vy); fb.set_shader_parameter("vary", vy); var st: float = 0.78 if t in ["treeA", "treeB"] else 0.92; fa.set_shader_parameter("sat", st); fb.set_shader_parameter("sat", st); if t in ["treeA", "treeB"]: fa.set_shader_parameter("tint", Color(1.0, 0.95, 0.82)); fb.set_shader_parameter("tint", Color(1.0, 0.95, 0.82))
+		if real and WOOD.has(t):
+			var wn: String = WOOD[t][0]; var tn3: Array = Flora.TONE[wn]; var c3: Color = tn3[0]; var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/wood.gdshader"); var cw := Vector3(wj.crown[wn][0], wj.crown[wn][1], wj.crown[wn][2]); wm.set_shader_parameter("tex", load("res://assets/tex/w_%s.png" % wn)); wm.set_shader_parameter("ntex", load("res://assets/tex/w_%s_d.png" % wn)); wm.set_shader_parameter("bark", load("res://assets/tex/w_%s_bark.jpg" % wn)); wm.set_shader_parameter("noise_tex", load("res://assets/tex/noise.png")); wm.set_shader_parameter("tint", Vector3(c3.r, c3.g, c3.b)); wm.set_shader_parameter("sat", c3.a); wm.set_shader_parameter("bscale", tn3[2]); wm.set_shader_parameter("thin", tn3[3]); wm.set_shader_parameter("top", cw.x + cw.z)
+			fb.set_shader_parameter("crown", cw); fb.set_shader_parameter("sat", c3.a); fb.set_shader_parameter("tint", Color(1, 1, 1)); var a2: Array = (load("res://world/props/%s_2.res" % mn) as Mesh).surface_get_arrays(0); var V2: PackedVector3Array = a2[Mesh.ARRAY_VERTEX]; var W2: PackedVector2Array = a2[Mesh.ARRAY_TEX_UV2]; var ym := 0.01
+			for v in V2: ym = maxf(ym, v.y)
+			for i in V2.size(): V2[i].y *= float(wj.far[wn][1]) / ym; W2[i].x = signf(W2[i].x) * float(wj.far[wn][0])
+			a2[Mesh.ARRAY_VERTEX] = V2; a2[Mesh.ARRAY_TEX_UV2] = W2; var fm2 := ArrayMesh.new(); fm2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2); var L3: Array = data.inst.get(t, [])
+			for q in L3: if q.size() > 4: q[4] = float(q[4]) * float(WOOD[t][1])
+			_forest(t, L3, [load("res://world/land/w_%s_0.res" % wn), load("res://world/land/w_%s_1.res" % wn), fm2], [wm, wm, fb])
+			if wild.far.has(t):
+				for q in wild.far[t]: if q.size() > 4: q[4] = float(q[4]) * float(WOOD[t][1])
+				_woods(t, wild.far[t], fm2, fb)
+			continue
 		_forest(t, data.inst.get(t, []), [load("res://world/props/%s_0.res" % mn), load("res://world/props/%s_1.res" % mn), load("res://world/props/%s_2.res" % mn)], [fa, fa, fb])
 		if wild.far.has(t): _woods(t, wild.far[t], load("res://world/props/%s_2.res" % mn), fb)
 	for t in CODE:

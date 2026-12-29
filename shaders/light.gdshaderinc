@@ -5,7 +5,7 @@ void light() {
 	float s = ATTENUATION; if (LIGHT_IS_DIRECTIONAL) s *= v_sun;
 	float nl = dot(NORMAL, LIGHT); float d = max(nl, 0.0);
 #ifdef LEAF_LIGHT
-	float tr = max(-nl, 0.0) * 0.55 + pow(max(dot(-LIGHT, VIEW), 0.0), 4.0) * 0.45; DIFFUSE_LIGHT += LIGHT_COLOR * s * (0.16 + 0.44 * max(0.35 + 0.65 * nl, 0.0) + tr * BACKLIGHT * 2.4) * 0.31830989;
+	float tr = max(-nl, 0.0) * 0.55 + pow(max(dot(-LIGHT, VIEW), 0.0), 4.0) * 0.45; DIFFUSE_LIGHT += LIGHT_COLOR * s * (0.16 + 0.44 * max(0.35 + 0.65 * nl, 0.0) + tr * BACKLIGHT * mix(2.4, 1.1, night)) * 0.31830989;
 #else
 	DIFFUSE_LIGHT += LIGHT_COLOR * (d * s * 0.31830989) * (1.0 - METALLIC);
 #endif
@@ -20,6 +20,7 @@ void light() {
 #else
 		s *= mix(1.0, 0.12, smoothstep(0.86, 0.95, ROUGHNESS));   // grass and soil do not glare at low angles
 #endif
+		if (LIGHT_IS_DIRECTIONAL) s *= mix(1.0, 0.14, night);      // the moon is a small lamp: it glints, it does not bleach
 		SPECULAR_LIGHT += LIGHT_COLOR * (min(d_ggx(max(dot(NORMAL, h), 0.0), a), 220.0) * v_ggx(d, nv, a) * d * s * SPECULAR_AMOUNT) * (f0 + (vec3(1.0) - f0) * vh);
 	}
 }

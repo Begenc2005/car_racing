@@ -9,7 +9,7 @@ const Q := [
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-const VER := "4.7.1"
+const VER := "5.0.0"
 var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
@@ -58,6 +58,12 @@ func stars_total() -> int:
 	var n := 0
 	for k in d.stars: n += int(d.stars[k])
 	return n
+## cars that cannot be bought: they appear once enough stars are collected. Gives back the new one, or ""
+func secret() -> String:
+	for id in CarLibrary.ORDER: if CarLibrary.CARS[id].has("secret") and not d.cars.has(id) and stars_total() >= int(CarLibrary.CARS[id].secret): return win(id)
+	return ""
+func win(id: String) -> String: d.cars[id] = {"up": [0, 0, 0, 0]}; save(); return id
+func hidden(id: String) -> bool: return CarLibrary.CARS[id].has("secret") and not d.cars.has(id)
 func _key(a: String, keys: Array, joy := [], ax := []) -> void:
 	if not InputMap.has_action(a): InputMap.add_action(a, 0.15)
 	for k in keys: var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a, e)
@@ -73,12 +79,30 @@ func _career() -> void:
 		["grand", "race", "golden", 0, 1], ["downtown", "drift", "night", 1, 9], ["tunnel_r", "takedown", "dusk", 0, 9], ["oldtown_r", "race", "overcast", 1, 2], ["skybridge", "time", "dusk", 0, 2],
 		["marina", "elim", "night", 1, 9], ["grand_r", "race", "dusk", 0, 1], ["downtown", "race", "night", 1, 3], ["oldtown", "takedown", "night", 1, 9], ["tunnel", "time", "night", 0, 2],
 		["skybridge_r", "race", "night", 1, 2], ["downtown_r", "elim", "night", 0, 9], ["marina_r", "drift", "dusk", 1, 9], ["tunnel_r", "race", "overcast", 1, 3], ["grand", "race", "night", 1, 2]]
-	var pools := [["kestrel", "vulcan", "toygar", "meltem"], ["vulcan", "sovereign", "toygar", "kestrel", "meltem", "nocturne"], ["nocturne", "falcone", "toygar", "sovereign", "meltem", "vulcan"], ["falcone", "vesper", "nocturne", "basilisk"], ["vesper", "basilisk", "solaris", "akhal", "falcone"]]
+	var pools := [["kestrel", "vulcan", "toygar", "meltem"], ["vulcan", "sovereign", "toygar", "alabay", "kestrel", "meltem", "nocturne"], ["nocturne", "falcone", "toygar", "sovereign", "meltem", "vulcan"], ["falcone", "vesper", "nocturne", "basilisk"], ["vesper", "basilisk", "solaris", "akhal", "samum", "falcone"]]
 	for i in T.size():
 		var c := i / 5; var t: Array = T[i]; var len: float = Track.all()[t[0]].length; var e := {"id": "c%d" % i, "chapter": c, "track": t[0], "mode": t[1], "time": t[2], "wet": bool(t[3]), "laps": t[4], "opponents": 0 if t[1] in ["time", "drift"] else 7, "pool": pools[c], "skill": 0.18 + 0.032 * i, "ai_up": [c, c, 0, c], "traffic": [6, 10, 12, 14, 16][c] if t[1] != "drift" else 0, "reward": REW[c], "need": [0, 7, 16, 27, 40][c], "seed": i * 13 + 3}
 		if t[1] == "time": e.limit = len * t[4] / (30.0 + c * 4.4); e.laps = t[4]
 		if t[1] == "drift": e.limit = 90.0; e.target = 9000 + c * 3500
 		if t[1] == "takedown": e.limit = 110.0; e.target = 3 + c
+		career.append(e)
+	_highlands(pools)
+## name of the weather of an event
+static func sky(e: Dictionary) -> String: return "rain" if e.get("wet", false) else ("damp" if e.get("damp", false) else "dry")
+## the second half of the career: mountain, coast, forest and gravel.  weather: 0 dry, 1 damp, 2 rain
+const PACE := {"lake": 37.0, "pinewood": 35.0, "coast": 42.0, "cliffs": 31.0, "serpentine": 29.0, "summit": 29.0, "dust": 32.0, "rally": 30.0, "highlands": 36.0}
+func _highlands(pools: Array) -> void:
+	var T := [["lake", "race", "day", 0], ["dust", "race", "golden", 0], ["pinewood", "race", "golden", 1], ["lake_r", "time", "day", 0], ["coast", "race", "day", 0],
+		["serpentine", "race", "golden", 0], ["rally", "elim", "golden", 0], ["cliffs", "time", "golden", 0], ["lake", "race", "overcast", 2], ["pinewood_r", "takedown", "dusk", 0],
+		["summit", "race", "golden", 1], ["serpentine", "drift", "day", 0], ["coast_r", "race", "dusk", 0], ["dust_r", "time", "overcast", 2], ["cliffs_r", "elim", "day", 1],
+		["serpentine_r", "race", "night", 0], ["rally_r", "race", "overcast", 2], ["summit_r", "time", "dusk", 0], ["coast", "race", "night", 1], ["cliffs", "drift", "golden", 1],
+		["highlands", "race", "golden", 0], ["cliffs", "race", "night", 2], ["summit", "elim", "dusk", 1], ["rally", "race", "night", 0], ["highlands_r", "race", "dusk", 1]]
+	for i in T.size():
+		var c := i / 5; var t: Array = T[i]; var len: float = Track.all()[t[0]].length; var solo: bool = t[1] in ["time", "drift"]; var e := {"id": "h%d" % i, "chapter": c, "track": t[0], "mode": t[1], "time": t[2], "wet": t[3] == 2, "damp": t[3] == 1, "laps": 1, "opponents": 0 if solo else 7, "pool": pools[c], "skill": 0.22 + 0.03 * i, "ai_up": [c, c, 0, c], "traffic": 0 if t[1] == "drift" else [3, 3, 4, 4, 5][c], "reward": int(REW[c] * (1.25 if len < 12000.0 else 1.6)), "need": [0, 8, 20, 34, 50][c], "seed": i * 17 + 5}
+		if t[1] == "time": e.limit = len / (float(PACE[String(t[0]).trim_suffix("_r")]) * (0.80 + 0.045 * c))
+		if t[1] == "drift": e.limit = 120.0; e.target = 11000 + c * 3500; e.laps = 9
+		if t[1] == "takedown": e.limit = 130.0; e.target = 2 + c; e.laps = 9
+		if t[1] == "elim": e.laps = 9; e.elim_every = 28.0
 		career.append(e)
 ## 0-3 stars for a finished event
 func grade(e: Dictionary, r: Dictionary) -> int:

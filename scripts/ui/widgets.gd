@@ -53,6 +53,7 @@ class Logo extends Control:
 		draw_string(f, Vector2(x + 40 * (1 - a), y), "MERIDIAN", HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(Kit.TX, a)); var r := int(sz * 0.62); var q := x; for ch in "RUSH": draw_string(Kit.font(600), Vector2(q + 60 * (1 - b), y + sz * 0.62), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, r, Color(Kit.ACC2, b)); q += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, r).x + sz * 0.30
 		draw_polygon(PackedVector2Array([Vector2(q, y + sz * 0.40), Vector2(q + (x + w - q) * b, y + sz * 0.40), Vector2(q + (x + w - q) * b, y + sz * 0.42), Vector2(q, y + sz * 0.42)]), PackedColorArray([Kit.ACC2, Color(Kit.ACC, 0.0), Color(Kit.ACC, 0.0), Kit.ACC2]))
 class TrackMap extends Control:
+	const LOOSE := Color(0.80, 0.60, 0.36); var loose := []   # gravel sections in the colour of dust
 	var pts := PackedVector2Array(); var id := ""; var t := 0.0; var lw := 5.0; var rampp := PackedVector2Array(); var col := Color.WHITE
 	func _init(i := "", w := 5.0) -> void: id = i; lw = w; mouse_filter = Control.MOUSE_FILTER_IGNORE; resized.connect(rebuild)
 	func _ready() -> void: rebuild()
@@ -62,13 +63,20 @@ class TrackMap extends Control:
 		var d: Dictionary = Track.all()[id]; var a: Array = d.c; var mn := Vector2(1e9, 1e9); var mx := -mn; var n := a.size() / 3
 		for k in range(0, n, 4): var p := Vector2(a[k * 3], a[k * 3 + 2]); pts.append(p); mn = mn.min(p); mx = mx.max(p)
 		var s := minf((size.x - lw * 4) / (mx.x - mn.x), (size.y - lw * 4) / (mx.y - mn.y)); var c := (mn + mx) * 0.5
-		for k in pts.size(): pts[k] = (pts[k] - c) * s + size * 0.5
-		pts.append(pts[0]); queue_redraw()
+		var gs: Array = d.get("s", []); var q := PackedVector2Array(); loose = []; var run := PackedVector2Array()
+		for k in pts.size():
+			var p := (pts[k] - c) * s + size * 0.5; var gr := gs.size() > k * 4 and float(gs[k * 4]) > 0.5
+			if q.size() > 0 and k < pts.size() - 1 and p.distance_to(q[q.size() - 1]) < maxf(2.0, lw * 0.42): continue
+			q.append(p); if gr: run.append(p)
+			elif run.size() > 0: run.append(p); loose.append(run); run = PackedVector2Array()
+		if run.size() > 1: loose.append(run)
+		pts = q; pts.append(pts[0]); queue_redraw()
 	func _process(dt: float) -> void: t += dt; if is_visible_in_tree(): queue_redraw()
 	func _draw() -> void:
 		var n := pts.size(); if n < 3: return
 		var m := clampi(int(n * minf(t / 0.9, 1.0)), 2, n); draw_polyline(pts, Color(col, 0.13), lw * 2.4, true); draw_polyline(pts.slice(0, m), col, lw, true)
-		var u := fmod(t * 0.11, 1.0) * (n - 1); var i := int(u); var tail := PackedVector2Array(); for k in 14: tail.append(pts[posmod(i - 13 + k, n - 1)])
+		if t > 0.9: for g in loose: draw_polyline(g, LOOSE, lw * 1.05, true)
+		var u := fmod(t * 0.11, 1.0) * (n - 1); var i := int(u); var tail := PackedVector2Array(); var tl := clampi(n / 14, 5, 14); for k in tl: tail.append(pts[posmod(i - tl + 1 + k, n - 1)])
 		if t > 0.9: draw_polyline(tail, Kit.ACC, lw * 1.1, true); draw_circle(pts[i].lerp(pts[(i + 1) % n], u - i), lw * 1.5, Color.WHITE, true, -1.0, true)
 		var q := (pts[1] - pts[0]).normalized().orthogonal() * lw * 2.4; draw_line(pts[0] - q, pts[0] + q, Kit.CY, lw * 0.8, true)
 class Stat extends Control:
@@ -128,7 +136,7 @@ class Card extends Button:
 			pts.append(Vector2(w, ih)); pts.append(Vector2(0, ih))
 			for i in pts.size(): var p := pts[i]; uv.append(Vector2(0.5 - u + 2.0 * u * p.x / w, p.y / ih)); var g := (0.36 if lock else 0.92) * lerpf(0.85, 1.05, p.y / ih); col.append(Color(g, g, g)); pts[i] = p + o
 			draw_polygon(pts, col, uv, tex); draw_polygon(PackedVector2Array([o + Vector2(0, ih - 70), o + Vector2(w, ih - 70), o + Vector2(w, ih), o + Vector2(0, ih)]), PackedColorArray([Color(Kit.BG, 0.0), Color(Kit.BG, 0.0), Color(Kit.BG, 0.85), Color(Kit.BG, 0.85)]))
-		_fit(Loc.up("m_" + e.mode), o + Vector2(20, 34), w - 40, 25, a); draw_string(Kit.font(700), o + Vector2(20, 184), Loc.t("t_" + String(e.track).trim_suffix("_r")), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 24, Color(Kit.TX, a)); draw_string(Kit.font(500), o + Vector2(20, 340), "%s · %s" % [Loc.t(e.time), Loc.t("rain" if e.wet else "dry")], HORIZONTAL_ALIGNMENT_LEFT, w - 40, 19, Color(Kit.DIM, a)); draw_line(o + Vector2(20, 354), o + Vector2(w - 20, 354), Color(1, 1, 1, 0.12), 1.0)
+		_fit(Loc.up("m_" + e.mode), o + Vector2(20, 34), w - 40, 25, a); draw_string(Kit.font(700), o + Vector2(20, 184), Loc.t("t_" + String(e.track).trim_suffix("_r")), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 24, Color(Kit.TX, a)); draw_string(Kit.font(500), o + Vector2(20, 340), "%s · %s" % [Loc.t(e.time), Loc.t(Game.sky(e))], HORIZONTAL_ALIGNMENT_LEFT, w - 40, 19, Color(Kit.DIM, a)); draw_line(o + Vector2(20, 354), o + Vector2(w - 20, 354), Color(1, 1, 1, 0.12), 1.0)
 		if lock: Wid.ico(self, "lock", o + Vector2(w * 0.5, 96), 44.0, Color(1, 1, 1, 0.75))
 		for i in 3: Wid.ico(self, "star", o + Vector2(33 + i * 31, 377), 27.0, Kit.ACC2 if i < st else Color(1, 1, 1, 0.16))
 		draw_string(Kit.num(), o + Vector2(20, 414), Kit.money(e.reward) + " CR", HORIZONTAL_ALIGNMENT_LEFT, w - 40, 24, Color(Kit.TX, a)); Kit.rrect(self, Rect2(o, size), Color(0, 0, 0, 0), 12.0, Color(0.85, 0.87, 0.9, 0.22).lerp(Kit.ACC2, snappedf(k, 0.05)), 1 if k < 0.5 else 2)

@@ -36,9 +36,9 @@ func _plane(dt: float) -> bool:
 	last = p; n = n.lerp(m, 1.0 - exp(-dt * 5.0)).normalized(); d = n.dot(p); return true
 func _process(dt: float) -> void:
 	var c: Camera3D = main.cam; var w: World = main.world; var hall: bool = main.show_room.visible and main.show_room.ready_
-	if c == null or w == null or not c.current or not hall and (not w.visible or not w.env.rain or main.busy or not _plane(dt)): _off(); return
+	if c == null or w == null or not c.current or not hall and (main.busy or not w.visible or w.env == null or w.env.lvl < 0.3 or not _plane(dt)): _off(); return
 	if hall: n = Vector3.UP; d = 0.0
-	mc.environment = main.show_room.mir_env if hall else env; hits.visible = not hall and on
+	mc.environment = main.show_room.mir_env if hall else env; hits.visible = not hall and on and w.env.rain
 	var t := c.global_transform; var h := n.dot(t.origin) - d
 	if h < 0.1: _off(); return
 	var W := Vector2(get_viewport().get_visible_rect().size); var H := maxi(int(float(get_window().size.y) * (maxf(k, 0.45) if hall else k) * (clampf(main.dyn_scale / float(Game.g("scale")), 0.5, 1.0) if main.dyn_scale > 0.0 else 1.0)), 32); var s := Vector2i(int(round(H * W.x / W.y)), H)
@@ -47,4 +47,6 @@ func _process(dt: float) -> void:
 	mc.fov = c.fov; mc.keep_aspect = c.keep_aspect; mc.h_offset = c.h_offset; mc.v_offset = -c.v_offset
 	mc.global_transform = Transform3D(Basis(_r(t.basis.x), -_r(t.basis.y), _r(t.basis.z)), t.origin - n * 2.0 * h)
 	RenderingServer.global_shader_parameter_set("mir_p", Vector4(n.x, n.y, n.z, d)); RenderingServer.global_shader_parameter_set("mir_h", h)
+	var pc: Node3D = main.race.player if main.race and is_instance_valid(main.race.player) else (main.mcar if is_instance_valid(main.mcar) else null)
+	if pc and pc.is_inside_tree(): var x := pc.get_global_transform_interpolated(); var f := Vector2(x.basis.z.x, x.basis.z.z).normalized(); RenderingServer.global_shader_parameter_set("mir_c", Vector4(x.origin.x, x.origin.z, f.x, f.y))
 func _r(v: Vector3) -> Vector3: return v - n * 2.0 * n.dot(v)

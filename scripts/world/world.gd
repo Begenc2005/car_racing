@@ -186,7 +186,7 @@ func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
 ## under rain clouds the sun throws no shadow worth a second drawing of all cars (the shade under them is baked)
 func _shadow() -> void: env.sun.shadow_enabled = int(q.get("shadows", 1)) > (1 if env.rain else 0); env.env.ssr_enabled = int(q.get("ssr", 0)) > 0 and not env.rain      # in the rain the cars have their own mirror (road_mirror.gd)
-func set_time(t: String, wet: bool) -> void: env.apply(t, wet); _shadow(); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
+func set_time(t: String, wet: bool, damp := false) -> void: env.apply(t, wet, damp); _shadow(); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:
 	q = s; var e := env.env; var sun := env.sun

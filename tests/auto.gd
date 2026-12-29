@@ -1,6 +1,7 @@
 extends Node
 ## Scripted walkthrough for tests: MR_TEST="menu;shot:a;screen:career;..." 
 var main
+var _t0 := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; await get_tree().process_frame; await _run(OS.get_environment("MR_TEST"))
 	if OS.get_environment("MR_LIVE") == "": OS.kill(OS.get_process_id())
@@ -17,6 +18,15 @@ func _run(cmds: String) -> void:
 			"open": main.ui.open(v); main.on_screen(v)
 			"event": main.ui.open("event", [Game.career[int(v)]])
 			"lang": Loc.lang = v
+			"resh":      # read shaders again from disk while the game runs
+				for inc in DirAccess.get_files_at("res://shaders"): if inc.ends_with(".gdshaderinc"): var li: ShaderInclude = load("res://shaders/" + inc); li.code = FileAccess.get_file_as_string("res://shaders/" + inc)
+				for q in v.split("+"): var sh: Shader = load("res://shaders/%s.gdshader" % q); sh.code = ""; sh.code = FileAccess.get_file_as_string("res://shaders/%s.gdshader" % q)
+			"pg": Game.s.g[v.split("=")[0]] = float(v.split("=")[1]) if "." in v else int(v.split("=")[1]); main.apply_quality()
+			"runs": var gs := GDScript.new(); gs.source_code = FileAccess.get_file_as_string(v); var er := gs.reload(); print("runs ", er); if er == OK: await gs.new().go(main)
+			"t0": _t0 = Time.get_ticks_msec()
+			"t1": print("TOOK ", (Time.get_ticks_msec() - _t0) / 1000.0)
+			"type":
+				for ch in v: var ke := InputEventKey.new(); ke.physical_keycode = OS.find_keycode_from_string(ch); ke.pressed = true; Input.parse_input_event(ke); await get_tree().process_frame; await get_tree().process_frame
 			"tab": main.ui.set(v.split("=")[0], v.split("=")[1]); main.ui.rebuild(true)
 			"set": Game.s[v.split("=")[0]] = v.split("=")[1].to_float(); main.apply_quality(); main.apply_input()
 			"preset": Game.set_preset(int(v)); main.apply_quality()
@@ -25,6 +35,13 @@ func _run(cmds: String) -> void:
 			"quick": main.start_race(main.ui._quick_cfg()); await get_tree().create_timer(2.5).timeout; while main.busy: await get_tree().process_frame
 			"free": main.free_drive(); await get_tree().create_timer(2.5).timeout; while main.busy: await get_tree().process_frame
 			"qk": main.ui.qk[v.split("=")[0]] = int(v.split("=")[1])
+			"trk": var q := v.split(","); main.start_race({"mode": "race", "track": q[0], "time": q[1], "wet": q.size() > 2 and q[2] == "1", "opponents": int(q[3]) if q.size() > 3 else 3, "traffic": 6, "laps": 1, "reward": 0}); await get_tree().create_timer(2.5).timeout; while main.busy: await get_tree().process_frame
+			"put": var pr: Race = main.race; var pf := float(v) * pr.track.n; for r2 in pr.racers: pr.info[r2].f = fposmod(pf - pr.racers.find(r2) * 4.0, pr.track.n); r2.place(pr.track.xf(pr.info[r2].f, 1.2 * (pr.racers.find(r2) % 2 * 2 - 1), 0.1))
+			"eye", "eg":
+				var q := v.split_floats(",")
+				if k == "eg": q[1] += main.world.height(q[0], q[2]); q[4] += main.world.height(q[3], q[5])
+				get_tree().paused = true; main.hud.visible = false; main.set_process(false); main.cam.process_mode = Node.PROCESS_MODE_DISABLED; main.cam.global_position = Vector3(q[0], q[1], q[2]); main.cam.look_at(Vector3(q[3], q[4], q[5])); main.cam.fov = q[6] if q.size() > 6 else 60.0; main.cam.h_offset = 0.0; main._nodof(); main.world.process_mode = Node.PROCESS_MODE_ALWAYS; main.world.follow = main.cam; for i in 40: (main.world.flora.tick(main.cam.global_position, 0.1) if main.region == "land" else null)
+				if main.region == "land": main.world.cliffs.tick(main.cam.global_position, true)
 			"go": main.race.start_now()
 			"auto": var r: Race = main.race; r.auto_player = AIDriver.new(r.player, r.track, 0.7, 3); r.player.ai = true; r.auto_player.f = r.info[r.player].f
 			"sim": await _sim(float(v))

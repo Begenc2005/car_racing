@@ -13,7 +13,7 @@ const AI_NAMES := ["K. Arslan", "M. Volkov", "A. Nury", "J. Hale", "S. Okada", "
 func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	world = w; cfg = c; cam = camera; skids = Skids.new(); add_child(skids); feat = Node3D.new(); add_child(feat)
 	var free: bool = c.mode == "free"; track = Track.make(c.get("track", "marina")); laps = int(c.get("laps", 2)); time_limit = float(c.get("limit", 0.0))
-	world.tidy(); world.set_time(c.get("time", "day"), c.get("wet", false)); var night: float = SkyEnv.P[c.get("time", "day")].night; var wet := 1.0 if c.get("wet", false) else 0.0
+	world.tidy(); world.set_time(c.get("time", "day"), c.get("wet", false), c.get("damp", false)); var night: float = SkyEnv.P[c.get("time", "day")].night; var wet := world.env.lvl
 	var no := int(c.get("opponents", 0)); player = _car(c.car, true); var slot := no       # player starts at the back
 	for i in no:
 		var pool: Array = c.get("pool", CarLibrary.ORDER); var r := RandomNumberGenerator.new(); r.seed = hash(str(c.get("seed", 1)) + str(i)); var id: String = pool[i % pool.size()]; var o := {"id": id, "up": c.get("ai_up", [0, 0, 0, 0]), "paint": RIVALS[(i * 5 + int(c.get("seed", 1))) % RIVALS.size()], "finish": [0, 0, 0, 1, 3, 0][(i + int(c.get("seed", 1))) % 6]}
@@ -32,7 +32,7 @@ func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	cam.v = player; cam.snap(); state = S.RUN if free else S.INTRO; t_state = 0.0
 	if free: player.enabled = true; event.emit("go", {})
 func _car(o: Dictionary, pl: bool) -> Vehicle:
-	var v := Vehicle.new(); add_child(v); v.setup(o.id, o); v.ai = not pl; v.arcade = true if not pl else cfg.get("arcade", true); racers.append(v); info[v] = {"f": 0.0, "lap": 0, "prog": 0.0, "best": 0.0, "lap_t": 0.0, "last": 0.0, "done": false, "time": 0.0, "out": false, "off": 0.0, "slot": 0, "name": "", "id": o.id, "player": pl}
+	var v := Vehicle.new(); add_child(v); v.setup(o.id, o); v.ai = not pl; v.arcade = true if not pl else cfg.get("arcade", true); v.feel = int(Game.s.arcade) if pl else 2; racers.append(v); info[v] = {"f": 0.0, "lap": 0, "prog": 0.0, "best": 0.0, "lap_t": 0.0, "last": 0.0, "done": false, "time": 0.0, "out": false, "off": 0.0, "slot": 0, "name": "", "id": o.id, "player": pl}
 	var q := clampi(int(Game.g("detail")), 0, 3); v.vis.set_lod(([1.5, 1.7, 2.0, 3.0] if pl else [0.55, 0.7, 1.0, 2.0])[q])
 	var f := CarFX.new(); add_child(f); f.setup(v, skids, pl, racers.size()); fxs.append(f); v.hit.connect(_on_hit.bind(v)); v.wrecked.connect(_on_wreck.bind(v))
 	if pl: v.landed.connect(_on_land); v.nitro_level.connect(func(l): event.emit("nitro", {"level": l}))
@@ -105,7 +105,7 @@ func _phys(dt: float) -> void:
 	# --- opponents
 	var obs := []
 	if dt_acc % 3 == 0 or true:
-		for c in world.traffic.cars: if c.active and c.body.global_position.distance_squared_to(P) < 160000.0: obs.append({"global_position": c.body.global_position})
+		for c in world.traffic.cars: if c.active and c.body.global_position.distance_squared_to(P) < 160000.0: obs.append({"global_position": c.body.global_position, "vel": -c.body.global_transform.basis.z * c.v if c.dead <= 0.0 else c.body.linear_velocity})
 	dt_acc += 1
 	for d in ai:
 		var v := d.v; if info[v].out: v.in_throttle = 0.0; v.in_brake = 1.0; continue

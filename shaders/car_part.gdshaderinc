@@ -16,7 +16,14 @@ float cracks(vec3 p) {
 }
 #endif
 varying vec3 wp; varying vec3 lp;
-void vertex() { lp = VERTEX; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; UV *= uvs.xy; }
+#ifdef SUSP
+uniform vec4 trv = vec4(0.0); uniform vec2 trx = vec2(0.50, 0.95);   // wheel travel; the arms turn with it, held at the frame, moved at the hub
+#endif
+void vertex() { lp = VERTEX;
+#ifdef SUSP
+	{ float t = clamp((abs(VERTEX.x) - trx.x) / (trx.y - trx.x), 0.0, 1.0); float r = step(0.0, VERTEX.x); VERTEX.y += t * mix(mix(trv.x, trv.y, r), mix(trv.z, trv.w, r), step(0.0, VERTEX.z)); }
+#endif
+	 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; UV *= uvs.xy; }
 void fragment() {
 	vec4 c = texture(alb, UV) * col; vec3 o = texture(orm, UV).rgb; ALBEDO = c.rgb; METALLIC = metal * mix(1.0, o.b, use_orm); ROUGHNESS = clamp(rough * mix(1.0, o.g, use_orm), 0.02, 1.0); SPECULAR = spec;
 	if (nscale > 0.0) { NORMAL_MAP = texture(nrm, UV).xyz; NORMAL_MAP_DEPTH = nscale;
