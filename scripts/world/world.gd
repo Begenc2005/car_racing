@@ -67,27 +67,29 @@ func _msz(w: int) -> int:
 	var n := 0
 	while w >= 1: n += maxi((w + 3) / 4, 1) ** 2 * 16; w >>= 1
 	return n
-## the light of one time of day lies in two files; reads n bytes across the seam
-var _gf: Array = []
-func _gi(n: int) -> PackedByteArray:
-	var b: PackedByteArray = _gf[0].get_buffer(mini(n, _gf[0].get_length() - _gf[0].get_position()))
-	if b.size() < n and _gf.size() > 1: _gf.pop_front(); b.append_array(_gf[0].get_buffer(n - b.size()))
-	return b
+## the light of one time of day lies in two files; the pictures are read and unpacked here, on a thread of its own if there is time
+func gi_images(t: String) -> Dictionary:
+	var F := []
+	for q in ["a", "b"]:
+		var f := FileAccess.open_compressed("res://world/gi/%s_%s.gi" % [t, q], FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: push_error("no baked light"); return {}
+		F.append(f)
+	var rd := func(n: int) -> PackedByteArray:
+		var b: PackedByteArray = F[0].get_buffer(mini(n, F[0].get_length() - F[0].get_position()))
+		if b.size() < n and F.size() > 1: F.pop_front(); b.append_array(F[0].get_buffer(n - b.size()))
+		return b
+	var o := {}; o.v = Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, rd.call(2048 * gi_h * 4)); o.g = Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, rd.call(_msz(4096))); var L: Array[Image] = []
+	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, rd.call(1024 * 1024)))
+	o.p = L; var R: Array[Image] = []; var lum := PackedFloat32Array(); lum.resize(refl.size())
+	for i in refl.size():
+		var im := Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, rd.call(_msz(128))); R.append(im)
+		var dt: PackedByteArray = im.get_data(); var sm := Image.create_from_data(4, 4, false, Image.FORMAT_BPTC_RGBFU, dt.slice(dt.size() - 16)); sm.decompress(); lum[i] = maxf(sm.get_pixel(0, 0).get_luminance(), 0.0005)
+	o.r = R; o.lum = lum; return o
+var ready_gi := {}      # time of day -> pictures that were unpacked ahead
 func set_gi(t: String) -> void:
 	if gi_tod == t: return
-	gi_tod = t; gi_tex = {}; _gf = []
-	for q in ["a", "b"]:
-		var f := FileAccess.open_compressed("res://world/gi/%s_%s.gi" % [t, q], FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: push_error("no baked light"); return
-		_gf.append(f)
-	gi_tex.v = ImageTexture.create_from_image(Image.create_from_data(2048, gi_h, false, Image.FORMAT_RGBE9995, _gi(2048 * gi_h * 4)))
-	gi_tex.g = ImageTexture.create_from_image(Image.create_from_data(4096, 4096, true, Image.FORMAT_BPTC_RGBFU, _gi(_msz(4096)))); var L: Array[Image] = []
-	for i in 6: L.append(Image.create_from_data(1024, 1024, false, Image.FORMAT_BPTC_RGBFU, _gi(1024 * 1024)))
-	gi_tex.p = Texture2DArray.new(); gi_tex.p.create_from_images(L); L = []
-	for i in refl.size(): L.append(Image.create_from_data(128, 128, true, Image.FORMAT_BPTC_RGBFU, _gi(_msz(128))))
-	gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(L); refl_lum.resize(L.size()); var sl := []
-	for i in L.size():
-		var dt: PackedByteArray = L[i].get_data(); var sm := Image.create_from_data(4, 4, false, Image.FORMAT_BPTC_RGBFU, dt.slice(dt.size() - 16)); sm.decompress(); var pc := sm.get_pixel(0, 0); refl_lum[i] = maxf(pc.get_luminance(), 0.0005); sl.append(refl_lum[i])
-	_gf = []; sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
+	var o: Dictionary = ready_gi.get(t, {}); ready_gi = {}; if o.is_empty(): o = gi_images(t)
+	if o.is_empty(): return
+	gi_tod = t; gi_tex = {}; gi_tex.v = ImageTexture.create_from_image(o.v); gi_tex.g = ImageTexture.create_from_image(o.g); gi_tex.p = Texture2DArray.new(); gi_tex.p.create_from_images(o.p); gi_tex.r = Texture2DArray.new(); gi_tex.r.create_from_images(o.r); refl_lum = o.lum; var sl := Array(refl_lum); sl.sort(); eye_ref = sl[int(sl.size() * 0.62)]
 	bind_gi()
 ## hand the baked light of the city to all shaders (the garage borrows these slots while the menus are open)
 func bind_gi() -> void:
@@ -121,15 +123,16 @@ func _parked_update(p: Vector3) -> void:
 		if not want.has(i) and pb_live[i].freeze: pb_live[i].queue_free(); pb_live.erase(i)
 	for i in want:
 		if pb_live.has(i) or props.parked[i].has_meta("moved"): continue
-		var mi: MeshInstance3D = props.parked[i]; var b := RigidBody3D.new(); b.freeze = true; b.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC; b.collision_layer = 8; b.collision_mask = 1 | 2 | 4 | 8; b.mass = 1350.0; b.set_meta("parked", mi)
+		var mi: MeshInstance3D = props.parked[i]; var b := RigidBody3D.new(); b.freeze = true; b.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC; b.collision_layer = 8; b.collision_mask = 1 | 2 | 4 | 8; b.mass = 1350.0; b.set_meta("parked", mi); b.physics_material_override = Traffic.steel(); b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; b.center_of_mass = Vector3(0, 0.48, 0); b.angular_damp = 0.4
 		var ab := mi.mesh.get_aabb(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = ab.size * Vector3(0.92, 0.75, 0.98); cs.shape = bx; cs.position = Vector3(0, ab.size.y * 0.52, 0); b.add_child(cs); add_child(b); b.global_transform = mi.global_transform; pb_live[i] = b
 func hit_parked(b: RigidBody3D, vel: Vector3) -> void:
 	var mi: MeshInstance3D = b.get_meta("parked"); if not b.freeze: return
-	b.freeze = false; mi.set_meta("moved", true); mi.reparent(b); b.linear_velocity = vel * 0.6 + Vector3.UP * minf(vel.length() * 0.07, 3.0); b.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-2, 2), randf_range(-1, 1)) * minf(vel.length() * 0.05, 1.5)
+	b.freeze = false; mi.set_meta("moved", true); mi.reparent(b); Traffic.shove(b, Vector3.ZERO, vel)
 func _physics_process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _phys(dt_); Prof.add("world.p", t0_)
 func _phys(_dt: float) -> void:
 	if follow == null or not ready_ok: return
 	_parked_update(follow.global_position)
+	for i in pb_live: if not pb_live[i].freeze: Traffic.calm(pb_live[i])
 	if probe.visible and follow.global_position.distance_squared_to(_pp) > float(q.get("probe_d", 24.0)) ** 2: _pp = follow.global_position; probe.global_position = _pp + Vector3.UP * 1.2
 ## returns knocked street furniture near a car
 func knock(v: Vehicle) -> Array:
@@ -186,6 +189,12 @@ func lights_env() -> void:
 	var n: float = SkyEnv.P[env.cur].night if env.cur != "" else 0.0; lamps.visible = n > 0.4; lamps.strength = n
 ## under rain clouds the sun throws no shadow worth a second drawing of all cars (the shade under them is baked)
 func _shadow() -> void: env.sun.shadow_enabled = int(q.get("shadows", 1)) > (1 if env.rain else 0); env.env.ssr_enabled = int(q.get("ssr", 0)) > 0 and not env.rain      # in the rain the cars have their own mirror (road_mirror.gd)
+## weather between dry and rain, in steps too small to see: water on the road 0..1, rain in the air 0..1, light that the clouds let through 0..1
+func weather(lvl: float, r: float, sun_k: float) -> void:
+	var was := env.rain; env.lvl = lvl; env.rain = r > 0.35; var p: Dictionary = SkyEnv.P[env.cur]; var R := RenderingServer; env.sun.light_energy = _sun_e() * (lerpf(1.0, 0.35, r) if p.e > 0.3 else 1.0) * sun_k; R.global_shader_parameter_set("sun_color", p.sun * env.sun.light_energy); R.global_shader_parameter_set("wetness", lvl); R.global_shader_parameter_set("rain_amount", r); _haze(r)
+	if was != env.rain: _shadow(); _vfog()
+func _sun_e() -> float: return SkyEnv.P[env.cur].e
+func _haze(r: float) -> void: var p: Dictionary = SkyEnv.P[env.cur]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * lerpf(1.0, 1.35, r), p.sky_e, 0.0045 if p.night < 0.5 else 0.007, {"dusk": 0.62, "golden": 1.15}.get(env.cur, 0.0)))
 func set_time(t: String, wet: bool, damp := false) -> void: env.apply(t, wet, damp); _shadow(); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:
@@ -200,6 +209,7 @@ func apply_quality(s: Dictionary) -> void:
 	_shadow(); var m := [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS]; sun.directional_shadow_mode = m[s.shadows]; sun.directional_shadow_max_distance = [50.0, 60.0, 110.0, 160.0][s.shadows]
 	if s.shadows <= 1: sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	else: sun.directional_shadow_split_1 = 0.045; sun.directional_shadow_split_2 = 0.13; sun.directional_shadow_split_3 = 0.36
+	sun.light_angular_distance = 0.4 if s.shadows > 1 else 0.0; sun.shadow_blur = 1.0 if s.shadows > 1 else 0.9      # the few samples of the lower settings leave dots in a shadow that softens with distance
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][s.shadows], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s.shadows])
 	e.ssao_enabled = s.ssao > 0; e.ssao_radius = 1.6; e.ssao_intensity = 2.0; e.ssao_light_affect = 0.15
 	if s.ssao > 0: RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_HIGH][s.ssao - 1], s.ssao < 2, 0.5, 2, 60.0, 180.0)

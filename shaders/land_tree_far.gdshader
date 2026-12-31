@@ -16,16 +16,16 @@ void vertex() {
 	else {
 		float y = textureLod(land_h, (p + 4096.0) / 8192.0, 0.0).r * 1600.0 - 150.12; int m = model[(kind << 1) + int(var)]; float S = size[m] * t.z * (thin < 0.99 ? 1.22 : 1.0); vec3 tc = CAMERA_POSITION_WORLD - vec3(p.x, y + S * 0.4, p.y); float up = clamp(tc.y / max(length(tc.xz), 1.0), 0.0, 1.2); tc.y = 0.0; tc = normalize(tc + vec3(1e-4)); vec3 rt = vec3(tc.z, 0.0, -tc.x); vec2 k = VERTEX.xy;
 		float side = floor(mod((atan(tc.x, tc.z) - rnd * 6.2831853 - 0.4) / 1.5707963 + 0.5, 4.0)); int tl = m * 4 + int(side);      // the side of the tree that really faces us
-		vec3 w = vec3(p.x, y, p.y) + rt * (k.x * S * 0.25) + vec3(0.0, k.y * S, 0.0) - tc * (up * 0.30 * k.y * S); wp = w; hh = k.y; vr = rt; vb = tc; can = textureLod(land_vis, (p + 4096.0) / 8192.0, 0.0).w; md = m; qv = vec2(k.x, k.y);
+		vec3 w = vec3(p.x, y, p.y) + rt * (k.x * S * 0.25 * mix(0.82, 1.20, fract(rnd * 7.31))) + vec3(0.0, k.y * S, 0.0) - tc * (up * 0.30 * k.y * S); wp = w; hh = k.y; vr = rt; vb = tc; can = textureLod(land_vis, (p + 4096.0) / 8192.0, 0.0).w; md = m; qv = vec2(k.x, k.y);
 		VERTEX = w - MODEL_MATRIX[3].xyz; UV = (vec2(float(tl % 8), float(tl / 8)) + vec2(k.x * 0.496 + 0.5, 1.0 - k.y * 0.996 - 0.002)) / vec2(8.0, 5.0);
 	}
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {
 	vec4 c = texture(tex, UV); vec4 n = texture(ntex, UV); float mip = textureQueryLod(tex, UV).x; ALPHA = clamp(c.a * (1.0 + max(mip, 0.0) * 0.22), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42;
-	vec4 v = texture(vtex, UV); vec2 q = n.rg * 2.0 - 1.0; vec2 bq = vec2(qv.x * 1.7, (hh - 0.45) * 1.6); bq /= max(1.0, length(bq) * 1.05); q = mix(q, bq, 0.45); vec3 wn = normalize(vr * q.x + vec3(0.0, q.y + 0.10, 0.0) + vb * sqrt(max(1.0 - dot(q, q), 0.05))); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); float ao = n.b;
+	vec4 v = texture(vtex, UV); vec2 q = n.rg * 2.0 - 1.0; vec2 bq = vec2(qv.x * 1.7, (hh - 0.45) * 1.6); bq /= max(1.0, length(bq) * 1.05); q = mix(q, bq, 0.24); vec3 wn = normalize(vr * q.x + vec3(0.0, q.y + 0.10, 0.0) + vb * sqrt(max(1.0 - dot(q, q), 0.05))); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); float ao = n.b;
 	vec3 sd = -normalize(vec3(sun_mat[0].z, sun_mat[1].z, sun_mat[2].z)); vec3 od = vec3(dot(sd, vr), sd.y, dot(sd, vb)); vec3 q2 = od * od; float self = dot(q2, vec3(od.x > 0.0 ? v.r : v.g, od.y > 0.0 ? v.b : v.b * 0.3, od.z > 0.0 ? v.a : n.a));
-	vec4 tn = tone[md]; vec3 a = leaf_tone(c.rgb, fract(rnd * 3.7), 0.5, tn.w, tn.rgb, 0.6, night); float cn = mix(1.0, smoothstep(0.02, 0.78, hh), can * 0.80);
+	vec4 tn = tone[md]; vec3 a = leaf_tone(c.rgb, fract(rnd * 3.7), 0.5, tn.w, tn.rgb, 0.6, night); a *= mix(vec3(0.66, 0.72, 0.74), vec3(1.26, 1.20, 1.02), fract(rnd * 11.9)); float cn = mix(1.0, smoothstep(0.02, 0.78, hh), can * 0.80);
 	CROWN_LIGHT(a, ao, self, cn, wn, wp, 0.5)
 	HAZE BACKLIGHT *= hz_.w;
 }

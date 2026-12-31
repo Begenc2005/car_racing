@@ -16,7 +16,7 @@ layout(set = 0, binding = 3, std140) uniform U {
 	vec4 rc[6]; vec4 rx[6]; vec4 rz[6]; vec4 rd[6]; vec4 rr[6]; // rivals: centre + half length, axes, displacement this frame, screen rectangle
 } u;
 vec2 vel_at(vec2 uv, float d) { vec4 q = u.reproj * vec4(uv * 2.0 - 1.0, max(d, 1e-6), 1.0); return (uv - (q.xy / max(q.w, 1e-4) * 0.5 + 0.5)) * u.par.x; }
-bool in_car(vec2 uv, float d) { vec4 q = u.car_ndc * vec4(uv * 2.0 - 1.0, max(d, 1e-6), 1.0); vec3 p = q.xyz / q.w; return all(lessThan(abs(p), u.car_ext.xyz)); }
+bool in_car(vec2 uv, float d) { vec4 q = u.car_ndc * vec4(uv * 2.0 - 1.0, max(d, 1e-6), 1.0); vec3 p = q.xyz / q.w; vec3 e = u.car_ext.xyz; return all(lessThan(abs(p), e)) && p.y + e.y > mix(0.04, 0.18, smoothstep(0.76, 0.90, abs(p.z) / e.z)); }   // a road that rises behind the bumper is not the car
 bool in_rect(vec2 p, vec4 r) { return p.x > r.x && p.y > r.y && p.x < r.z && p.y < r.w; }
 bool in_rival(int i, vec2 uv, float d) { vec4 w = u.inv_vp * vec4(uv * 2.0 - 1.0, max(d, 1e-6), 1.0); vec3 r = w.xyz / w.w - u.rc[i].xyz; return abs(dot(r, u.rx[i].xyz)) < 1.10 && abs(dot(r, u.rz[i].xyz)) < u.rc[i].w && r.y > -0.60 && r.y < 1.1; }
 vec2 lim(vec2 v) { float l = length(v); return l > u.par.z ? v * (u.par.z / l) : v; }
@@ -39,7 +39,7 @@ void main() {
 	for (int i = 0; i < n; i++) {
 		float t = (float(i) + j) / float(n) - 0.5; vec2 o = s * t; vec2 q = uv + o; if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) continue;
 		float ds = textureLod(depth_tex, q, 0.0).r; float r = abs(t) * ls;
-		if (near_car && in_car(q, ds)) continue;
+		if (near_car && in_car(q, ds)) { q = uv - o; ds = textureLod(depth_tex, q, 0.0).r; if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0))) || in_car(q, ds)) continue; }   // the car hides this half of the streak: the other half stands in for it
 		float k;
 		if (on_riv) k = in_rival(ri, q, ds) ? step(r, lv * 0.5) : 0.0;
 		else {

@@ -56,7 +56,7 @@ func _init() -> void:
 		if not "cliffmesh" in w: arr("c", 15, "a", false); arr("c", 15, "n", true)
 	if all or "struct" in w: built(); map("lampm.bin", 4096, Image.FORMAT_R8, Image.COMPRESS_S3TC, Image.USED_CHANNELS_R, "lampm.res", false)
 	if all or "htex" in w: arr("h", 14, "a", false); arr("h", 14, "n", true)
-	if all or "house" in w: arr("v", 27, "a", false, true); arr("v", 27, "n", true, true); arr("u", 8, "a", false); arr("u", 8, "n", true)
+	if all or "house" in w: arr("v", 22, "a", false, true); arr("v", 22, "n", true, true); arr("u", 7, "a", false); arr("u", 7, "n", true)
 	if all or "place" in w: place()
 	if "sil" in w: sil()
 	if all or "maps" in w:

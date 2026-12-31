@@ -6,7 +6,7 @@ var mode := "boot"; var ph := {"blur": 0.45, "exp": 1.0, "fov": 46.0}; var last_
 const SPOTS := [["marina", 0.115, 0.0, 0.35, "golden", false], ["marina", 0.30, 0.0, -0.3, "dusk", true], ["skybridge", 0.42, 0.0, 0.3, "golden", false], ["downtown", 0.35, 0.0, 0.3, "night", true]]
 const SHOTS := [[Vector3(-3.2, 0.75, -5.4), Vector3(-1.6, 0.62, -5.9), Vector3(-1.1, 0.62, 0.0), 34.0, 9.0], [Vector3(4.6, 1.1, 5.2), Vector3(3.4, 0.8, 6.2), Vector3(-1.0, 0.62, 0.0), 32.0, 9.0], [Vector3(-3.0, 0.42, -2.9), Vector3(-3.3, 0.46, -1.6), Vector3(-1.0, 0.48, 0.2), 30.0, 8.0], [Vector3(-7.5, 2.7, 8.5), Vector3(-6.0, 3.6, 9.5), Vector3(-1.5, 1.8, -6.0), 46.0, 10.0]]
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 20; ui = UIRoot.new(); add_child(ui); ui.setup(self); ui.open("loading", ["res://assets/ui/poster0.jpg"]); await get_tree().process_frame; await get_tree().process_frame
+	add_to_group("main"); process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 20; ui = UIRoot.new(); add_child(ui); ui.setup(self); ui.open("loading", ["res://assets/ui/poster0.jpg"]); await get_tree().process_frame; await get_tree().process_frame
 	region = OS.get_environment("MR_REGION") if OS.get_environment("MR_REGION") != "" else String(Game.d.get("region", "city")); await _load_region(0.96)
 	cam = ChaseCam.new(); cam.cull_mask &= ~16; add_child(cam); cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.attributes = attrs; cam.current = true; comp = Compositor.new(); mb = MotionBlur.new(); comp.compositor_effects = [mb]; cam.compositor = comp; rain = Rain.new(); rain.cam = cam; rain.emitting = false; add_child(rain); mirror = RoadMirror.new(); mirror.main = self; add_child(mirror)
 	show_room = Showroom.new(); add_child(show_room); show_room.visible = false; amb = Ambience.new(); add_child(amb); amb.setup(world); amb.flash.connect(func(a): bolt = a; bolt_t = 0.0)
@@ -56,7 +56,7 @@ func _menu_scene() -> void:
 	mode = "menu"; if stage: stage.queue_free(); stage = null
 	if show_room.ready_: mcar = null; cam.v = null; cam.special = ""; rain.emitting = false; show_room.show_car(Game.d.car, Game.car_opts(Game.d.car)); show_room.view("main", true); _studio(true); return
 	_studio(false)
-	stage = Node3D.new(); add_child(stage); stage.process_mode = Node.PROCESS_MODE_PAUSABLE; spot = randi() % SPOTS.size() if OS.get_environment("SPOT") == "" else int(OS.get_environment("SPOT")); var s: Array = SPOTS[spot]; var t := Track.make(s[0]); var f: float = t.n * s[1]; var x := t.xf(f, s[2], 0.0); x.basis = x.basis.rotated(Vector3.UP, s[3]); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; world.set_time(s[4], s[5]); base_exp = world.env.exp0; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); _settle(); world.follow = mcar; world._pp = Vector3(1e9, 0, 0); world.traffic.focus = mcar; world.traffic.racers = []; var ed := {}; for j in t.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
+	stage = Node3D.new(); add_child(stage); stage.process_mode = Node.PROCESS_MODE_PAUSABLE; spot = randi() % SPOTS.size() if OS.get_environment("SPOT") == "" else int(OS.get_environment("SPOT")); var s: Array = SPOTS[spot]; var t := Track.make(s[0]); var f: float = t.n * s[1]; var x := t.xf(f, s[2], 0.0); x.basis = x.basis.rotated(Vector3.UP, s[3]); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; world.set_time(s[4], s[5]); base_exp = world.env.exp0; mcar.set_lights(1.0, 0.15, false, 0); _menu_lamp(); _settle(); world.follow = mcar; world._pp = Vector3(1e9, 0, 0); world.traffic.focus = mcar; world.traffic.racers = []; var ed := {}; for j in t.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
 	world.shadow_region(Rect2(x.origin.x - 260.0, x.origin.z - 260.0, 520.0, 520.0))
 	world.life.start(null); world.traffic.close_lanes([mcar.global_position]); world.traffic.set_route(ed); world.traffic.near = 60.0; world.traffic.populate(10); world.traffic.reset(); rain.emitting = s[5]; rain.visible = s[5]; shot = 0; shot_t = 0.0; cam.v = null
 ## stand the car on the real road surface: height and tilt from what is under its four tyres
@@ -77,7 +77,7 @@ func _menu_lamp() -> void:
 func menu_car() -> void:
 	if show_room.ready_ and mode == "menu": show_room.show_car(Game.d.car, Game.car_opts(Game.d.car)); return
 	if stage == null: return
-	var x := mcar.global_transform; mcar.queue_free(); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; mcar.set_lights(true, 0.15, false, 0); _menu_lamp(); world.follow = mcar; world.traffic.focus = mcar
+	var x := mcar.global_transform; mcar.queue_free(); mcar = CarVisual.new(); mcar.setup(Game.d.car, Game.car_opts(Game.d.car)); stage.add_child(mcar); mcar.global_transform = x; mcar.set_lights(1.0, 0.15, false, 0); _menu_lamp(); world.follow = mcar; world.traffic.focus = mcar
 func quit() -> void: await ui.fade.to(1.0, 0.3); get_tree().quit()
 # ------------------------------------------------------------------ race
 func _clear_race() -> void:
@@ -90,12 +90,13 @@ func start_race(e: Dictionary) -> void:
 	if busy: return
 	busy = true; last_e = e; fin = false; await ui.fade.to(1.0, 0.22); get_tree().paused = false; if race: _clear_race()
 	if stage: stage.queue_free(); stage = null; mcar = null
-	_studio(false); mode = "load"; var tid := String(e.track).trim_suffix("_r"); var free: bool = e.mode == "free"; ui.close(); ui.open("loading", [Game.pic(tid, e.time) if not free else "res://assets/ui/%s.jpg" % ("poster1" if String(e.get("region", region)) == "land" else "poster0"), Loc.t("t_" + tid) if not free else Loc.t("r_land" if String(e.get("region", region)) == "land" else "r_city"), "%s   ·   %s   ·   %s" % [Loc.t("m_" + e.mode) if not free else Loc.t("free"), Loc.t(e.time), Loc.t(Game.sky(e))]], false); ui.fade.to(0.0, 0.25); var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.35).timeout; if ui.bar: ui.bar.v = 0.5
+	_studio(false); mode = "load"; var tid := String(e.track).trim_suffix("_r"); var free: bool = e.mode == "free"; ui.close(); ui.open("loading", [Game.pic(tid, e.time) if not free else "res://assets/ui/%s.jpg" % ("poster1" if String(e.get("region", region)) == "land" else "poster0"), Loc.t("t_" + tid) if not free else Loc.t("r_land" if String(e.get("region", region)) == "land" else "r_city"), "%s   ·   %s   ·   %s" % [Loc.t("m_" + e.mode) if not free else Loc.t("free"), Loc.t(Game.hour(e)), Loc.t(Game.sky(e))]], false); ui.fade.to(0.0, 0.25); var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.35).timeout; if ui.bar: ui.bar.v = 0.5
 	await get_tree().process_frame; await to_region(String(e.get("region", region_of(String(e.track)))))
 	var c := e.duplicate(); c.car = Game.car_opts(Game.d.car); c.arcade = bool(Game.s.arcade); c.cinematic = bool(Game.s.kocam); c.intro = 5.2
 	race = Race.new(); race.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(race); hud = Hud.new(); ui.hudbox.add_child(hud); race.setup(world, c, cam); base_exp = world.env.exp0; hud.setup(race); hud.modulate.a = 1.0 if free else 0.0; pin = PlayerInput.new(); pin.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(pin); pin.setup(race, cam); paud = CarAudio.new(); paud.setup(race.player, true); paud.pop.connect(race.fxs[race.racers.find(race.player)].pop_now); paud.wet = world.env.lvl
 	for r in race.racers: if r != race.player: var ra := CarAudio.new(); ra.setup(r, false); ra.wet = paud.wet
-	race.event.connect(_rev); race.finished.connect(_finished); rain.emitting = e.get("wet", false); rain.visible = rain.emitting; mb.reset = true; mb.car_ext = Vector3(race.player.vis.meta.size[0] * 0.5 + 0.15, race.player.vis.meta.size[2] * 0.5 + 0.05, race.player.vis.meta.size[1] * 0.5 + 0.2); mb.car_ctr = Vector3(0, race.player.vis.meta.size[2] * 0.5 + 0.09, 0); if ui.bar: ui.bar.v = 1.0
+	race.event.connect(_rev); race.finished.connect(_finished); rain.emitting = e.get("wet", false); rain.amount = 1.0; rain.visible = rain.emitting; if e.get("wx", false) or e.get("flow", false): climate = Climate.new(); race.add_child(climate); climate.setup(self, e)
+	mb.reset = true; mb.car_ext = Vector3(race.player.vis.meta.size[0] * 0.5 + 0.15, race.player.vis.meta.size[2] * 0.5 + 0.05, race.player.vis.meta.size[1] * 0.5 + 0.2); mb.car_ctr = Vector3(0, race.player.vis.meta.size[2] * 0.5 + 0.09, 0); if ui.bar: ui.bar.v = 1.0
 	var lo := Vector2(1e9, 1e9); var hi := -lo
 	for q in race.track.c: lo = lo.min(Vector2(q.x, q.z)); hi = hi.max(Vector2(q.x, q.z))
 	if free: lo = Vector2(-820, -820); hi = Vector2(820, 820)
@@ -112,8 +113,25 @@ func _finished(r: Dictionary) -> void:
 	if e.has("id") and st > old: Game.d.stars[e.id] = st
 	Game.d.xp = int(Game.d.get("xp", 0)) + 300 + 350 * int(st) + mini(int(r.score) / 12, 1200); Game.d.money = int(Game.d.money) + pay; if float(r.best) > 0.0: var b := float(Game.d.best.get(e.track, 0.0)); if b == 0.0 or r.best < b: Game.d.best[e.track] = r.best
 	Game.save(); Snd.ui("go", -4.0, 0.8); var me := race; var tw := hud.create_tween(); tw.tween_property(hud, "modulate:a", 0.0, 0.6); await get_tree().create_timer(2.6, true, false, true).timeout
-	if race == me and me != null: ui.open("results", [r, {"stars": st, "money": pay}], false)
+	if race == me and me != null: race.rec.on = false; ui.open("results", [r, {"stars": st, "money": pay}], false)
 func _qgrade(e: Dictionary, r: Dictionary) -> int: return Game.grade(e, r)
+## ------------------------------------------------------------------ replay
+var rp: Replay; var res_args := []
+var climate: Climate
+func track_box() -> Rect2:
+	var a := Vector2(1e9, 1e9); var b := -a
+	for q in race.track.c: a = a.min(Vector2(q.x, q.z)); b = b.max(Vector2(q.x, q.z))
+	if race.cfg.mode == "free": a = Vector2(-820, -820); b = Vector2(820, 820)
+	return Rect2(a - Vector2(45, 45), b - a + Vector2(90, 90))
+func cut_camera() -> void: mb.reset = true
+func replay() -> void:
+	if race == null or race.rec.F.size() < 60 or rp: return
+	res_args = ui.args; await ui.fade.to(1.0, 0.2); race.rec.play_start(); race.td_t = 0.0; race.slow_t = 0.0; Engine.time_scale = 1.0; hud.visible = false; rp = Replay.new(); race.add_child(rp); rp.setup(race, cam); ui.open("replay", [], false); _mute(false)
+	ui.fade.to(0.0, 0.3)
+func replay_end() -> void:
+	if rp == null: return
+	await ui.fade.to(1.0, 0.2); rp.stop(); rp.queue_free(); rp = null; race.rec.hold = true; race.rec.cur = race.rec.F.size() - 2.0; cam.start_special("finish")
+	ui.open("results", res_args, false); ui.fade.to(0.0, 0.3)
 func next() -> void: to_menu(); last_menu = "career" if last_e.has("id") else "quick"
 func pause() -> void:
 	if mode != "race" or busy or fin or get_tree().paused: return
@@ -150,13 +168,14 @@ func _frame(dt: float) -> void:
 	if mode == "race" and not get_tree().paused:
 		_dynres(rd); _perf(rd); bolt_t += rd; var lit := 0.0
 		if bolt_t < 1.2: lit = bolt * (exp(-bolt_t * 16.0) + 0.8 * exp(-absf(bolt_t - 0.13) * 26.0) + 0.45 * exp(-absf(bolt_t - 0.31) * 14.0))   # lightning: two or three quick strokes light up the whole street
-		world.env.env.tonemap_exposure = base_exp * world.eye * (1.0 + 2.6 * lit); world.env.env.background_energy_multiplier = 1.0 + 3.5 * lit
+		world.env.env.tonemap_exposure = base_exp * world.eye * (climate.ek if is_instance_valid(climate) else 1.0) * (1.0 + 2.6 * lit); world.env.env.background_energy_multiplier = 1.0 + 3.5 * lit
 	if race and race.player:
-		cam.h_offset = 0.0; var p := race.player; mb.car = p.vis; mb.car_xf = p.get_global_transform_interpolated(); mb.strength = float(Game.s.mb_amt) * (0.4 if cam.special != "" else (0.95 if race.player.nitro_on > 0 else 0.72)) if not get_tree().paused else 0.0; mb.fps_scale = clampf((1.0 / 60.0) / maxf(rd, 0.001), 0.02, 1.2); _mb_rivals()
+		cam.h_offset = 0.0; var p := race.player; mb.car = p.vis; mb.car_xf = p.shown(); mb.strength = float(Game.s.mb_amt) * (0.34 if cam.special != "" else (0.74 if race.player.nitro_on > 0 else 0.50)) if not get_tree().paused else 0.0; mb.fps_scale = clampf((1.0 / 60.0) / maxf(rd, 0.001), 0.02, 1.2); _mb_rivals()
 		if get_tree().paused:
 			if ui.name_ == "photo": cam.fov = ph.fov; cam.near = 0.05; world.env.env.tonemap_exposure = base_exp * ph.exp * world.eye; _dof(cam.global_position.distance_to(p.global_position), 1.5, ph.blur * 0.2, 5.0) if ph.blur > 0.01 else _nodof()
 			return
-		if cam.special in ["finish", "takedown", "wreck", "orbit"] or race.state == Race.S.INTRO: _dof(cam.global_position.distance_to((cam.sp_target if cam.special == "takedown" and is_instance_valid(cam.sp_target) else p).global_position), 3.0, 0.05, 14.0) if dof else _nodof()
+		if rp: _dof(cam.global_position.distance_to(rp.look), 5.0 if cam.fov > 30.0 else 9.0, 0.03 if cam.fov > 30.0 else 0.05, 24.0) if dof and Replay.CAMS[rp.ci] in ["tv", "drone", "heli"] else _nodof()
+		elif cam.special in ["finish", "takedown", "wreck", "orbit"] or race.state == Race.S.INTRO: _dof(cam.global_position.distance_to((cam.sp_target if cam.special == "takedown" and is_instance_valid(cam.sp_target) else p).global_position), 3.0, 0.05, 14.0) if dof else _nodof()
 		elif dof: attrs.dof_blur_far_enabled = true; attrs.dof_blur_far_distance = 110.0; attrs.dof_blur_far_transition = 420.0; attrs.dof_blur_amount = 0.035
 		else: _nodof()
 		utick += 1
@@ -170,7 +189,7 @@ func _mb_rivals() -> void:
 	var L := []; var c := cam.global_position
 	for r in race.racers:
 		if r == race.player: continue
-		var x: Transform3D = r.get_global_transform_interpolated(); var d := x.origin.distance_squared_to(c); var pv: Vector3 = _rp.get(r, x.origin); _rp[r] = x.origin
+		var x: Transform3D = r.shown(); var d := x.origin.distance_squared_to(c); var pv: Vector3 = _rp.get(r, x.origin); _rp[r] = x.origin
 		if d < 6400.0: var m := x.origin + x.basis.y * 0.65; var q := x.origin - pv; L.append([d, Vector4(m.x, m.y, m.z, r.vis.meta.size[1] * 0.5 + 0.15), Vector4(x.basis.x.x, x.basis.x.y, x.basis.x.z, 0), Vector4(x.basis.z.x, x.basis.z.y, x.basis.z.z, 0), Vector4(q.x, q.y, q.z, 0)])
 	L.sort_custom(func(a, b): return a[0] < b[0]); var o := []
 	for i in mini(L.size(), 6): o.append(L[i].slice(1))

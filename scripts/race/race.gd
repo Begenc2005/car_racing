@@ -10,6 +10,7 @@ var t_state := 0.0; var t_race := 0.0; var laps := 2; var score := 0.0; var knoc
 ## showroom colours, spread so that no two rivals look alike
 const RIVALS := [Color(0.38, 0.010, 0.012), Color(0.055, 0.058, 0.064), Color(0.70, 0.70, 0.68), Color(0.66, 0.15, 0.010), Color(0.010, 0.030, 0.15), Color(0.42, 0.43, 0.45), Color(0.008, 0.095, 0.045), Color(0.74, 0.44, 0.012), Color(0.009, 0.010, 0.012), Color(0.15, 0.006, 0.020), Color(0.005, 0.12, 0.15), Color(0.27, 0.14, 0.05), Color(0.24, 0.38, 0.020)]
 const AI_NAMES := ["K. Arslan", "M. Volkov", "A. Nury", "J. Hale", "S. Okada", "L. Ferri", "D. Baýram", "E. Lindt", "R. Castro", "T. Demir", "N. Orlova", "B. Kaya"]
+var rec: Recorder; var ghost: Ghost
 func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	world = w; cfg = c; cam = camera; skids = Skids.new(); add_child(skids); feat = Node3D.new(); add_child(feat)
 	var free: bool = c.mode == "free"; track = Track.make(c.get("track", "marina")); laps = int(c.get("laps", 2)); time_limit = float(c.get("limit", 0.0))
@@ -29,11 +30,14 @@ func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	if not free: for j in track.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
 	world.traffic.close_lanes(track.raw.ramps.map(func(r): return track.at(float(r[0]), float(r[1]))) if not free and c.mode != "drift" else []); world.traffic.set_route(ed); world.traffic.near = 60.0 if free else 120.0; world.traffic.populate(int(c.get("traffic", 14))); world.traffic.reset()
 	world.life.start(track if not free else null)
-	cam.v = player; cam.snap(); state = S.RUN if free else S.INTRO; t_state = 0.0
+	cam.v = player; cam.others = racers; cam.snap(); state = S.RUN if free else S.INTRO; t_state = 0.0
+	rec = Recorder.new(); add_child(rec); rec.setup(self)
+	if not free and int(Game.s.get("ghost", 1)) == 1 and c.mode in ["race", "time"] and (c.mode == "time" or no == 0): ghost = Ghost.new(); add_child(ghost); ghost.setup(self); rec.rewound.connect(func(_l): ghost.rewind(float(info[player].lap_t)))
 	if free: player.enabled = true; event.emit("go", {})
 func _car(o: Dictionary, pl: bool) -> Vehicle:
 	var v := Vehicle.new(); add_child(v); v.setup(o.id, o); v.ai = not pl; v.arcade = true if not pl else cfg.get("arcade", true); v.feel = int(Game.s.arcade) if pl else 2; racers.append(v); info[v] = {"f": 0.0, "lap": 0, "prog": 0.0, "best": 0.0, "lap_t": 0.0, "last": 0.0, "done": false, "time": 0.0, "out": false, "off": 0.0, "slot": 0, "name": "", "id": o.id, "player": pl}
 	var q := clampi(int(Game.g("detail")), 0, 3); v.vis.set_lod(([1.5, 1.7, 2.0, 3.0] if pl else [0.55, 0.7, 1.0, 2.0])[q])
+	v.dmg_on = int(Game.s.get("mdmg", 1)) > 0 and cfg.mode != "drift"; v.dmg_k = 1.0 if int(Game.s.get("mdmg", 1)) > 1 else 0.42; if pl: v.broke.connect(func(k): event.emit("broke", {"k": k}))
 	var f := CarFX.new(); add_child(f); f.setup(v, skids, pl, racers.size()); fxs.append(f); v.hit.connect(_on_hit.bind(v)); v.wrecked.connect(_on_wreck.bind(v))
 	if pl: v.landed.connect(_on_land); v.nitro_level.connect(func(l): event.emit("nitro", {"level": l}))
 	return v
@@ -75,7 +79,7 @@ func start_now() -> void:
 	if state == S.INTRO: state = S.COUNT; t_state = 0.0; countdown = 4; cam.end_special(); event.emit("count_start", {})
 func _physics_process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _phys(dt_); Prof.add("race.p", t0_)
 func _phys(dt: float) -> void:
-	if state == S.IDLE or player == null: return
+	if state == S.IDLE or player == null or rec and rec.mode != Recorder.OFF: return
 	t_state += dt; _later(dt); var P := player.global_position; near_cd = maxf(near_cd - dt, 0.0)
 	match state:
 		S.INTRO:
@@ -94,7 +98,9 @@ func _phys(dt: float) -> void:
 	for r in racers:
 		if not r.visible: continue
 		var i: Dictionary = info[r]; var f := track.locate(r.global_position, i.f); var df := f - float(i.f)
-		if df < -track.n * 0.5: i.lap += 1; if state == S.RUN and i.lap >= 1: _lap(r)
+		if df < -track.n * 0.5:
+			i.lap += 1
+			if state == S.RUN and i.lap >= 1 and i.lap > int(i.get("top", 0)): i.top = i.lap; _lap(r)      # a lap counts once, however often somebody turns round on the line
 		elif df > track.n * 0.5: i.lap -= 1
 		i.f = f; i.prog = i.lap * track.n + f
 		if state == S.RUN and not i.done: i.lap_t += dt
@@ -160,7 +166,7 @@ func _seen(p: Vector3) -> bool:
 	var c := get_viewport().get_camera_3d(); if c == null: return false
 	var d := p - c.global_position; var l := d.length(); return l < 6.0 or (l < 240.0 and -c.global_transform.basis.z.dot(d / l) > 0.42)
 func respawn(r: Vehicle) -> void:
-	Prof.mark("respawn"); r.vis.repair(); if r == player: event.emit("respawn", {})
+	Prof.mark("respawn"); r.vis.repair(); r.fix(); r.winch_off(); if r == player: event.emit("respawn", {})
 	var i: Dictionary = info[r]; var f: float = i.f; var lat := 0.0
 	for k in 8:
 		var ok := true; var p := track.at(f, lat)
@@ -175,7 +181,7 @@ func respawn_free(r: Vehicle) -> void:
 		if int(world.traffic.lanes[li].t) != 0: continue
 		var a := world.traffic.L[li]
 		for j in range(0, a.size() - 1, 2): var q := a[j].distance_squared_to(p); if q < b: b = q; bx = Transform3D(Basis.looking_at((a[j + 1] - a[j]).normalized(), Vector3.UP), a[j] + Vector3.UP * 0.08)
-	r.vis.repair(); r.place(bx); cam.end_special(); event.emit("respawn", {})
+	r.vis.repair(); r.fix(); r.winch_off(); r.place(bx); cam.end_special(); event.emit("respawn", {})
 func _free(dt: float) -> void:
 	_knockables(); _score(dt); var u := player.global_transform.basis.y.y
 	info[player].off = info[player].off + dt if (u < 0.2 and player.linear_velocity.length() < 3.0) or player.global_position.y < -4.0 else 0.0
@@ -227,8 +233,8 @@ func _on_hit(s: float, p: Vector3, o: Node, v: Vehicle) -> void:
 		return
 	if o is Vehicle:
 		var w: Vehicle = o
-		if pl and w.wreck_t <= 0.0 and w.ghost_t <= 0.0 and (s > 7.5 or (v.nitro_on > 0 and s > 2.6) or v.nitro_on == 3) and v.linear_velocity.length() > w.linear_velocity.length() - 3.0:
-			var sd := (w.global_position - v.global_position).normalized(); w.wreck((sd * 6.0 + v.linear_velocity * 0.12) * w.mass); knock += 1; v.nitro = minf(v.nitro + 0.25, 1.0); _add("knock", 1000.0); event.emit("knockout", {"name": info[w].name}); if cfg.get("cinematic", true): slowmo(0.9, w)
+		if pl and w.wreck_t <= 0.0 and w.ghost_t <= 0.0 and (s > 9.0 or (v.nitro_on > 0 and s > 5.0) or (v.nitro_on == 3 and s > 2.0)) and v.linear_velocity.length() > w.linear_velocity.length() - 3.0:
+			var sd := (w.global_position - v.global_position).normalized(); sd.y = 0.0; w.wreck((sd * 4.2 + v.linear_velocity * 0.10 * Vector3(1, 0, 1)) * w.mass); knock += 1; v.nitro = minf(v.nitro + 0.25, 1.0); _add("knock", 1000.0); event.emit("knockout", {"name": info[w].name}); if cfg.get("cinematic", true): slowmo(0.9, w)
 		return
 	if s > (19.0 if pl else 21.0): v.wreck()
 	elif s > 3.0: v.linear_velocity *= 0.97
@@ -262,7 +268,7 @@ func _frame(dt: float) -> void:
 		td_t -= rd; if td_t <= 0.0 and cam.special == "takedown": cam.end_special()
 	slow_t = maxf(slow_t - rd, 0.0); var tg := 0.28 if td_t > 0.0 else (0.45 if slow_t > 0.0 else 1.0)
 	if not get_tree().paused: Engine.time_scale = move_toward(Engine.time_scale, tg, rd * 5.0)
-	if state == S.INTRO and cam: _intro_cam()
+	if state == S.INTRO and cam and rec.mode == Recorder.OFF: _intro_cam()
 func _intro_cam() -> void:
 	cam.special = "intro"; var u := t_state / float(cfg.get("intro", 5.0)); var x := player.global_transform
 	if u < 0.55: var f := lerpf(70.0, 30.0, u / 0.55) / track.step * 3.0; var p := track.at(f, 0.0) + Vector3.UP * lerpf(16.0, 6.0, u / 0.55); cam.global_position = p; cam.look_at(track.at(0.0) + Vector3.UP * 2.0, Vector3.UP); cam.fov = 55.0

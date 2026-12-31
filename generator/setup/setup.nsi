@@ -1,6 +1,6 @@
 ; Meridian Rush : one Setup.exe with everything inside, or a small one plus a few big data files beside it
 Unicode true
-!define VER "5.0.0"
+!define VER "5.1.0"
 !ifndef OUT
   !define OUT "..\out\MeridianRush-Setup.exe"
 !endif

@@ -48,5 +48,5 @@ func _process(dt: float) -> void:
 	mc.global_transform = Transform3D(Basis(_r(t.basis.x), -_r(t.basis.y), _r(t.basis.z)), t.origin - n * 2.0 * h)
 	RenderingServer.global_shader_parameter_set("mir_p", Vector4(n.x, n.y, n.z, d)); RenderingServer.global_shader_parameter_set("mir_h", h)
 	var pc: Node3D = main.race.player if main.race and is_instance_valid(main.race.player) else (main.mcar if is_instance_valid(main.mcar) else null)
-	if pc and pc.is_inside_tree(): var x := pc.get_global_transform_interpolated(); var f := Vector2(x.basis.z.x, x.basis.z.z).normalized(); RenderingServer.global_shader_parameter_set("mir_c", Vector4(x.origin.x, x.origin.z, f.x, f.y))
+	if pc and pc.is_inside_tree(): var x: Transform3D = pc.shown() if pc is Vehicle else pc.get_global_transform_interpolated(); var f := Vector2(x.basis.z.x, x.basis.z.z).normalized(); RenderingServer.global_shader_parameter_set("mir_c", Vector4(x.origin.x, x.origin.z, f.x, f.y))
 func _r(v: Vector3) -> Vector3: return v - n * 2.0 * n.dot(v)

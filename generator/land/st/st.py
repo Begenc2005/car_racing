@@ -31,7 +31,7 @@ for i,v in enumerate(V):
     HS.append((v['w'],v['d'],q.top,v.get('ovh',.65)))
 # real houses (scans and hand made models with photographed walls): near model, closed hull with its own photograph for the distance
 import cv2 as _cv
-_H='/home/claude/build/house2/out/'; HNEW=['tudor','red','farm','barn','shed','half','cabin','church']; _sz=json.load(open(_H+'size.json'))
+_H='/home/claude/build/house2/out/'; HNEW=['tudor','red','farm','barn','shed','half','cabin']; _sz=json.load(open(_H+'size.json'))
 def plinth(h):      # the stone base follows the outline of the walls down into the slope
     z=np.load(_H+h+'_0.npz'); t=z['p'][z['i']]; y0,y1=(1.5,2.4) if h=='half' else (.05,.9); q=t[(t[...,1].min(1)<y1)&(t[...,1].max(1)>y0)&(np.ptp(t[...,1],axis=1)>.12)]; R=.08; n=int(44/R); m=np.zeros((n,n),np.uint8)
     for a in q:
@@ -58,7 +58,7 @@ HO=[]; tree=lambda:cKDTree(np.array([(q[1],q[3]) for q in HO])) if HO else None
 def site(e,s,sd,k,off,turn=0.):
     q=E[e]; p=q.at([s])[0]; t=q.tan(np.array([s]))[0]; r=left(t[None])[0]*sd; w,d,top,ov=HS[k]; c=p+r*(q.hw+off+d/2); a=math.atan2(-r[0],-r[1])+turn   # +z of the house looks back at the road
     M=rotY(a); cs=[M@np.array([x,0,z]) for x in(-w/2-.4,w/2+.4) for z in(-d/2-.4,d/2+.4)]; cs=np.array([[c[0]+v[0],c[1]+v[2]] for v in cs]); hh=H(cs[:,0],cs[:,1]); 
-    if hh.max()-hh.min()>(3.3 if k<10 else 5.6 if k==17 else 4.6) or hh.min()<3.2: return False
+    if hh.max()-hh.min()>(3.3 if k<10 else 4.6) or hh.min()<3.2: return False
     if np.interp(s,q.d,q.st.astype(float))>0: return False
     lk=np.hypot((c[0]+980)/800,(c[1]+130)/440)<1.2
     if lk and hh.min()<28.8: return False
@@ -77,14 +77,7 @@ def hamlet(e,a,b,step,kinds,off=(4.5,10.),sides=(-1,1),p=.9):
         s+=step*rng.uniform(.85,1.2)
     print('hamlet',e,m)
 mix=[10,11,16,11,0,6,15,10,14,1]; al=[0,2,6,9,16,14,10]; cs=[11,10,3,16,5,11,7]
-def church(tries):      # one church to a village, on the flattest plot near its middle
-    for e,a,b in tries:
-        for off in(7.,11.,16.,22.):
-            for s in np.linspace(a,b,14):
-                for sd in(-1,1):
-                    if site(e,s*E[e].L,sd,17,off): print('church',e,round(float(s),3),off); return
-    print('no room for a church',tries)
-church([('l3',.66,.95),('r1',.05,.2)]); church([('l2',.82,.97),('w1',.02,.1)]); church([('h1',.74,.95),('h2a',.05,.16),('r2',.9,.97)]); church([('h1',.04,.21),('w3',.85,.98),('h1',.01,.3)]); church([('w1',.89,.98),('w2',.02,.12)]); church([('v3',.04,.19),('v2',.80,.96),('v3',.01,.4),('g2',.8,.99)]); church([('n1',.89,.97),('s1',.006,.034),('t1',.01,.12),('s1',.004,.10),('n1',.8,.98)])
+# (villages keep to ordinary houses)
 hamlet('l3',.62,.97,19,mix); hamlet('r1',.03,.22,20,mix); hamlet('l4',.02,.16,20,mix); hamlet('w2',.90,.985,20,mix)       # Lakeham
 hamlet('l2',.80,.98,20,al); hamlet('w1',.02,.10,21,al); hamlet('t1',.94,.985,20,al)                                  # Alderwick
 hamlet('h1',.72,.96,21,cs,(6.,13.)); hamlet('h2a',.04,.16,21,cs,(6.,13.)); hamlet('r2',.90,.975,19,cs)                 # Amber Bay

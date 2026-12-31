@@ -16,7 +16,7 @@ func _ready():
 	var cols := [Color(0.62,0.02,0.015), Color(0.9,0.42,0.0), Color(0.02,0.09,0.32), Color(0.5,0.5,0.52), Color(0.02,0.16,0.07), Color(0.75,0.75,0.74), Color(0.01,0.01,0.012), Color(0.3,0.02,0.35)]
 	var i := 0
 	for id in ids:
-		var v := CarVisual.new(); add_child(v); v.setup(id, {"paint": cols[i % 8], "finish": 0}); v.position = Vector3((i % 4) * 3.4, 0, (i / 4) * 7.0); cars.append(v); v.set_lights(false, 0.0, false, 0); i += 1
+		var v := CarVisual.new(); add_child(v); v.setup(id, {"paint": cols[i % 8], "finish": 0}); v.position = Vector3((i % 4) * 3.4, 0, (i / 4) * 7.0); cars.append(v); v.set_lights(0.0, 0.0, false); i += 1
 	await _shots(ids.size())
 	OS.kill(OS.get_process_id())
 func _shots(n):

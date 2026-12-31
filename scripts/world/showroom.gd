@@ -59,7 +59,7 @@ func repaint(o: Dictionary) -> void: opts = o; if car: car.set_paint(o.paint, in
 func _swap() -> void:
 	if car: car.queue_free()
 	car = CarVisual.new(); car.setup(id, opts); add_child(car); if Game.hidden(id): car.veil()
-	car.animate(0.0, -0.30, [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]); car.set_lights(true, 0.0, false, 0); veil = Game.hidden(id); tgt = 1.0; busy = false; Snd.ui("whoosh", -10.0, 0.8)
+	car.animate(0.0, -0.30, [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]); car.set_lights(1.0, 0.0, false); veil = Game.hidden(id); tgt = 1.0; busy = false; Snd.ui("whoosh", -10.0, 0.8)
 func _process(dt: float) -> void:
 	if not visible or not ready_: return
 	t += dt; lvl = move_toward(lvl, tgt, dt * (6.0 if tgt < lvl else 2.6)); if busy and lvl <= 0.01: _swap()

@@ -130,7 +130,7 @@ func setup(cid: String, opts := {}) -> CarVisual:
 		var rp: Array = meta.rplate; var a := []; a.resize(Mesh.ARRAY_MAX); var hw: float = rp[2] * 0.5; var hh: float = rp[2] * 0.12; a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-hw, rp[0] - hh, rp[1]), Vector3(hw, rp[0] - hh, rp[1]), Vector3(hw, rp[0] + hh, rp[1]), Vector3(-hw, rp[0] + hh, rp[1])]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK]); _plates(a)
 	set_paint(opts.get("paint", Color(0.55, 0.02, 0.02)), opts.get("finish", 0))
 	set_rims(opts.get("rims", Color(0.62, 0.63, 0.65)))
-	set_lights(false, 0.0, false, 0)
+	set_lights(0.0, 0.0, false)
 	_make_shadow()
 	for n in find_children("*", "VisualInstance3D", true, false): n.layers = 2
 	return self
@@ -305,11 +305,11 @@ func set_rims(c: Color) -> void:
 	for m in rim_mats: m.set_shader_parameter("col", c)
 	if blur_mat: blur_mat.set_shader_parameter("col", c)
 
-func set_lights(head: bool, brake: float, reverse: bool, signal_dir: int, running := true) -> void:
-	for m in lamp.get("head", []): m.set_shader_parameter("em_e", 5.0 if head else (1.6 if running else 0.0))
-	for m in lamp.get("tail", []): m.set_shader_parameter("em_e", lerpf((2.0 if head else 0.34) if (head or running) else 0.0, 8.5, brake))
+func set_lights(head: float, brake: float, reverse: bool, sig := 0.0, running := true, hi := 0.0) -> void:
+	for m in lamp.get("head", []): m.set_shader_parameter("em_e", lerpf(1.6 if running else 0.0, 5.0 + 4.0 * hi, head))
+	for m in lamp.get("tail", []): m.set_shader_parameter("em_e", lerpf(lerpf(1.0 if running else 0.0, 2.2, head), 8.5, brake))
 	for m in lamp.get("reverse", []): m.set_shader_parameter("em_e", 4.0 if reverse else 0.0)
-	for m in lamp.get("signal", []): m.set_shader_parameter("em_e", 5.0 if signal_dir != 0 else 0.0)
+	for m in lamp.get("signal", []): m.set_shader_parameter("em_e", 6.0 * sig)
 
 ## coarser automatic detail for cars that are not the hero of the picture
 func set_lod(b: float) -> void: for m in find_children("*", "MeshInstance3D", true, false): m.lod_bias = b
@@ -373,7 +373,7 @@ func _make_shadow() -> void:
 	var tex_path := "res://assets/cars/shadow/%s.png" % id
 	if not ResourceLoader.exists(tex_path): return
 	shadow_blob = MeshInstance3D.new()
-	var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.8); shadow_blob.mesh = pm
+	var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.8); pm.subdivide_depth = 9; shadow_blob.mesh = pm
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/cshadow.gdshader"); m.set_shader_parameter("occ", load(tex_path)); m.set_shader_parameter("box", Vector3(meta.size[0] * 0.47, meta.size[2], meta.size[1] * 0.49)); m.render_priority = -1
 	shadow_blob.material_override = m; shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shadow_blob.extra_cull_margin = 0.5
 	add_child(shadow_blob)

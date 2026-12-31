@@ -129,7 +129,8 @@ func _rival(dt: float) -> void:
 		elif lr <= a and i > 0: var b := log(rl[i - 1][1]); w = clampf((lr - b) / (a - b), 0.0, 1.0)
 		elif lr > a and i < n - 1: var b := log(rl[i + 1][1]); w = clampf((b - lr) / (b - a), 0.0, 1.0)
 		var p: AudioStreamPlayer3D = e[0]; var g: float = pow(w, 0.7) * vol * e[4] * 1.15
-		if g < 0.004: if p.playing: p.stop()
+		if g < 0.004:
+			if p.playing: p.stop()
 		else:
 			if not p.playing: p.play(fposmod(ph, e[2]) / e[2] * e[3])
 			p.volume_db = linear_to_db(g) + pr[0]; p.pitch_scale = clampf(rp / e[1], 0.3, 2.5)

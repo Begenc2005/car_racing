@@ -41,7 +41,7 @@ developer.nvidia.com/orca/amazon-lumberyard-bistro
   
 **MOUNTAINS, WOODS AND VILLAGES**  
 Rock faces and boulders, spruce: photogrammetry by **EB Adventure Photoscans** · Oak and Norway maple: **Digi Motion Studio by Viet Luan Tran** · Birch and Scots pine: **Andrei Petrukovich** · Silver maple: **Pandora Land** · Fir: **Poly Haven** (CC0)  
-Church: **Kyb3r Project** · Timber-framed house: **Mutanzom3D** · Tiled house, white farm and stone barn: **Jan Holinka** · Weathered cottage: **Rodrigo Marini** · Open barn: **Waldemar Dad** · Half-timbered shed: **Ibrohim Toxirov**  
+Timber-framed house: **Mutanzom3D** · Tiled house, white farm and stone barn: **Jan Holinka** · Weathered cottage: **Rodrigo Marini** · Open barn: **Waldemar Dad** · Half-timbered shed: **Ibrohim Toxirov**  
 All through BlenderKit, royalty free licence (fir: CC0). Simplified, partly recoloured, light inside the crowns and shade baked for this game.  
   
 **MUSIC**  

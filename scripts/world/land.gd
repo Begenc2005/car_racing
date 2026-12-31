@@ -1,7 +1,7 @@
 class_name Land
 extends World
 ## The highlands: 8 x 8 km of eroded mountains, a lake, a coast and 57 km of country roads. Same interface as the city.
-const SIZE := 8192.0; const Y0 := -150.0; const YR := 1600.0; const LAKE := 27.0
+const SIZE := 8192.0; const Y0 := -150.0; const YR := 1600.0; const LAKE := 26.45
 ## mist per metre, how fast it thins out with height, strength of the blue air, low morning mist, shade of the clouds
 const AIR := {"day": [0.000040, 0.0011, 3.7, 0.0, 0.62], "golden": [0.000075, 0.0014, 2.6, 0.00022, 0.40], "overcast": [0.00030, 0.0009, 1.2, 0.0004, 0.0], "dusk": [0.000085, 0.0016, 1.5, 0.0005, 0.0], "night": [0.00010, 0.0016, 0.7, 0.0003, 0.30]}
 const MOON := 1.8
@@ -128,10 +128,14 @@ func _phys(_dt: float) -> void:
 	if _tt % 60 == 0:
 		for k in tiles.keys(): if _tt - int(tiles[k][2]) > 420: tiles[k][0].queue_free(); PhysicsServer3D.free_rid(tiles[k][1]); tiles.erase(k)
 # ---------------------------------------------------------------- light
+func gi_images(t: String) -> Dictionary: return {"sun": load("res://world/land/sun_%s.res" % t), "refl": load("res://world/land/refl_%s.res" % t), "shade": load("res://world/land/shade_%s.res" % t) if t != "overcast" else null}
+func _sun_e() -> float: return SkyEnv.P[env.cur].e * (2.6 if env.cur == "night" else 1.0)
+func _haze(r: float) -> void: _air(r)
 func set_gi(t: String) -> void:
 	if gi_tod != t:
-		gi_tod = t; tex.sun = ImageTexture.create_from_image(load("res://world/land/sun_%s.res" % t)); tex.refl = Texture2DArray.new(); var L: Array[Image] = []; L.assign(load("res://world/land/refl_%s.res" % t).get_meta("im")); tex.refl.create_from_images(L)
-		if t != "overcast": var r: Resource = load("res://world/land/shade_%s.res" % t); tex.ix = ImageTexture.create_from_image(r.get_meta("ix")); tex.tiles = ImageTexture.create_from_image(r.get_meta("im")); tex.rows = float(r.get_meta("rows"))
+		var o: Dictionary = ready_gi.get(t, {}); ready_gi = {}; if o.is_empty(): o = gi_images(t)
+		gi_tod = t; tex.sun = ImageTexture.create_from_image(o.sun); tex.refl = Texture2DArray.new(); var L: Array[Image] = []; L.assign(o.refl.get_meta("im")); tex.refl.create_from_images(L)
+		if t != "overcast": var r: Resource = o.shade; tex.ix = ImageTexture.create_from_image(r.get_meta("ix")); tex.tiles = ImageTexture.create_from_image(r.get_meta("im")); tex.rows = float(r.get_meta("rows"))
 		else: var im := Image.create_empty(265, 265, false, Image.FORMAT_RG8); im.fill(Color(1, 1, 0)); tex.ix = ImageTexture.create_from_image(im); tex.tiles = null; tex.rows = 1.0
 	bind_gi()
 func bind_gi() -> void:
@@ -143,8 +147,9 @@ func bind_gi() -> void:
 	R.global_shader_parameter_set("land_up", Vector3(l.up[0], l.up[1], l.up[2])); R.global_shader_parameter_set("land_gnd", Vector3(l.gnd[0], l.gnd[1], l.gnd[2])); R.global_shader_parameter_set("land_dir", Vector4(l.dir[0], l.dir[1], l.dir[2], l.dir[3])); R.global_shader_parameter_set("land_lamp", Vector3(1.0, 0.80, 0.55) * 0.42 / LGAIN[gi_tod] / maxf(env.exp0, 0.5))
 	R.global_shader_parameter_set("gi_rp", Vector4(0, 1, 0, 1)); _air()
 func unbind() -> void: Tyre.ground = Callable(); RenderingServer.global_shader_parameter_set("land_on", 0.0); RenderingServer.global_shader_parameter_set("cloud_p", Vector4(0, 0, 0.0002, 0)); RenderingServer.global_shader_parameter_set("air_r", Vector4.ZERO)
-func _air() -> void:
-	var a: Array = AIR[gi_tod]; var wet := 1.0 if env.rain else 0.0; var p: Dictionary = SkyEnv.P[gi_tod]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(a[0] * (1.0 + 4.0 * wet), p.sky_e * (MOON if gi_tod == "night" else 1.0), a[1], {"dusk": 0.62, "golden": 1.15}.get(gi_tod, 0.0))); RenderingServer.global_shader_parameter_set("air_r", Vector4(0.0000058 * a[2], 0.0000135 * a[2], 0.0000331 * a[2], a[3] * (1.0 + 2.0 * wet)))
+func _air(wet := -1.0) -> void:
+	var a: Array = AIR[gi_tod]; if wet < 0.0: wet = 1.0 if env.rain else 0.0
+	var p: Dictionary = SkyEnv.P[gi_tod]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(a[0] * (1.0 + 4.0 * wet), p.sky_e * (MOON if gi_tod == "night" else 1.0), a[1], {"dusk": 0.62, "golden": 1.15}.get(gi_tod, 0.0))); RenderingServer.global_shader_parameter_set("air_r", Vector4(0.0000058 * a[2], 0.0000135 * a[2], 0.0000331 * a[2], a[3] * (1.0 + 2.0 * wet)))
 ## mist with light shafts: the sun reaches the air only where it reaches the ground behind it
 var fogv: FogVolume; var _fk := 1.0
 const VFOG := {"day": [0.0005, Color(0.95, 0.97, 1.0), 0.60, 0.9], "golden": [0.0011, Color(1.0, 0.95, 0.88), 0.74, 1.0], "overcast": [0.0026, Color(0.95, 0.97, 1.0), 0.3, 0.0], "dusk": [0.0018, Color(0.94, 0.92, 1.0), 0.66, 1.0], "night": [0.0034, Color(0.90, 0.94, 1.0), 0.45, 0.7]}
@@ -174,6 +179,7 @@ func apply_quality(s: Dictionary) -> void:
 	q = s; var e := env.env; var sun := env.sun; var d := int(s.detail); base_r = [130.0, 170.0, 240.0, 340.0][d]; sel_p = Vector3(1e9, 0, 0); _shadow()
 	var k: float = [0.75, 1.0, 1.4, 2.0][d]; for g in roads.get_children(): for m in g.get_children(): if m.has_meta("vr"): m.visibility_range_end = float(m.get_meta("vr")) * k
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if int(s.shadows) <= 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = [50.0, 60.0, 110.0, 160.0][s.shadows]
+	sun.light_angular_distance = 0.4 if s.shadows > 1 else 0.0; sun.shadow_blur = 1.0 if s.shadows > 1 else 0.9      # the few samples of the lower settings leave dots in a shadow that softens with distance
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][s.shadows], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s.shadows])
 	e.ssao_enabled = s.ssao > 0; e.ssao_radius = 1.6; e.ssao_intensity = 2.0; e.ssao_light_affect = 0.15; e.ssil_enabled = false; e.sdfgi_enabled = false; e.volumetric_fog_enabled = s.vfog > 0; _vfog(); e.glow_enabled = s.glow > 0
 	tmat.set_shader_parameter("detail", 1.0 if d > 0 else 0.9); flora.quality(d); cliffs.quality(d); built.quality(d); lamps.setup(props.data.lamps, [0, 0, 8, 18][s.get("lights", 0)], [0, 0, 0, 4][s.get("lights", 0)]); lights_env()

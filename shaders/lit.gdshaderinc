@@ -23,10 +23,10 @@ global uniform vec4 head_p; global uniform vec4 head_d;   // the player's head l
 /// dipped beam on the ground: two soft fans with a sharp upper edge that climbs towards the kerb
 vec3 headbeam(vec3 wp) {
 	if (head_p.w < 0.01) return vec3(0.0);
-	vec3 d = wp - head_p.xyz; float x = dot(d, head_d.xyz); if (x < 0.5 || x > 75.0) return vec3(0.0);
-	float z = dot(d.xz, vec2(-head_d.z, head_d.x)); float v = d.y / x - 0.020 * smoothstep(0.02, 0.16, z / x); float cut = 1.0 - smoothstep(-0.030, -0.004, v); float w = 1.0 + x * 0.30;
-	float a = exp(-pow((z - 0.62) / w, 2.0) * 1.5) + exp(-pow((z + 0.62) / w, 2.0) * 1.5); float hot = 1.0 + 0.9 * exp(-pow(z / (0.5 + x * 0.075), 2.0));
-	return vec3(3.4, 3.55, 3.7) * (head_p.w * cut * smoothstep(0.6, 6.5, x) * a * hot / (1.0 + x * x * 0.0024));
+	vec3 d = wp - head_p.xyz; float x = dot(d, head_d.xyz); float hi = head_d.w; if (x < 0.5 || x > 75.0 + 105.0 * hi) return vec3(0.0);
+	float z = dot(d.xz, vec2(-head_d.z, head_d.x)); float v = d.y / x - 0.020 * smoothstep(0.02, 0.16, z / x); float cut = 1.0 - smoothstep(-0.034 + 0.030 * hi, -0.002 + 0.085 * hi, v); float w = 1.0 + x * 0.27;
+	float a = exp(-pow((z - 0.62) / w, 2.0) * 1.5) + exp(-pow((z + 0.62) / w, 2.0) * 1.5); float hot = 0.75 + 1.25 * exp(-pow(z / (0.6 + x * 0.080), 2.0)) + 1.6 * hi * exp(-pow(z / (0.9 + x * 0.055), 2.0));
+	return vec3(2.62, 2.50, 2.30) * (head_p.w * cut * smoothstep(0.9, 15.0, x) * a * hot * (1.0 - smoothstep(58.0 + 90.0 * hi, 75.0 + 105.0 * hi, x)) / (1.0 + x * x * mix(0.0026, 0.0009, hi)));
 }
 vec2 map_uv(vec3 p) { return p.xz * (land_on > 0.5 ? 0.0001220703125 : 0.000454545454) + 0.5; }
 float land_tunnel(vec3 p) { vec2 t = textureLod(land_tun, p.xz * 0.0001220703125 + 0.5, 0.0).rg; return step(0.5, t.r) * step(abs(p.y - (t.g * 1600.0 - 150.0) - 3.0), 9.0); }

@@ -26,8 +26,10 @@ Ground ground(vec3 wp, vec3 wn, float dist) {
 	vec4 m = mix(a, b, 0.35 + 0.5 * far);
 	if (dry > 0.01) { vec4 s = gA(p1 * 0.93, 9.0, dx * 0.4, dy * 0.4); float t = smoothstep(0.25, 0.75, dry + (s.a - m.a) * 0.35); m = mix(m, vec4(s.rgb * mix(vec3(1.0), vec3(0.86, 1.02, 0.70), 0.5), s.a), t * 0.72); }
 	if (lush > 0.01) { vec4 s = gA(p1 * 1.07, 1.0, dx * 0.46, dy * 0.46); m = mix(m, vec4(s.rgb * vec3(0.92, 1.30, 0.80), s.a), lush * 0.7); }
-	m.rgb *= mix(0.72, 1.22, n1.g * 0.5 + n2.r * 0.5) * mix(vec3(1.0), vec3(1.10, 1.02, 0.80), smoothstep(0.45, 0.75, n3.r)); float fr = 0.92, fn = 0.7;
+	m.rgb *= mix(0.72, 1.22, n1.g * 0.5 + n2.r * 0.5) * mix(vec3(1.0), vec3(1.10, 1.02, 0.80), smoothstep(0.45, 0.75, n3.r)); m.rgb *= mix(vec3(0.70, 0.78, 0.60), vec3(0.92, 0.92, 0.86), dry); float fr = 0.92, fn = 0.7;
 	{ vec4 vs = textureLod(vegl, uv, 0.0); float gh = vs.a * (1.0 - vs.g); float gk = smoothstep(0.08, 0.45, gh); m.rgb = mix(m.rgb, m.rgb * vec3(0.40, 0.52, 0.34), gk); m.rgb = mix(m.rgb, vec3(0.046, 0.054, 0.020) * (0.45 + 1.2 * m.a), gk * 0.60 * (1.0 - far * 0.6)); }     // between the stalks it is darker and greener than on bare soil
+	// where no grass stands the soil shows: small stones in earth, with a little green left between them
+	{ vec4 vs = textureLod(vegl, uv, 0.0); float bare = (1.0 - smoothstep(0.03, 0.26, vs.a + (n2.r - 0.5) * 0.22)) * (1.0 - smoothstep(0.05, 0.20, vs.g)) * (1.0 - far * 0.6); if (bare > 0.01) { vec2 q = wp.xz * 0.33; vec4 s = gA(q, 7.0, dx * 0.33, dy * 0.33); float t = bare * smoothstep(0.18, 0.62, s.a * 0.6 + n2.g * 0.55); m = mix(m, vec4(s.rgb * mix(vec3(0.50, 0.50, 0.46), vec3(0.80, 0.76, 0.70), n1.r), s.a), t * 0.80); n = mix(n, gN(q, 7.0, dx * 0.33, dy * 0.33), t); fn = mix(fn, 1.0, t); } }
 	// crops: rows along the parcel
 	if (vg.g > 0.05) {
 		float kd = floor(vg.r * 5.1 + 0.25); float an = vg.b * 3.14159265; vec2 rw = vec2(-sin(an), cos(an)); float q = dot(wp.xz, rw); float fw = fwidth(q); vec3 cr = m.rgb;
@@ -45,7 +47,8 @@ Ground ground(vec3 wp, vec3 wn, float dist) {
 	g.n = wn; g.ao = mix(1.0, n.a, 0.7); vec2 nd = (n.rg * 2.0 - 1.0) * fn * (1.0 - far * 0.7); g.n = normalize(wn + vec3(nd.x, 0.0, -nd.y) * detail);
 	fr = mix(fr, clamp(n.b, 0.35, 1.0), 0.6);
 	// rock: real faces, scanned from the air and from the ground. Three sizes at once: a mountain side (416 m), a wall (16 m, further away 90 m) and the grain of the stone (7 m)
-	float kr = smoothstep(0.34, 0.62, k.r + (n2.g - 0.5) * 0.38 + (m.a - 0.5) * -0.15); g.c = m.rgb; g.h = m.a;
+	// grass does not hold on ground steeper than about 45 degrees
+	float kr = smoothstep(0.34, 0.62, k.r + smoothstep(0.24, 0.44, sl) * 0.62 + (n2.g - 0.5) * 0.38 + (m.a - 0.5) * -0.15); g.c = m.rgb; g.h = m.a;
 	if (kr > 0.01) {
 		vec3 w = pow(abs(wn), vec3(5.0)); w.y *= 0.7; w /= w.x + w.y + w.z; vec2 wob = (n1.rg - 0.5) * 2.6; vec3 dpx = dFdx(wp), dpy = dFdy(wp); const float S1 = 0.137; const float S3 = 0.0024; float fw = smoothstep(180.0, 420.0, dist); float S2 = dist > 300.0 ? 0.0113 : 0.0625; float f2 = 1.0 - abs(fw * 2.0 - 1.0) * 1.0; f2 = 1.0 - smoothstep(0.55, 1.0, f2);   // the middle size fades out while it is exchanged
 		float nr = 1.0 - smoothstep(30.0, 150.0, dist); vec4 r1 = vec4(0.0), r2 = vec4(0.0), r3 = vec4(0.0); vec3 rn = vec3(0.0); float cv = 0.0; vec2 h1 = vec2(0.31, 0.17);
@@ -64,7 +67,8 @@ Ground ground(vec3 wp, vec3 wn, float dist) {
 	// erosion: water has cut gullies into every open slope, from runnels as wide as a hand to ravines, far finer than the height field
 	float ke = smoothstep(0.10, 0.36, sl) * (1.0 - smoothstep(1500.0, 3000.0, dist)); if (ke > 0.01) {
 		vec2 sd = normalize(wn.xz + 1e-4); vec2 dr = vec2(-sd.y, sd.x); vec3 e = erode(wp.xz * 0.052 + (n1.rg - 0.5) * 0.9, dr, 5.0); vec3 e2 = vec3(0.0); if (dist < 700.0) e2 = erode(wp.xz * 0.19 + e.yz * 0.10, dr, 3.0) * (1.0 - smoothstep(420.0, 700.0, dist)); if (dist < 90.0 && detail > 0.5) e2 += erode(wp.xz * 0.57 + e2.yz * 0.10, dr, 9.0) * 0.5 * (1.0 - smoothstep(50.0, 90.0, dist));
-		float nq = 1.0 - smoothstep(70.0, 320.0, dist); float ks2 = ke * mix(1.0, mix(0.55, 0.16, nq), kr) * (1.0 - 0.72 * nq * smoothstep(0.24, 0.50, sl));      // close by the scans carry the detail, runnels would only smear them g.n = normalize(g.n - (vec3(e.y, 0.0, e.z) * 0.42 + vec3(e2.y, 0.0, e2.z) * 0.34) * ks2); float cr = e.x * 0.6 + e2.x * 0.5; g.c *= 1.0 + 0.24 * ks2 * cr; g.ao *= 1.0 - 0.30 * ks2 * max(-cr, 0.0); g.c = mix(g.c, g.c * vec3(1.16, 1.02, 0.84), ks2 * smoothstep(0.15, 0.8, cr) * (1.0 - kr) * 0.7);      // ribs dry out, runnels stay damp and dark
+		float nq = 1.0 - smoothstep(70.0, 320.0, dist); float ks2 = ke * mix(1.0, mix(0.55, 0.16, nq), kr) * (1.0 - 0.72 * nq * smoothstep(0.24, 0.50, sl));      // close by the scans carry the detail, runnels would only smear them
+		g.n = normalize(g.n - (vec3(e.y, 0.0, e.z) * 0.42 + vec3(e2.y, 0.0, e2.z) * 0.34) * ks2); float cr = e.x * 0.6 + e2.x * 0.5; g.c *= 1.0 + 0.24 * ks2 * cr; g.ao *= 1.0 - 0.30 * ks2 * max(-cr, 0.0); g.c = mix(g.c, g.c * vec3(1.16, 1.02, 0.84), ks2 * smoothstep(0.15, 0.8, cr) * (1.0 - kr) * 0.7);      // ribs dry out, runnels stay damp and dark
 	}
 	// old snow in the high gullies and on ledges
 	float ksn = smoothstep(610.0, 900.0, wp.y + (n1.g - 0.5) * 340.0 + (n2.g - 0.5) * 120.0 - sl * 420.0 + wn.z * -150.0); if (ksn > 0.01) { g.c = mix(g.c, vec3(0.74, 0.76, 0.80), ksn); g.n = normalize(mix(g.n, wn, ksn * 0.8)); fr = mix(fr, 0.55, ksn); }

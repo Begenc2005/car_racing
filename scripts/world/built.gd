@@ -49,7 +49,7 @@ func quality(d: int) -> void:
 	var a: float = [60.0, 85.0, 140.0, 240.0][d]; var k: float = [0.75, 1.0, 1.35, 1.8][d]
 	for mi in near:
 		if int(mi.get_meta("k")) >= 10:
-			var e: float = [60.0, 85.0, 125.0, 190.0][d] * (1.5 if int(mi.get_meta("k")) == 17 else 1.0)
+			var e: float = [60.0, 85.0, 125.0, 190.0][d]
 			if int(mi.get_meta("lod")) == 0: mi.visibility_range_end = e
 			else: mi.visibility_range_begin = e; mi.visibility_range_end = 3200.0 * k
 		elif int(mi.get_meta("lod")) == 0: mi.visibility_range_end = a + 110.0

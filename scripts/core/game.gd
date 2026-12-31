@@ -9,12 +9,12 @@ const Q := [
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-const VER := "5.0.0"
-var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1}
+const VER := "5.1.0"
+var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1, "ghost": 1, "mdmg": 1, "keys": {}, "pads": {}, "wh_sens": 1.0, "wh_dead": 0.06}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; _load(); _actions(); _career(); gpu = RenderingServer.get_video_adapter_name()
+	process_mode = Node.PROCESS_MODE_ALWAYS; _load(); _actions(); Binds.remember(); Binds.apply(); _career(); gpu = RenderingServer.get_video_adapter_name()
 	if s.lang == "": var l := OS.get_locale_language(); s.lang = l if l in Loc.LANGS else ("ru" if l in ["be", "uk", "kk"] else "en")
 	Loc.lang = s.lang
 	if int(s.preset) < 0 or s.g.is_empty(): set_preset(detect())
@@ -50,7 +50,7 @@ func _load() -> void:
 	if int(d.get("xp", 0)) == 0 and int(d.get("races", 0)) > 0: d.xp = int(d.races) * 700 + stars_total() * 600      # drivers from before levels existed
 func reset_progress() -> void: d = {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": true}; save()
 func car_opts(id: String) -> Dictionary:
-	var c: Dictionary = d.cars.get(id, {}); var L: Dictionary = CarLibrary.CARS[id]; var o := {"id": id, "up": c.get("up", [0, 0, 0, 0]), "paint": Color(c.paint) if c.has("paint") else L.paint, "finish": int(c.get("finish", L.finish)), "rims": Color(c.rims) if c.has("rims") else Color(0.62, 0.63, 0.65)}; return o
+	var c: Dictionary = d.cars.get(id, {}); var L: Dictionary = CarLibrary.CARS[id]; var o := {"id": id, "up": c.get("up", [0, 0, 0, 0]), "paint": Color(c.paint) if c.has("paint") else L.paint, "finish": int(c.get("finish", L.finish)), "tune": c.get("tune", {}), "rims": Color(c.rims) if c.has("rims") else Color(0.62, 0.63, 0.65)}; return o
 ## driver level and the share of the way to the next one
 func level() -> Array:
 	var x := float(d.get("xp", 0)); var l := int(sqrt(x / 1200.0)); return [l + 1, clampf((x - 1200.0 * l * l) / (1200.0 * (2 * l + 1)), 0.0, 1.0)]
@@ -71,7 +71,7 @@ func _key(a: String, keys: Array, joy := [], ax := []) -> void:
 	for x in ax: var e := InputEventJoypadMotion.new(); e.axis = x[0]; e.axis_value = x[1]; InputMap.action_add_event(a, e)
 func _actions() -> void:
 	_key("acc", [KEY_W, KEY_UP], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]); _key("brk", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]); _key("left", [KEY_A, KEY_LEFT], [], [[JOY_AXIS_LEFT_X, -1.0]]); _key("right", [KEY_D, KEY_RIGHT], [], [[JOY_AXIS_LEFT_X, 1.0]])
-	_key("drift", [KEY_SPACE], [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]); _key("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_A]); _key("cam", [KEY_C], [JOY_BUTTON_Y]); _key("look", [KEY_B], [JOY_BUTTON_RIGHT_STICK]); _key("reset", [KEY_R], [JOY_BUTTON_BACK]); _key("gup", [KEY_E], [JOY_BUTTON_DPAD_UP]); _key("gdn", [KEY_Q], [JOY_BUTTON_DPAD_DOWN]); _key("pause", [KEY_ESCAPE], [JOY_BUTTON_START]); _key("photo", [KEY_P], []); _key("horn", [KEY_H], [JOY_BUTTON_LEFT_STICK])
+	_key("drift", [KEY_SPACE], [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]); _key("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_A]); _key("cam", [KEY_C], [JOY_BUTTON_Y]); _key("look", [KEY_B], [JOY_BUTTON_RIGHT_STICK]); _key("reset", [KEY_R], [JOY_BUTTON_BACK]); _key("gup", [KEY_E], [JOY_BUTTON_DPAD_UP]); _key("gdn", [KEY_Q], [JOY_BUTTON_DPAD_DOWN]); _key("pause", [KEY_ESCAPE], [JOY_BUTTON_START]); _key("photo", [KEY_P], []); _key("horn", [KEY_H], [JOY_BUTTON_LEFT_STICK]); _key("mode", [KEY_M], [JOY_BUTTON_DPAD_RIGHT]); _key("lamps", [KEY_L], [JOY_BUTTON_DPAD_LEFT]); _key("beam", [KEY_K], []); _key("hazard", [KEY_J], []); _key("sig_l", [KEY_Z], []); _key("sig_r", [KEY_X], []); _key("cruise", [KEY_U], []); _key("cr_up", [KEY_PAGEUP], []); _key("cr_dn", [KEY_PAGEDOWN], []); _key("height", [KEY_Y], []); _key("air", [KEY_I], []); _key("winch", [KEY_V], []); _key("rewind", [KEY_BACKSPACE, KEY_T], [JOY_BUTTON_LEFT_SHOULDER])
 const REW := [3500, 6000, 9500, 16000, 26000]
 func _career() -> void:
 	var T := [["marina", "race", "golden", 0, 2], ["downtown", "race", "day", 0, 2], ["marina", "time", "day", 0, 2], ["oldtown", "elim", "golden", 0, 9], ["skybridge", "race", "golden", 0, 1],
@@ -87,8 +87,10 @@ func _career() -> void:
 		if t[1] == "takedown": e.limit = 110.0; e.target = 3 + c
 		career.append(e)
 	_highlands(pools)
+## name of the time of day of an event
+static func hour(e: Dictionary) -> String: return "flow" if e.get("flow", false) else String(e.time)
 ## name of the weather of an event
-static func sky(e: Dictionary) -> String: return "rain" if e.get("wet", false) else ("damp" if e.get("damp", false) else "dry")
+static func sky(e: Dictionary) -> String: return "change" if e.get("wx", false) else "rain" if e.get("wet", false) else ("damp" if e.get("damp", false) else "dry")
 ## the second half of the career: mountain, coast, forest and gravel.  weather: 0 dry, 1 damp, 2 rain
 const PACE := {"lake": 37.0, "pinewood": 35.0, "coast": 42.0, "cliffs": 31.0, "serpentine": 29.0, "summit": 29.0, "dust": 32.0, "rally": 30.0, "highlands": 36.0}
 func _highlands(pools: Array) -> void:
@@ -103,6 +105,7 @@ func _highlands(pools: Array) -> void:
 		if t[1] == "drift": e.limit = 120.0; e.target = 11000 + c * 3500; e.laps = 9
 		if t[1] == "takedown": e.limit = 130.0; e.target = 2 + c; e.laps = 9
 		if t[1] == "elim": e.laps = 9; e.elim_every = 28.0
+		if String(t[0]).begins_with("highlands"): e.flow = true; e.stage = len / float(PACE.highlands) / 2.5; e.wx = i == 24      # the longest road: evening falls on the way, and once the weather turns as well
 		career.append(e)
 ## 0-3 stars for a finished event
 func grade(e: Dictionary, r: Dictionary) -> int:

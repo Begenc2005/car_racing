@@ -68,7 +68,8 @@ func _block() -> PackedVector2Array:
 	if ov.x > 0.0 and AX.has("ovr"): AX.ovr.v = gs * ov.x; AX.ovr.f = clampf(r / ov.y, 0.45, 1.9)      # no two cycles of a closed throttle burn alike
 	for k in AX:
 		var x: Dictionary = AX[k]; x.cf += (x.f - x.cf) * (1.0 - exp(-dt * 30.0)); var v: float = x.cv + (x.v - x.cv) * (1.0 - exp(-dt * 26.0))
-		if v < 0.0006 and x.v < 0.0006: if x.on: x.p.stop(); x.on = false; x.cv = 0.0
+		if v < 0.0006 and x.v < 0.0006:
+			if x.on: x.p.stop(); x.on = false; x.cv = 0.0
 		else:
 			if not x.on: x.p.start(randf() * 0.3); x.on = true
 			_add(o, x.p.mix_audio(clampf(x.cf * pit, 0.05, 6.0), BLK), x.cv, v); x.cv = v

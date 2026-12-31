@@ -7,6 +7,10 @@ var style := 0.0; var dr_t := 0.0; var back := 0.0; var back_s := 1.0; var tries
 func _init(car: Vehicle, track: Track, sk: float, sd: int) -> void:
 	v = car; t = track; skill = sk; rnd.seed = sd; bias = rnd.randf_range(-0.9, 0.9)
 	nt = rnd.randf_range(2.0, 6.0); style = clampf(rnd.randf_range(-0.25, 0.75) + sk * 0.5, 0.0, 1.0)
+## the fastest speed that still leaves room behind a car in front: gap, its speed, how fast we close in, how far we have to move over
+func _room(gap: float, vo: float, closing: float, over: float) -> float:
+	if over / 4.6 < maxf(gap, 0.0) / closing * 0.92: return 1e9
+	return vo + sqrt(2.0 * 8.5 * maxf(gap - 0.3, 0.0))
 ## corner speeds and braking points from what this car can really do on this surface
 func plan() -> void:
 	var wet: float = v._wet; var ab: float = v.spec.brake * 9.81 * 0.78 * lerpf(0.60, 0.86, skill) * (1.0 - 0.12 * wet)
@@ -22,21 +26,31 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 	var p := v.global_position; f = t.locate(p, f); var sp := maxf(v.speed, 0.0)
 	var la := (6.5 + sp * 0.42) / t.step; var i := int(f)
 	# --- avoidance
-	var lat := t.lateral(p, f); var want := bias; var crowd := false; var fwd := -v.global_transform.basis.z
+	var lat := t.lateral(p, f); var want := bias; var crowd := false; var safe := 1e9; var sideL := false; var sideR := false; var fwd := -v.global_transform.basis.z
 	for e in others:
 		if e == v: continue
 		var q: Vector3 = e.global_position - p; var ah := q.dot(fwd); crowd = crowd or (ah > -5.5 and ah < 11.0 and q.length() < 11.0)
 		if ah > 0.0 and ah < 9.0 + sp * 0.55:
 			var ol := t.lateral(e.global_position, f + ah / t.step); var closing: float = sp - e.speed
+			if absf(ol - lat) < 1.95 and closing > 1.2: safe = minf(safe, _room(ah - 5.2, e.speed, closing, 2.3 - absf(ol - lat)))      # no room to get round in time: brake and wait for it
 			if absf(ol - lat) < 2.5 and closing > -2.0: want = ol + (2.9 if (lat > ol if absf(lat - ol) > 0.3 else ol < 0.0) else -2.9) - t.o[(i + int(ah / t.step)) % t.n]
+		if ah > -5.2 and ah < 5.2 and q.length() < 6.5:
+			var dl := t.lateral(e.global_position, f + ah / t.step) - lat
+			if absf(dl) < 3.3: sideL = sideL or dl > 0.0; sideR = sideR or dl < 0.0
 	for e in obstacles:
 		var q: Vector3 = e.global_position - p; var ah := q.dot(fwd)
 		if ah > -3.0 and ah < 14.0 + maxf(sp - (e.vel as Vector3).dot(fwd), 4.0) * 1.9:
 			var ol := t.lateral(e.global_position, f + ah / t.step)
+			var ve := (e.vel as Vector3).dot(fwd)
+			if absf(ol - lat) < 2.2 and sp - ve > 0.5: safe = minf(safe, _room(ah - 5.4, maxf(ve, 0.0), sp - ve, 2.5 - absf(ol - lat)))
 			if absf(ol - lat) < 3.3:
 				var W2 := t.w[(i + int(ah / t.step)) % t.n] - 1.2; var sd := 1.0 if lat > ol else -1.0
 				if ol + sd * 3.5 > W2 or ol + sd * 3.5 < -W2: sd = -sd
 				want = ol + sd * 3.6 - t.o[(i + int(ah / t.step)) % t.n]
+	var wl := want + t.o[i]      # somebody is alongside: stay in the own lane, do not lean on him
+	if sideL and wl > lat - 0.2: want = lat - 0.35 - t.o[i]
+	if sideR and wl < lat + 0.2: want = lat + 0.35 - t.o[i]
+	if sideL and sideR: want = lat - t.o[i]
 	var hold := false
 	for r in ramps:   # take a ramp square on or leave it alone, never clip its edge
 		var ah := fposmod(float(r[0]) - f, float(t.n)) * t.step
@@ -66,7 +80,7 @@ func tick(dt: float, others: Array, gap: float, obstacles: Array) -> void:
 	var band := clampf(gap / (160.0 if gap > 0.0 else lerpf(90.0, 190.0, skill)), -1.0, 1.0)            # + : AI is behind the player
 	var ps := prof[(i + int(sp * 0.12 / t.step) + 1) % t.n] * (1.0 + (0.045 * band if band > 0.0 else lerpf(0.24, 0.07, skill) * band)) * (0.86 if absf(lat) > t.w[i] else 1.0)
 	v.power_mul = 1.0 + 0.20 * maxf(band, 0.0) - lerpf(0.42, 0.14, skill) * maxf(-band, 0.0) - 0.10 * (1.0 - skill); v.grip_mul = 1.08 + 0.09 * maxf(band, 0.0)
-	var e := ps - sp
+	var e := minf(ps, safe) - sp
 	if e > 0.5: v.in_throttle = 1.0; v.in_brake = 0.0
 	elif e > -1.0: v.in_throttle = 0.35; v.in_brake = 0.0
 	else: v.in_throttle = 0.0; v.in_brake = clampf(-e * 0.16, 0.1, 1.0)

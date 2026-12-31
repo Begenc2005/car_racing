@@ -14,8 +14,8 @@ func punch(a: float) -> void: shake = maxf(shake, a)
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("chase_cam.f", t0_)
 func _frame(dt: float) -> void:
 	if v == null or not v.is_inside_tree(): return
-	t += dt; var x := v.get_global_transform_interpolated(); var vel := v.linear_velocity; var s := vel.length(); shake = move_toward(shake, 0.0, dt * 2.2); var L: float = v.vis.meta.size[1]; var Hh: float = v.vis.meta.size[2]; var fwd := -x.basis.z
-	if special != "": _special(dt, x, L); return
+	t += dt; var x := v.shown(); var vel := v.linear_velocity; var s := vel.length(); shake = move_toward(shake, 0.0, dt * 2.2); var L: float = v.vis.meta.size[1]; var Hh: float = v.vis.meta.size[2]; var fwd := -x.basis.z
+	if special != "": _special(dt, x, L); _clear(); return
 	v.vis.body.get_node("body").visible = true
 	var spd := clampf(s / 95.0, 0.0, 1.0); var nit := float(v.nitro_on) * 3.5
 	if mode <= M.FAR:
@@ -41,7 +41,25 @@ func _frame(dt: float) -> void:
 		global_transform = Transform3D(b, x * p); fv = lerpf(fv, base_fov + 4.0 + spd * (16.0 if mode != M.COCKPIT else 6.0) + nit * 1.5, 1.0 - exp(-dt * 4.0))
 	var a := (shake * 0.05 + pow(spd, 3.0) * 0.007 + (0.008 if v.nitro_on > 0 else 0.0)) * shake_mul
 	if a > 0.0001: rotate_object_local(Vector3.RIGHT, noise.get_noise_2d(t * 26.0, 0.0) * a); rotate_object_local(Vector3.UP, noise.get_noise_2d(0.0, t * 26.0) * a)
-	fov = clampf(fv, 40.0, 105.0)
+	fov = clampf(fv, 40.0, 105.0); _clear()
+## a car that rolls through the lens is taken out of the picture for that moment, instead of filling the screen with its inside
+var _hid := []; var others: Array = []; var _ball: PhysicsShapeQueryParameters3D
+func _clear() -> void:
+	for n in _hid: if is_instance_valid(n): n.visible = true
+	_hid.clear()
+	if _ball == null: var sp := SphereShape3D.new(); sp.radius = 0.95; _ball = PhysicsShapeQueryParameters3D.new(); _ball.shape = sp; _ball.collision_mask = 4 | 8
+	var S := get_world_3d().direct_space_state; _ball.transform = Transform3D(Basis(), global_position - global_basis.z * 0.35); _ball.exclude = [v.get_rid()]
+	for h in S.intersect_shape(_ball, 6): _hide(h.collider)
+	for r2 in others:      # the cars of the race are asked for where they are drawn: while time runs back the physics comes one picture later
+		if r2 == v or not is_instance_valid(r2) or r2.global_position.distance_squared_to(global_position) > 36.0: continue
+		var q2: Vector3 = r2.shown().affine_inverse() * global_position; var z2: Array = r2.vis.meta.size
+		if absf(q2.x) < float(z2[0]) * 0.5 + 0.45 and absf(q2.z) < float(z2[1]) * 0.5 + 0.6 and q2.y > -0.4 and q2.y < float(z2[2]) + 0.4: _hide(r2)
+	if mode <= M.FAR or special != "":      # nothing big between the lens and the own car
+		var tg: Node3D = sp_target if special == "takedown" and is_instance_valid(sp_target) else v; var a := global_position; var b := tg.global_position + Vector3.UP * 0.7; var q := PhysicsRayQueryParameters3D.create(a, a + (b - a).limit_length(3.4), 4 | 8, [v.get_rid()] if not tg is CollisionObject3D else [v.get_rid(), tg.get_rid()]); q.hit_from_inside = true; var r := S.intersect_ray(q)
+		if not r.is_empty(): _hide(r.collider)
+func _hide(c: Object) -> void:
+	var n: Node3D = c.vis if c is Vehicle else c as Node3D
+	if n and n.visible: n.visible = false; _hid.append(n)
 var wdir := Vector3.ZERO
 func _ray(a: Vector3, b: Vector3) -> Dictionary: return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 3))
 ## crash camera: a fixed world direction beside the car, on the side with more open space
@@ -56,7 +74,7 @@ func _special(dt: float, x: Transform3D, L: float) -> void:
 	sp_t += dt; var c := x.origin + Vector3.UP * 0.7
 	match special:
 		"wreck", "takedown":
-			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = tg.get_global_transform_interpolated().origin + Vector3.UP * 0.6; var fl := v.cpoint[0].y
+			var tg := sp_target if sp_target and is_instance_valid(sp_target) else v; var tp: Vector3 = (tg.shown() if tg is Vehicle else tg.get_global_transform_interpolated()).origin + Vector3.UP * 0.6; var fl := v.cpoint[0].y
 			if wdir == Vector3.ZERO: _pick_side(tp)
 			var w := tp + wdir * 6.4; w.y = clampf(tp.y + 1.1, fl + 0.8, fl + 2.6); var r := _ray(tp + Vector3.UP * 0.5, w)
 			if not r.is_empty(): w = r.position - (w - tp).normalized() * 0.5

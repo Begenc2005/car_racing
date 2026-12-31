@@ -45,13 +45,24 @@ func populate(n: int) -> void:
 	count = n
 	while cars.size() < n:
 		var c := Car.new(); c.type = MIX[cars.size() % MIX.size()]; Props.load_traffic(c.type); var m: Dictionary = Props.tmeta[c.type]; c.len = m.size[1]; c.r = m.radius
-		var b := RigidBody3D.new(); b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC; b.freeze = true; b.mass = 1400.0 if c.len < 5.5 else 5200.0; b.collision_layer = 8; b.collision_mask = 1 | 2 | 4 | 8; b.set_meta("traffic", c)
+		var b := RigidBody3D.new(); b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC; b.freeze = true; b.mass = 1400.0 if c.len < 5.5 else 5200.0; b.collision_layer = 8; b.collision_mask = 1 | 2 | 4 | 8; b.set_meta("traffic", c); b.physics_material_override = steel(); b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; b.center_of_mass = Vector3(0, 0.48, 0); b.angular_damp = 0.4
 		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(m.size[0] * 0.92, m.size[2] * 0.75, m.size[1] * 0.98); cs.shape = bx; cs.position.y = m.size[2] * 0.52; b.add_child(cs)
 		c.mi = Props.make_car(c.type, Props.PALETTE[rng.randi() % Props.PALETTE.size()] if m.tint else Color.WHITE); b.add_child(c.mi); c.body = b; Props.car_range(c.mi, 420.0)
 		var lp: Array = Props.LAMPS[c.type]; c.gl = LampGlow.make(c.mi, Vector3(lp[0], lp[1], -c.len * 0.5 + 0.08), Vector3(lp[4], lp[5], c.len * 0.5 - 0.03))
 		if c.type == "police": Props.car_par(c.mi, "beacon", 0.0)
 		add_child(b); b.visible = false; b.position = Vector3(0, -50 - cars.size() * 5, 0); cars.append(c)
 	while cars.size() > n: var c: Car = cars.pop_back(); _unlist(c); c.body.queue_free()
+static var _steel: PhysicsMaterial
+static func steel() -> PhysicsMaterial:
+	if _steel == null: _steel = PhysicsMaterial.new(); _steel.friction = 0.62; _steel.bounce = 0.0
+	return _steel
+## the momentum of the blow is shared by both cars; they slide and turn, they do not take off
+static func shove(b: RigidBody3D, own: Vector3, vel: Vector3) -> void:
+	var k := 1500.0 / (1500.0 + b.mass) * 1.25; b.linear_velocity = own + (vel - own) * k; b.linear_velocity.y = clampf(b.linear_velocity.y, -2.0, 0.35); var h := minf(vel.length() * 0.05, 1.4)
+	b.angular_velocity = Vector3(randf_range(-0.25, 0.25), randf_range(-1.6, 1.6), randf_range(-0.25, 0.25)) * h
+static func calm(b: RigidBody3D) -> void:
+	if b.linear_velocity.y > 1.7: b.linear_velocity.y = 1.7
+	var w := b.angular_velocity; if w.length_squared() > 12.0: b.angular_velocity = w.normalized() * 3.46
 func _list(c: Car) -> void:
 	if not by_lane.has(c.lane): by_lane[c.lane] = []
 	by_lane[c.lane].append(c)
@@ -92,7 +103,7 @@ func _phys(dt: float) -> void:
 			continue
 		var bp := c.body.global_position
 		if c.dead > 0.0:
-			c.dead += dt; Props.car_par(c.mi, "st", Vector4(c.spin, 0.2, 2.0, 2.0)); c.gl.power(dark, dark, 1.0 if c.body.global_transform.basis.y.y > 0.97 and absf(c.body.linear_velocity.y) < 0.6 else 0.0)
+			c.dead += dt; calm(c.body); Props.car_par(c.mi, "st", Vector4(c.spin, 0.2, 2.0, 2.0)); c.gl.power(dark, dark, 1.0 if c.body.global_transform.basis.y.y > 0.97 and absf(c.body.linear_velocity.y) < 0.6 else 0.0)
 			if (c.dead > 7.0 and bp.distance_squared_to(fp) > 2500.0) or c.dead > 20.0 or bp.y < -20.0: c.active = false; c.body.visible = false; c.body.freeze = true; c.body.position.y = -60.0
 			continue
 		if bp.distance_squared_to(fp) > far * far * 1.3: _unlist(c); c.active = false; c.body.visible = false; c.body.position.y = -60.0; continue
@@ -130,4 +141,4 @@ func _drive(c: Car, dt: float) -> void:
 func crash(c: Car, vel: Vector3, imp: Vector3) -> void:
 	if c.dead > 0.0: return
 	Prof.mark("crash")
-	_unlist(c); c.dead = 0.01; var fw := -c.body.global_transform.basis.z * c.v; c.body.freeze = false; c.body.linear_velocity = fw + vel * minf(1.0, 1400.0 / c.body.mass) * 0.75 + Vector3.UP * minf(vel.length() * 0.10, 4.0); c.body.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-2.5, 2.5), randf_range(-1, 1)) * minf(vel.length() * 0.06, 2.0)
+	_unlist(c); c.dead = 0.01; var fw := -c.body.global_transform.basis.z * c.v; c.body.freeze = false; shove(c.body, fw, vel)

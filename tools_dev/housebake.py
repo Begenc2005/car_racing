@@ -10,8 +10,7 @@ LAY=[('tudorwall','tudor','Wall_Base_Color','House_Normal','House_Roughness'),('
  ('stonewall','barn','T_StoneWall_01_Albedo.jpg','T_StoneWall_01_Normal*',''),('spruceb','barn','spruce_wood_varnished_albedo.jpg','*pruce*ormal*',''),('plank','barn','Diffuse.jpg','Normal*',''),
  ('trimw','shed','Trim_BaseColor-2048x2048.jpg','Trim_Normal_Open_Gl-2048x2048.jpg',''),('trims','shed','Trim_BaseColor-2048x2048.jpg.001','Trim_Normal_Open_Gl-2048x2048.jpg.001',''),('cremona','shed','Cremona_BaseColor-2048x2048.jpg','Cremona_Normal_Open_Gl-2048x2048.jpg',''),
  ('mudplank','half','weathered_brown_planks_diff_4k.jpg.001','weathered_brown_planks_nor_gl_4k.jpg.001','weathered_brown_planks_rough_4k.jpg.001'),('daub','half','concrete_wall_003_diff_4k.jpg.001','concrete_wall_003_nor_gl_4k.jpg.001',''),
- ('whitewood','cabin','Old_Used_Wood_White_Painted_Texture_Seamless_Diffuse.jpg','Old_Used_Wood_White_Painted_Texture_Seamless_Normal*',''),('oldbrick','cabin','rough_plaster_brick_diff_4k.jpg','rough_plaster_brick_n*',''),('shingle','cabin','RoofingTiles01_col.jpg','RoofingTiles01_n*','RoofingTiles01_rgh.jpg'),('concrete','cabin','Concrete_Base_03_Base_Color.jpg','Concrete_Base_03_N*',''),
- ('chmain','church','churchHmain_albedo.jpg','',''),('chadd','church','churchHadd_albedo.png','',''),('chw1','church','churchH_w1_albedo.jpg','',''),('chw2','church','churchH_w2_albedo.png','',''),('chtop','church','churchHtop_albedo.jpg','','')]
+ ('whitewood','cabin','Old_Used_Wood_White_Painted_Texture_Seamless_Diffuse.jpg','Old_Used_Wood_White_Painted_Texture_Seamless_Normal*',''),('oldbrick','cabin','rough_plaster_brick_diff_4k.jpg','rough_plaster_brick_n*',''),('shingle','cabin','RoofingTiles01_col.jpg','RoofingTiles01_n*','RoofingTiles01_rgh.jpg'),('concrete','cabin','Concrete_Base_03_Base_Color.jpg','Concrete_Base_03_N*','')]
 LN=[l[0] for l in LAY]
 def rd(h,p,fl=1):
     if not p: return None
@@ -45,8 +44,7 @@ CFG=dict(
  barn=dict(yaw=90,s=.9,drop='mosaz',mats=[('Stone Wall','stonewall',(1,.98,.95),1,0),('spruce','spruceb',(.50,.52,.60),1,0),('Plank','plank',(.40,.55,1.1),1,0),('sklo',G_,(.02,.025,.03),1,1),('ramy',G_,(.5,.5,.49),1,0),('^roof$',G_,(.050,.048,.047),1,0),('.',G_,(.08,.075,.07),1,2)]),
  shed=dict(yaw=0,s=.9,mats=[('Wood','trimw',(.62,.60,.58),1,0),('floor','cremona',(.75,.75,.75),1,0),('Stones','trims',(1.15,1.12,1.05),1,0)]),
  half=dict(yaw=0,s=1.0,drop='Ground',mats=[('Wood','mudplank',(1.1,1.05,1.0),1,0),('Wall','daub',(.80,.84,.92),1,0),('Straw','mudplank',(.8,.8,.8),1,0)]),
- cabin=dict(yaw=0,s=1.0,mats=[('Used Wood','whitewood',(.62,.63,.62),1,0),('Glass',G_,(.02,.025,.03),1,1),('Concrete','concrete',(.85,.83,.80),1,0),('Peeling','whitewood',(.75,.75,.73),1,0),('White Metal',G_,(.62,.62,.60),1,0),('iron',G_,(.10,.07,.05),1,2),('Brick','oldbrick',(1,1,1),1,0),('Roofing','shingle',(1.1,1.05,1.05),1,0),('.',G_,(.03,.03,.03),1,0)]),
- church=dict(yaw=-90,s=.62,mats=[('main','chmain',(1.45,1.45,1.45),1,0),('tadd','chadd',(1.4,1.4,1.4),1,0),('windows1','chw1',(1.3,1.3,1.3),1,0),('windows2','chw2',(1.3,1.3,1.3),1,0),('top','chtop',(1.5,1.6,1.6),1,0),('metal',G_,(.55,.40,.12),1,2)]))
+ cabin=dict(yaw=0,s=1.0,mats=[('Used Wood','whitewood',(.62,.63,.62),1,0),('Glass',G_,(.02,.025,.03),1,1),('Concrete','concrete',(.85,.83,.80),1,0),('Peeling','whitewood',(.75,.75,.73),1,0),('White Metal',G_,(.62,.62,.60),1,0),('iron',G_,(.10,.07,.05),1,2),('Brick','oldbrick',(1,1,1),1,0),('Roofing','shingle',(1.1,1.05,1.05),1,0),('.',G_,(.03,.03,.03),1,0)]))
 def load(h,f):
     c=CFG[h]; z=np.load(W+h+'/'+f+'.npz'); info=json.load(open(W+h+'/mats.json')); t=z['t'][:,:,[0,2,1]]*np.array([1,1,-1.]); n=z['n'].astype('f4')[:,:,[0,2,1]]*np.array([1,1,-1.]); u=z['u'].copy(); m=z['m']
     if f=='hull': pass
@@ -122,8 +120,8 @@ def bake(h,idx,FA,FN):
     for k in(3,3,5,9,17,33,65,129):
         m=cv2.blur(M,(k,k)); a_=cv2.blur(A*M[...,None],(k,k)); b_=cv2.blur(B*M[...,None],(k,k)); w=(M<.5)&(m>1e-4); A[w]=(a_/np.maximum(m,1e-4)[...,None])[w]; B[w]=(b_/np.maximum(m,1e-4)[...,None])[w]; M[w]=1
     FA[idx]=np.dstack([np.clip(A[...,:3],0,1)**(1/2.2)*255,A[...,3]*255]).astype('u1'); FN[idx]=np.clip(B*255,0,255).astype('u1'); P=ht.reshape(-1,3); N=np.repeat(hf,3,0); U=hu.reshape(-1,2)*np.array([1,-1])+np.array([0,1.]); al=np.round(np.concatenate([P*400,N*20,U*4000],1)).astype(np.int64); _,ix,iv=np.unique(al,axis=0,return_index=True,return_inverse=True); np.savez(OUT+h+'_1.npz',p=P[ix].astype('f4'),n=N[ix].astype('f4'),u=U[ix].astype('f4'),l=np.tile(np.array([[idx,9.]],'f4'),(len(ix),1)),c=np.ones((len(ix),4),'f4'),i=iv.reshape(-1,3).astype('i4')); print('  far',len(ht),'covered',round(float(got.mean()),2),flush=True); return [round(float(x),2) for x in (hi-lo)]+[round(float(x),2) for x in lo]
-HN=['tudor','red','farm','barn','shed','half','cabin','church']
+HN=['tudor','red','farm','barn','shed','half','cabin']
 if __name__=='__main__' and sys.argv[1]=='bake':
-    f_=OUT+'far.npz'; q=np.load(f_) if os.path.exists(f_) else None; FA=q['a'] if q is not None else np.zeros((8,1024,1024,4),'u1'); FN=q['n'] if q is not None else np.zeros((8,1024,1024,4),'u1'); sz=json.load(open(OUT+'size.json')) if os.path.exists(OUT+'size.json') else {}
+    f_=OUT+'far.npz'; q=np.load(f_) if os.path.exists(f_) else None; FA=q['a'] if q is not None else np.zeros((7,1024,1024,4),'u1'); FN=q['n'] if q is not None else np.zeros((7,1024,1024,4),'u1'); sz=json.load(open(OUT+'size.json')) if os.path.exists(OUT+'size.json') else {}
     for h in (sys.argv[2:] or HN): sz[h]=bake(h,HN.index(h),FA,FN)
-    np.savez(f_,a=FA,n=FN); json.dump(sz,open(OUT+'size.json','w')); L=[cv2.resize(FA[i][...,[2,1,0]],(400,400)) for i in range(8)]; cv2.imwrite('/tmp/hf.jpg',np.vstack([np.hstack(L[:4]),np.hstack(L[4:])])); print(sz)
+    np.savez(f_,a=FA,n=FN); json.dump(sz,open(OUT+'size.json','w')); L=[cv2.resize(FA[i][...,[2,1,0]],(400,400)) for i in range(7)]; cv2.imwrite('/tmp/hf.jpg',np.vstack([np.hstack(L[:4]),np.hstack(L[4:])])); print(sz)
