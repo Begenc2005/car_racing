@@ -1,0 +1,2 @@
+cd /home/claude/tools
+WH=480x270 KEEP=1 ./film.sh tc city "preset:0;pg:shadows=0;pg:up=0;pg:scale=0.8;pg:aniso=2;pg:detail=0;pg:ssao=0;lang:tr;set:kocam=0;mute;seed:3;frames:2" "car:vesper;rc:track=downtown,time=golden,flow=1,stage=23,opponents=3,traffic=0;go;seed:3;auto:0.7;sim:2.6;cut;putr:0.338,12,24,99;eval:climate.set('rate',10.0);seed:3;sim:0.7;frames:3;mark:a;eval:world.sunmap.set('busy',true);eval:climate.set('stage',0.0);frames:80;mark:b" 3000

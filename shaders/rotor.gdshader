@@ -5,8 +5,11 @@ render_mode specular_schlick_ggx, cull_back;
 #include "light.gdshaderinc"
 uniform float ceramic = 0.0;
 instance uniform vec2 brk = vec2(0.0);   // how hot the disc is (0..1), how much the holes smear into rings
+instance uniform float spin = 0.0;       // see car_part
 varying vec3 wp; varying float rr; varying vec3 tn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rr = length(VERTEX.yz); tn = normalize(vec3(0.0, -VERTEX.z, VERTEX.y)); }
+void vertex() {
+	if (spin != 0.0) { mat2 q = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))); VERTEX.yz = q * VERTEX.yz; NORMAL.yz = q * NORMAL.yz; }
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rr = length(VERTEX.yz); tn = normalize(vec3(0.0, -VERTEX.z, VERTEX.y)); }
 void fragment() {
 	float u = UV.x; float t = UV.y; vec3 tv = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(tn, 0.0)).xyz); vec3 bv = normalize(cross(NORMAL, tv)); float edge = step(1.5, t);
 	float px = max(length(dFdx(VERTEX)), length(dFdy(VERTEX))); float ho = 0.0; float hb = 0.0; vec2 tilt = vec2(0.0); float ring = 0.0;

@@ -8,7 +8,7 @@ const SHOTS := [[Vector3(-3.2, 0.75, -5.4), Vector3(-1.6, 0.62, -5.9), Vector3(-
 func _ready() -> void:
 	add_to_group("main"); process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 20; ui = UIRoot.new(); add_child(ui); ui.setup(self); ui.open("loading", ["res://assets/ui/poster0.jpg"]); await get_tree().process_frame; await get_tree().process_frame
 	region = OS.get_environment("MR_REGION") if OS.get_environment("MR_REGION") != "" else String(Game.d.get("region", "city")); await _load_region(0.96)
-	cam = ChaseCam.new(); cam.cull_mask &= ~16; add_child(cam); cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.attributes = attrs; cam.current = true; comp = Compositor.new(); mb = MotionBlur.new(); comp.compositor_effects = [mb]; cam.compositor = comp; rain = Rain.new(); rain.cam = cam; rain.emitting = false; add_child(rain); mirror = RoadMirror.new(); mirror.main = self; add_child(mirror)
+	cam = ChaseCam.new(); cam.cull_mask &= ~16; add_child(cam); cam.process_mode = Node.PROCESS_MODE_PAUSABLE; cam.attributes = attrs; cam.current = true; comp = Compositor.new(); mb = MotionBlur.new(); lstep = LightStep.new(); comp.compositor_effects = [lstep, mb]; cam.compositor = comp; rain = Rain.new(); rain.cam = cam; rain.emitting = false; add_child(rain); mirror = RoadMirror.new(); mirror.main = self; add_child(mirror)
 	show_room = Showroom.new(); add_child(show_room); show_room.visible = false; amb = Ambience.new(); add_child(amb); amb.setup(world); amb.flash.connect(func(a): bolt = a; bolt_t = 0.0)
 	Snd.warm(); apply_quality(); if ui.bar: ui.bar.v = 1.0
 	if OS.get_environment("MR_TEST") != "" and ResourceLoader.exists("res://tests/auto.gd"): var t = load("res://tests/auto.gd").new(); t.main = self; add_child(t); return
@@ -117,7 +117,7 @@ func _finished(r: Dictionary) -> void:
 func _qgrade(e: Dictionary, r: Dictionary) -> int: return Game.grade(e, r)
 ## ------------------------------------------------------------------ replay
 var rp: Replay; var res_args := []
-var climate: Climate
+var climate: Climate; var lstep: LightStep
 func track_box() -> Rect2:
 	var a := Vector2(1e9, 1e9); var b := -a
 	for q in race.track.c: a = a.min(Vector2(q.x, q.z)); b = b.max(Vector2(q.x, q.z))

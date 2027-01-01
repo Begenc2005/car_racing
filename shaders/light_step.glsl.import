@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ca5o2nqtfnv7q"
+path="res://.godot/imported/light_step.glsl-27d0589910aacd55ff4887f0205103d8.res"
+
+[deps]
+
+source_file="res://shaders/light_step.glsl"
+dest_files=["res://.godot/imported/light_step.glsl-27d0589910aacd55ff4887f0205103d8.res"]
+
+[params]
+

@@ -4,6 +4,7 @@ uniform vec4 em_col : source_color = vec4(0.0); uniform sampler2D em_tex : sourc
 uniform float led = 0.0;
 #ifndef TRANS
 instance uniform vec2 brk = vec2(0.0);   // y: a turning wheel smears its lettering
+instance uniform float spin = 0.0;       // a fast wheel turns in here and not by its node: the upscaler would take the spin for movement and leave the wheel jagged
 #endif
 #ifdef TRANS
 instance uniform vec4 crack = vec4(0.0);   // cracked glass: where the blow landed (car space) and how far the cracks run
@@ -20,6 +21,9 @@ varying vec3 wp; varying vec3 lp;
 uniform vec4 trv = vec4(0.0); uniform vec2 trx = vec2(0.50, 0.95);   // wheel travel; the arms turn with it, held at the frame, moved at the hub
 #endif
 void vertex() { lp = VERTEX;
+#ifndef TRANS
+	if (spin != 0.0) { mat2 q = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))); VERTEX.yz = q * VERTEX.yz; NORMAL.yz = q * NORMAL.yz; TANGENT.yz = q * TANGENT.yz; BINORMAL.yz = q * BINORMAL.yz; }
+#endif
 #ifdef SUSP
 	{ float t = clamp((abs(VERTEX.x) - trx.x) / (trx.y - trx.x), 0.0, 1.0); float r = step(0.0, VERTEX.x); VERTEX.y += t * mix(mix(trv.x, trv.y, r), mix(trv.z, trv.w, r), step(0.0, VERTEX.z)); }
 #endif

@@ -1,0 +1,2 @@
+cd /home/claude/tools
+WH=640x360 KEEP=1 ./film.sh t9 land "preset:1;pg:up=0;pg:scale=0.8;pg:aniso=2;pg:detail=0;pg:ssao=0;lang:tr;set:kocam=0;mute;seed:3;frames:2" "car:vesper;rc:track=highlands,time=${T0:-golden},flow=1,stage=23,opponents=3,traffic=0;go;seed:3;auto:0.7;sim:2.6;cut;putr:${AT:-0.62},8,26,99;eval:climate.set('rate',12.0);seed:3;sim:0.7;frames:3;mark:a;eval:climate.set('stage',0.0);frames:${N:-270};mark:b" 6000

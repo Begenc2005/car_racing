@@ -7,7 +7,9 @@ var main; var world: World; var wx := false; var flow := false; var t := 0.0; va
 var lvl := 0.0; var rain := 0.0; var lo := 0.0; var want := 0.0; var next := 0.0; var idx := 0; var t_day := 0.0; var phase := 0.0; var stage := 105.0; var th: Thread; var ek := 1.0; var ek0 := 1.0; var sky2: ShaderMaterial; var seen := Vector3(-1, -1, -1); var ai_i := 0; var ai_w := 0.0; var old_pano: Texture2D; var old_e := 1.0; var old_k := 0.0; var swapping := false
 func setup(m, c: Dictionary) -> Climate:
 	main = m; world = m.world; wx = bool(c.get("wx", false)); flow = bool(c.get("flow", false)) and DAY.has(world.env.cur); rng.seed = int(c.get("seed", 1)) * 7 + 3; stage = float(c.get("stage", 105.0)); lvl = world.env.lvl; rain = 1.0 if world.env.rain else 0.0; want = rain; lo = lvl; next = rng.randf_range(18.0, 42.0); idx = maxi(DAY.find(world.env.cur), 0); process_mode = Node.PROCESS_MODE_PAUSABLE; return self
-func _exit_tree() -> void: if th: th.wait_to_finish(); th = null
+func _exit_tree() -> void:
+	if main and main.lstep: main.lstep.stop()
+	if th: th.wait_to_finish(); th = null
 func _process(dt: float) -> void:
 	if main.race == null or main.race.rec and main.race.rec.mode != Recorder.OFF or main.race.state < Race.S.RUN: return
 	t += dt; if dt > 0.3: dt = 0.3
@@ -33,22 +35,28 @@ func _daylight(dt: float) -> float:
 		if t_day > stage and th and not th.is_alive(): world.ready_gi = {DAY[idx + 1]: th.wait_to_finish()}; th = null; phase = 0.001; world.env.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	if phase <= 0.0: return 1.0
 	phase += dt
+	if phase > 4.4 and phase < 6.0 and main.lstep.mode != LightStep.BEFORE: main.lstep.start(LightStep.BEFORE)
 	if phase < 6.0: return lerpf(1.0, 0.10, smoothstep(0.0, 5.5, phase))
 	if not swapping and phase < 90.0: phase = 100.0; _swap(); return 0.10
+	age += 1; if age == 14: main.lstep.mode = LightStep.HOLD
 	if swapping: return 0.10
-	var u := clampf((phase - 100.0) / 9.0, 0.0, 1.0); ek = lerpf(ek0, 1.0, smoothstep(0.0, 1.0, u))
+	var u := clampf((phase - 100.0) / 9.0, 0.0, 1.0); var us := smoothstep(0.0, 1.0, u); ek = lerpf(ek0, 1.0, us); main.lstep.k = 1.0 - us; _blend(1.0 - us)
 	if sky2: sky2.set_shader_parameter("mixk", 1.0 - smoothstep(0.0, 0.8, u))
-	if u >= 1.0: phase = 0.0; ek = 1.0; if sky2: sky2.set_shader_parameter("mixk", 0.0); world.env.env.sky.process_mode = Sky.PROCESS_MODE_QUALITY; sky2 = null
+	if u >= 1.0: phase = 0.0; ek = 1.0; main.lstep.stop(); if sky2: sky2.set_shader_parameter("mixk", 0.0); world.env.env.sky.process_mode = Sky.PROCESS_MODE_QUALITY; sky2 = null
 	return lerpf(0.10, 1.0, smoothstep(0.1, 1.0, u))
 func _swap() -> void:
-	swapping = true; var e := world.env; var m: ShaderMaterial = e.env.sky.sky_material; old_pano = m.get_shader_parameter("pano"); old_e = m.get_shader_parameter("energy"); old_k = m.get_shader_parameter("knee"); var a := _bright(DAY[idx]); idx += 1; t_day = 0.0; var b := _bright(DAY[idx])
+	swapping = true; var e := world.env; var m: ShaderMaterial = e.env.sky.sky_material; old_pano = m.get_shader_parameter("pano"); old_e = m.get_shader_parameter("energy"); old_k = m.get_shader_parameter("knee"); var x0: float = main.base_exp; was = [DAY[idx], e.env.adjustment_saturation, e.env.tonemap_agx_contrast]; idx += 1; t_day = 0.0; age = 0; main.lstep.start(LightStep.AFTER)
 	world.set_time(DAY[idx], env_wet(), false); sky2 = e.env.sky.sky_material; sky2.set_shader_parameter("pano2", old_pano); sky2.set_shader_parameter("energy2", old_e); sky2.set_shader_parameter("knee2", old_k); sky2.set_shader_parameter("mixk", 1.0); sky2.set_shader_parameter("veil", veil); e.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	ek0 = clampf(a / b, 0.6, 1.7); ek = ek0; main.base_exp = e.exp0; seen = Vector3(-1, -1, -1); world.weather(lvl, rain, 0.10); _tell(); main.mb.reset = true
+	now = [e.env.adjustment_saturation, e.env.tonemap_agx_contrast]; gk = -1.0; _blend(1.0); ek0 = x0 / maxf(e.exp0, 0.01); ek = ek0; main.base_exp = e.exp0; seen = Vector3(-1, -1, -1); world.weather(lvl, rain, 0.10); _tell(); main.mb.reset = true
 	if world is not Land: await world.shadow_region(main.track_box())
 	phase = 100.0; swapping = false; main.race.event.emit("aid", {"k": "tod_" + DAY[idx]})
 func env_wet() -> bool: return rain > 0.35
-## brightness of the shade on the screen, to hide the step from one light to the next
-func _bright(d: String) -> float: return float({"day": 1.0, "golden": 0.92, "dusk": 0.66, "night": 0.46}.get(d, 1.0))
+## the look of the film (contrast, colours) and the share of night follow the light gradually; k = share of the hour that is going
+var was := []; var now := []; var gk := -1.0; var age := 0
+func _blend(k: float) -> void:
+	if was.is_empty() or now.is_empty(): return
+	var e := world.env.env; e.adjustment_saturation = lerpf(now[0], was[1], k); e.tonemap_agx_contrast = lerpf(now[1], was[2], k); RenderingServer.global_shader_parameter_set("night", lerpf(SkyEnv.P[DAY[idx]].night, SkyEnv.P[was[0]].night, k))
+	if absf(k - gk) > 0.03 or k == 0.0 and gk != 0.0: gk = k; e.adjustment_color_correction = SkyEnv.grade(DAY[idx], was[0], k)
 ## the cars, their tyres, lamps and drivers hear about it
 func _tell() -> void:
 	var R: Race = main.race; var n: float = SkyEnv.P[world.env.cur].night

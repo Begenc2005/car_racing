@@ -23,7 +23,7 @@ func _frame(dt: float) -> void:
 		if s > 4.0 and v.wreck_t <= 0.0: dir = fwd.lerp(vel / s, 0.55 if v.drift else 0.30).normalized() if vel.dot(fwd) > 0.0 else fwd
 		dir.y *= 0.55; dir = dir.normalized()
 		if not ready_pos: d = dir; ready_pos = true; lag = 0.0; y_s = x.origin.y
-		d = d.lerp(dir, 1.0 - exp(-dt * (4.6 if v.drift else 6.8))).normalized(); lag = lerpf(lag, clampf(v.g_long * 0.32, -0.55, 0.65) + nit * 0.05, 1.0 - exp(-dt * 3.0)); y_s = lerpf(y_s, x.origin.y, 1.0 - exp(-dt * 14.0))
+		d = d.lerp(dir, 1.0 - exp(-dt * (4.6 if v.drift else 6.8))).normalized(); lag = lerpf(lag, clampf(v.g_long * 0.32, -0.55, 0.65) + nit * 0.05, 1.0 - exp(-dt * 3.0)); y_s = clampf(lerpf(y_s, x.origin.y, 1.0 - exp(-dt * 14.0)), x.origin.y - 0.22, x.origin.y + 0.5)
 		var dist := (L * 0.5 + (3.15 if mode == M.CHASE else 5.2)) + lag + spd * 0.35; var h := Hh + (0.42 if mode == M.CHASE else 1.0); var dd := -d if look_back else d
 		var c := Vector3(x.origin.x, y_s, x.origin.z); var p := c - dd * dist + Vector3.UP * h; var o := c + Vector3.UP * (Hh * 0.85)
 		var q := PhysicsRayQueryParameters3D.create(o, p + (p - o).normalized() * 0.35, 3); var r := get_world_3d().direct_space_state.intersect_ray(q) if Engine.is_in_physics_frame() or true else {}

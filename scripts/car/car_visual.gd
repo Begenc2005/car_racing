@@ -22,7 +22,7 @@ var meta := {}
 var body: Node3D
 var pivots: Array[Node3D] = []      # FL FR RL RR
 var spinners: Array[Node3D] = []
-var blur_mat: ShaderMaterial; var spokes: Array[MeshInstance3D] = []; var blurs: Array[MeshInstance3D] = []; var barrels: Array[MeshInstance3D] = []
+var blur_mat: ShaderMaterial; var spokes: Array[MeshInstance3D] = []; var blurs: Array[MeshInstance3D] = []; var barrels: Array[MeshInstance3D] = []; var rim_ring := false; var _hot := [false, false, false, false]
 var wheel_mi: Array[MeshInstance3D] = []; var heat := []; var _bl := [0.0, 0.0, 0.0, 0.0]; var _brk := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var steer_node: Node3D
 var steer_basis := Basis()
@@ -58,6 +58,7 @@ func setup(cid: String, opts := {}) -> CarVisual:
 	id = cid
 	meta = load_meta(cid)
 	cid = body_of(cid)
+	rim_ring = cid == "gaplan"     # its own rim ends short of the tyre, so the ring stays in sight at every speed
 	var ps: PackedScene = load(DIR + cid + ".glb")
 	var src := ps.instantiate()
 	var parts := {}
@@ -120,7 +121,7 @@ func setup(cid: String, opts := {}) -> CarVisual:
 			if blur_mat == null: blur_mat = ShaderMaterial.new(); blur_mat.shader = load("res://shaders/rim_blur.gdshader")
 			var bi := MeshInstance3D.new(); bi.mesh = bs.mesh; bi.material_override = blur_mat; bi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; side.add_child(bi); bi.visible = false; blurs.append(bi)
 		var bl = parts.get("brl_f" if front else "brl_r")
-		if bl: var li := MeshInstance3D.new(); li.mesh = bl.mesh; side.add_child(li); _apply_materials(li); li.visible = false; barrels.append(li)
+		if bl: var li := MeshInstance3D.new(); li.mesh = bl.mesh; side.add_child(li); _apply_materials(li); li.visible = rim_ring; barrels.append(li)
 		i += 1
 	src.free()
 	if meta.has("tailbar"): _tailbar(meta.tailbar)
@@ -348,10 +349,15 @@ func animate(dt: float, steer: float, omega: Array, comp: Array, camber := 0.0) 
 		p.position.y = wheel_pos[i].y + comp[i]
 		p.rotation = Vector3(0.0, steer if i < 2 else 0.0, (camber if i % 2 == 0 else -camber))
 		spin[i] = fposmod(spin[i] - omega[i] * dt, TAU)
-		spinners[i].rotation.x = spin[i]
+		var hot := i < blurs.size() and absf(omega[i]) > 44.0
+		if not hot: spinners[i].rotation.x = spin[i]
+		if hot or _hot[i]:      # at speed the shader turns the wheel, the node stands still
+			var sp: float = fposmod(spin[i] - spinners[i].rotation.x, TAU) * (1.0 if i % 2 == 0 else -1.0) if hot else 0.0; wheel_mi[i].set_instance_shader_parameter("spin", sp)
+			if barrels.size() > i: barrels[i].set_instance_shader_parameter("spin", sp)
+			_hot[i] = hot
 		if i < blurs.size():
 			var b: float = smoothstep(14.0, 46.0, absf(omega[i])); blurs[i].visible = b > 0.02; if spokes.size() > i: spokes[i].visible = b < 0.985
-			if barrels.size() > i: barrels[i].visible = b >= 0.985
+			if barrels.size() > i: barrels[i].visible = rim_ring or b >= 0.985
 			if b > 0.02 and absf(b - _bl[i]) > 0.004: _bl[i] = b; blurs[i].set_instance_shader_parameter("amount", b)
 		var bk := Vector2(clampf((heat[i] - 330.0) / 480.0, 0.0, 1.0) if heat.size() == 4 else 0.0, smoothstep(12.0, 40.0, absf(omega[i])))
 		if bk.distance_squared_to(_brk[i]) > 1e-4: _brk[i] = bk; wheel_mi[i].set_instance_shader_parameter("brk", bk)

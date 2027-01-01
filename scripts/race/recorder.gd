@@ -57,7 +57,7 @@ func show_at(c: float, dt: float) -> void:
 	var i := clampi(int(c), 0, F.size() - 2); var u := clampf(c - i, 0.0, 1.0); var a := F[i]; var b := F[i + 1]; if a.size() != b.size(): b = a
 	race.t_race = lerpf(a[0], b[0], u); race.score = a[1]; race.knock = int(a[2]); race.elim_t = a[3]; var inf: Dictionary = race.info[race.player]; inf.lap_t = a[4]; inf.last = a[5]; inf.best = a[6]; var o := G
 	for v in race.racers:
-		var x := _xf(a, b, o, u); v.global_transform = x; v.reset_physics_interpolation(); var fl := int(a[o + 29]); v.linear_velocity = Vector3(a[o + 7], a[o + 8], a[o + 9]) if mode == PLAY else Vector3.ZERO; v.speed = Vector3(a[o + 7], a[o + 8], a[o + 9]).dot(-x.basis.z); v.grounded = 0
+		var x := _xf(a, b, o, u); v.global_transform = x; var fl := int(a[o + 29]); v.linear_velocity = Vector3(a[o + 7], a[o + 8], a[o + 9]) if mode == PLAY else Vector3.ZERO; v.speed = Vector3(a[o + 7], a[o + 8], a[o + 9]).dot(-x.basis.z); v.grounded = 0
 		for k in 4:
 			v.omega[k] = a[o + 13 + k]; v.comp[k] = lerpf(a[o + 17 + k], b[o + 17 + k], u); v.contact[k] = fl & (1 << k) != 0; if v.contact[k]: v.grounded += 1
 			v.cpoint[k] = x * (v._wp[k] + Vector3(0, v.comp[k] - a[o + 34] - v._r[k], 0)); v.cnormal[k] = x.basis.y
@@ -65,7 +65,7 @@ func show_at(c: float, dt: float) -> void:
 		var r: Dictionary = race.info[v]; r.f = a[o + 27]; r.lap = int(a[o + 28]); r.prog = r.lap * race.track.n + r.f; o += N
 	var T := race.world.traffic.cars
 	for k in mini(T.size(), int(a[9])):
-		var c2 = T[k]; c2.body.global_transform = _xf(a, b, o, u); c2.body.reset_physics_interpolation(); c2.body.visible = int(a[o + 11]) & 1 != 0; c2.spin = fposmod(c2.spin + a[o + 9] * dt / c2.r * (1.0 if mode == PLAY else -1.0), TAU); Props.car_par(c2.mi, "st", Vector4(c2.spin, 0.0, 2.0, 0.0)); o += M
+		var c2 = T[k]; c2.body.global_transform = _xf(a, b, o, u); c2.body.visible = int(a[o + 11]) & 1 != 0; c2.spin = fposmod(c2.spin + a[o + 9] * dt / c2.r * (1.0 if mode == PLAY else -1.0), TAU); Props.car_par(c2.mi, "st", Vector4(c2.spin, 0.0, 2.0, 0.0)); o += M
 	race.order = race.racers.duplicate(); race.order.sort_custom(func(p, q): return race._key(p) > race._key(q))
 ## (positions are set once per drawn frame here, so they must not be smoothed between two steps of the physics: camera and car would drift apart)
 func _still(s: bool) -> void:

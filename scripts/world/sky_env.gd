@@ -11,8 +11,10 @@ const P := {
 ## colour timing like on film: a gentle S curve, cool shade against warm light  (shade rgb, light rgb, contrast)
 const GRADE := {"day": [Vector3(-0.014, -0.003, 0.016), Vector3(0.020, 0.004, -0.020), 0.24], "golden": [Vector3(-0.004, -0.002, 0.006), Vector3(0.036, 0.006, -0.040), 0.24], "overcast": [Vector3(-0.012, 0.0, 0.014), Vector3(0.012, 0.004, -0.010), 0.16], "dusk": [Vector3(-0.006, -0.004, 0.016), Vector3(0.026, 0.002, -0.018), 0.16], "night": [Vector3(-0.010, 0.0, 0.016), Vector3(0.018, 0.003, -0.016), 0.14]}
 const WHITE_P := {"day": Color(1.0, 0.988, 0.962), "golden": Color(1.0, 0.952, 0.880), "overcast": Color(0.98, 0.99, 1.0), "dusk": Color(0.98, 0.985, 0.98), "night": Color(0.99, 0.99, 1.0)}
-static func grade(n: String) -> ImageTexture:
-	var g: Array = GRADE.get(n, GRADE.day); var wp: Color = WHITE_P.get(n, Color.WHITE); var im := Image.create_empty(512, 1, false, Image.FORMAT_RGBF)
+static func grade(n: String, m := "", k := 0.0) -> ImageTexture:     # m, k: share of another time of day
+	var g: Array = GRADE.get(n, GRADE.day); var wp: Color = WHITE_P.get(n, Color.WHITE)
+	if m != "" and k > 0.0: var h: Array = GRADE.get(m, GRADE.day); g = [g[0].lerp(h[0], k), g[1].lerp(h[1], k), lerpf(g[2], h[2], k)]; wp = wp.lerp(WHITE_P.get(m, Color.WHITE), k)
+	var im := Image.create_empty(512, 1, false, Image.FORMAT_RGBF)
 	for i in 512:
 		var x := (i + 0.5) / 512.0; var y: float = x + g[2] * x * (1.0 - x) * (2.0 * x - 1.0) * 2.0; var c: Vector3 = Vector3(y, y, y) + g[0] * ((1.0 - x) * (1.0 - x) * x * 4.0) + g[1] * (x * x * (1.0 - x) * 4.0); im.set_pixel(i, 0, Color(clampf(c.x * wp.r, 0.0, 1.0), clampf(c.y * wp.g, 0.0, 1.0), clampf(c.z * wp.b, 0.0, 1.0)))
 	return ImageTexture.create_from_image(im)

@@ -7,7 +7,7 @@ copy = "#define FMT rgba16f";
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(set = 0, binding = 0) uniform sampler2D color_tex;
 layout(set = 0, binding = 1) uniform sampler2D depth_tex;
-layout(FMT, set = 0, binding = 2) uniform restrict writeonly image2D out_img;
+layout(FMT, set = 0, binding = 2) uniform restrict image2D out_img;
 // everything is relative to the camera position of this frame, so the matrices keep their precision far from the origin
 layout(set = 0, binding = 3, std140) uniform U {
 	mat4 inv_vp; mat4 reproj; mat4 prev_vp; mat4 car_ndc;   // ndc -> camera relative ; ndc -> previous clip (static world) ; camera relative -> previous clip ; ndc -> box of the player's car
@@ -23,7 +23,7 @@ vec2 lim(vec2 v) { float l = length(v); return l > u.par.z ? v * (u.par.z / l) :
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy); ivec2 sz = ivec2(u.par2.xy); if (p.x >= sz.x || p.y >= sz.y) return;
 	vec2 uv = (vec2(p) + 0.5) / vec2(sz); vec4 c0 = texelFetch(color_tex, p, 0);
-	if (u.par.w > 0.5) { imageStore(out_img, p, c0); return; }
+	if (u.par.w > 0.5) { imageStore(out_img, p, vec4(c0.rgb, imageLoad(out_img, p).a)); return; }      // alpha tells the upscaler what is glass, smoke or spray: it has to stay as it was
 	float d = texelFetch(depth_tex, p, 0).r;
 	bool near_car = u.car_ext.w > 0.5 && in_rect(uv, u.car_rect); if (near_car && in_car(uv, d)) { imageStore(out_img, p, c0); return; }
 	int ri = -1; for (int i = int(u.par2.z) - 1; i >= 0; i--) if (in_rect(uv, u.rr[i])) ri = i;   // sorted by distance: the nearest one wins
