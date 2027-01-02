@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define SNOWK 0.0
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 // crystals that keep the light for a while: clear edges, a glowing heart, brighter when something hums near them
 uniform float pulse = 1.0; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; varying vec3 wp; varying vec3 col; varying float up; varying vec3 on;

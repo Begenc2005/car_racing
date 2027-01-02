@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "lit.gdshaderinc"
 // photogrammetry cliffs: every slab is a real rock face; rain, moss, snow and the grain of the stone are added here
 uniform sampler2DArray ca : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2DArray cn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2DArray ga : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray gn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;

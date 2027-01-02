@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+#define SNOWK 0.0
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 // rock that was cut by hand, and the timber that holds it: mine, hall and short tunnels of the old roads
 uniform sampler2DArray ga : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray gn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform sampler2D alb : source_color, filter_linear_mipmap, repeat_disable; uniform int kind = 0;

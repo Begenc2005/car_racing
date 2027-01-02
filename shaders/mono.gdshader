@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "lit.gdshaderinc"
 // brushed steel without a seam: it shows the desert that stands around it
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform sampler2D alb : source_color, filter_linear_mipmap, repeat_disable; uniform float awake = 0.0; varying vec3 wp;

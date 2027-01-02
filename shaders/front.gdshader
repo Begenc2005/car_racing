@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "front.gdshaderinc"
 uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray nrm : hint_default_white, filter_linear_mipmap, repeat_enable;

@@ -24,6 +24,10 @@ func meshes() -> void:
 	for e in J.mesh:
 		f.seek(int(e.off)); var nv := int(e.nv); var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = f.get_buffer(nv * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(nv * 8).to_vector2_array(); a[Mesh.ARRAY_TEX_UV2] = f.get_buffer(nv * 8).to_vector2_array(); a[Mesh.ARRAY_COLOR] = f.get_buffer(nv * 16).to_color_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(int(e.ni) * 4).to_int32_array()
+		if e.kind == "road":      # every piece in the same space, on the same fine grid: no pinholes where two meet
+			var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ov := Vector3(e.o[0], e.o[1], e.o[2]); e.o = [0.0, 0.0, 0.0]
+			for i in V.size(): V[i] = ((V[i] + ov) * 1024.0).round() / 1024.0
+			a[Mesh.ARRAY_VERTEX] = V
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = Vector3(e.o[0], e.o[1], e.o[2]); gr[e.kind].add_child(mi)
 		if e.kind == "road":
 			var fc := PackedVector3Array(); fc.resize(a[Mesh.ARRAY_INDEX].size()); var i := 0
@@ -59,6 +63,8 @@ func _init() -> void:
 	if all or "house" in w: arr("v", 22, "a", false, true); arr("v", 22, "n", true, true); arr("u", 7, "a", false); arr("u", 7, "n", true)
 	if all or "place" in w: place()
 	if "sil" in w: sil()
+	if "near" in w: arr("x", 14, "a", false); arr("x", 14, "n", true)
+	if "carve" in w: map("carve.bin", 4096, Image.FORMAT_R8, Image.COMPRESS_S3TC, Image.USED_CHANNELS_R, "carve.res", false)
 	if all or "maps" in w:
 		map("height.bin", 4096, Image.FORMAT_R16, -1, 0, "height.res", false); map("nrm.bin", 4096 if R == "land" else 8192, Image.FORMAT_RG8, Image.COMPRESS_S3TC, Image.USED_CHANNELS_RG, "nrm.res"); map("ctrl.bin", 4096, Image.FORMAT_RGBA8, Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA, "ctrl.res"); map("veg.bin", 4096, Image.FORMAT_RGBA8, -1, 0, "veg.res", false)
 	if all or "maps" in w or "vis" in w:

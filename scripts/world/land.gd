@@ -40,6 +40,7 @@ func load_all() -> void:
 	env = SkyEnv.new(); add_child(env); traffic = Traffic.new(); traffic.file = "res://data/" + KEY + "_lanes.json"; traffic.narrow = true; add_child(traffic)
 	probe = ReflectionProbe.new(); add_child(probe); probe.visible = false; lamps = LampLights.new(); add_child(lamps); grass = Grass.new(); add_child(grass); grass.visible = false
 	life = Life.new(); add_child(life); _life(); refl = PackedVector3Array([Vector3.ZERO])
+	trk = Tracks.new(); add_child(trk); trk.setup(int(Game.g("detail"))); CarFX.world_tracks = trk; Vehicle.roofed = _roof
 	ready_ok = true; loading.emit(1.0)
 ## what another country does differently
 func _extra(_g: Dictionary) -> void: pass
@@ -66,6 +67,10 @@ static func blk(n: String, half: bool, own := -1) -> Texture2DArray:
 		else: L.append(Image.create_from_data(w, w, true, fmt, b))
 	if own >= 0 and DIR != "res://world/land/" and FileAccess.file_exists(DIR + "%s_%d.blk" % [n, own]):      # its own sheet of signs
 		var g := FileAccess.open_compressed(DIR + "%s_%d.blk" % [n, own], FileAccess.READ, FileAccess.COMPRESSION_ZSTD); g.get_32(); g.get_32(); g.get_32(); var b := g.get_buffer(g.get_32()); L[own] = Image.create_from_data(w / 2, w / 2, true, fmt, b.slice(top)) if half else Image.create_from_data(w, w, true, fmt, b)
+	var t := Texture2DArray.new(); t.create_from_images(L); return t
+static func blk_file(p: String) -> Texture2DArray:
+	var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var c := f.get_32(); var w := f.get_32(); var fmt := f.get_32(); var L: Array[Image] = []
+	for i in c: L.append(Image.create_from_data(w, w, true, fmt, f.get_buffer(f.get_32())))
 	var t := Texture2DArray.new(); t.create_from_images(L); return t
 # ---------------------------------------------------------------- ground
 func hraw(i: int, j: int) -> float: i = clampi(i, 0, hn - 1); j = clampi(j, 0, hn - 1); return hb.decode_u16((j * hn + i) * 2) / 65535.0 * YR + Y0
@@ -150,6 +155,7 @@ func _phys(_dt: float) -> void:
 func gi_images(t: String) -> Dictionary: return {"sun": load(DIR + "sun_%s.res" % t), "refl": load(DIR + "refl_%s.res" % t), "shade": load(DIR + "shade_%s.res" % t) if t != "overcast" else null}
 func _sun_e() -> float: return SkyEnv.P[env.cur].e * (2.6 if env.cur == "night" else 1.0)
 func _haze(r: float) -> void: _air(r)
+func _gain() -> float: return lgain[gi_tod]
 func set_gi(t: String) -> void:
 	if gi_tod != t:
 		var o: Dictionary = ready_gi.get(t, {}); ready_gi = {}; if o.is_empty(): o = gi_images(t)
@@ -157,18 +163,24 @@ func set_gi(t: String) -> void:
 		if t != "overcast": var r: Resource = o.shade; tex.ix = ImageTexture.create_from_image(r.get_meta("ix")); tex.tiles = ImageTexture.create_from_image(r.get_meta("im")); tex.rows = float(r.get_meta("rows"))
 		else: var im := Image.create_empty(265, 265, false, Image.FORMAT_RG8); im.fill(Color(1, 1, 0)); tex.ix = ImageTexture.create_from_image(im); tex.tiles = null; tex.rows = 1.0
 	bind_gi()
+var cold := 0.0; var trk: Tracks
+func season(k: float) -> void: cold = k; dazzle = lerpf(1.0, {"day": 0.72, "golden": 0.80, "overcast": 0.84, "dusk": 0.90}.get(gi_tod, 0.85), k); bind_gi(); _air()      # white land all around: the eye closes a little
 func bind_gi() -> void:
 	if gi_tod == "": return
 	var R := RenderingServer; var l: Dictionary = light[gi_tod]; R.global_shader_parameter_set("land_on", 1.0); R.global_shader_parameter_set("land_lampm", tex.lampm.get_rid()); R.global_shader_parameter_set("land_vis", tex.vis.get_rid()); R.global_shader_parameter_set("land_sun", tex.sun.get_rid()); R.global_shader_parameter_set("land_tun", tex.tun.get_rid()); R.global_shader_parameter_set("gi_refl", tex.refl.get_rid()); R.global_shader_parameter_set("land_ix", tex.ix.get_rid()); R.global_shader_parameter_set("land_rows", tex.rows)
 	if tex.tiles: R.global_shader_parameter_set("land_tiles", tex.tiles.get_rid())
-	R.global_shader_parameter_set("gi_gain", lgain[gi_tod])
+	R.global_shader_parameter_set("gi_gain", _gain() * _dim())
 	if gi_tod == "night": var np: Dictionary = SkyEnv.P.night; env.sun.light_energy = np.e * 2.6; R.global_shader_parameter_set("sun_color", np.sun * env.sun.light_energy); (env.env.sky.sky_material as ShaderMaterial).set_shader_parameter("energy", np.sky_e * MOON)      # no street lamps out here: the moon has to do the work
-	R.global_shader_parameter_set("land_up", Vector3(l.up[0], l.up[1], l.up[2])); R.global_shader_parameter_set("land_gnd", Vector3(l.gnd[0], l.gnd[1], l.gnd[2])); R.global_shader_parameter_set("land_dir", Vector4(l.dir[0], l.dir[1], l.dir[2], l.dir[3])); R.global_shader_parameter_set("land_lamp", Vector3(1.0, 0.80, 0.55) * 0.42 / lgain[gi_tod] / maxf(env.exp0, 0.5))
+	R.global_shader_parameter_set("land_up", Vector3(l.up[0], l.up[1], l.up[2])); var gn3 := Vector3(l.gnd[0], l.gnd[1], l.gnd[2]); var up3 := Vector3(l.up[0], l.up[1], l.up[2]); R.global_shader_parameter_set("land_gnd", gn3.lerp(Vector3(0.94, 0.98, 1.06) * (gn3.dot(Vector3(0.3, 0.6, 0.1)) * 1.3 + up3.dot(Vector3(0.3, 0.6, 0.1)) * 0.55), cold)); R.global_shader_parameter_set("land_dir", Vector4(l.dir[0], l.dir[1], l.dir[2], l.dir[3])); R.global_shader_parameter_set("land_lamp", Vector3(1.0, 0.80, 0.55) * 0.42 / lgain[gi_tod] / maxf(env.exp0, 0.5))
 	R.global_shader_parameter_set("gi_rp", Vector4(0, 1, 0, 1)); _air()
+func _roof(p: Vector3) -> bool:
+	for t in info.tun: var d := Vector2(p.x - t[0], p.z - t[2]); if d.length_squared() < 90.0 and d.dot(Vector2(t[3], t[4])) < 0.0: return true
+	return false
 func unbind() -> void: Tyre.ground = Callable(); RenderingServer.global_shader_parameter_set("land_on", 0.0); RenderingServer.global_shader_parameter_set("cloud_p", Vector4(0, 0, 0.0002, 0)); RenderingServer.global_shader_parameter_set("air_r", Vector4.ZERO)
 func _air(wet := -1.0) -> void:
+	if gi_tod == "": return
 	var a: Array = airp[gi_tod]; if wet < 0.0: wet = 1.0 if env.rain else 0.0
-	var p: Dictionary = SkyEnv.P[gi_tod]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(a[0] * (1.0 + 4.0 * wet), p.sky_e * (MOON if gi_tod == "night" else 1.0), a[1], {"dusk": 0.62, "golden": 1.15}.get(gi_tod, 0.0))); RenderingServer.global_shader_parameter_set("air_r", Vector4(0.0000058 * a[2], 0.0000135 * a[2], 0.0000331 * a[2], a[3] * (1.0 + 2.0 * wet)))
+	var p: Dictionary = SkyEnv.P[gi_tod]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(a[0] * (1.0 + 4.0 * wet), p.sky_e * (MOON if gi_tod == "night" else 1.0) * veil_b * lerpf(1.0, veil_a, 0.5), a[1], {"dusk": 0.62, "golden": 1.15}.get(gi_tod, 0.0))); RenderingServer.global_shader_parameter_set("air_r", Vector4(0.0000058 * a[2], 0.0000135 * a[2], 0.0000331 * a[2], a[3] * (1.0 + 2.0 * wet)))
 ## mist with light shafts: the sun reaches the air only where it reaches the ground behind it
 var fogv: FogVolume; var _fk := 1.0
 const VFOG := {"day": [0.0005, Color(0.95, 0.97, 1.0), 0.60, 0.9], "golden": [0.0011, Color(1.0, 0.95, 0.88), 0.74, 1.0], "overcast": [0.0026, Color(0.95, 0.97, 1.0), 0.3, 0.0], "dusk": [0.0018, Color(0.94, 0.92, 1.0), 0.66, 1.0], "night": [0.0034, Color(0.90, 0.94, 1.0), 0.45, 0.7]}

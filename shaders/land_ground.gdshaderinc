@@ -76,6 +76,7 @@ Ground ground(vec3 wp, vec3 wn, float dist) {
 	// old snow in the high gullies and on ledges
 	float ksn = smoothstep(610.0, 900.0, wp.y + (n1.g - 0.5) * 340.0 + (n2.g - 0.5) * 120.0 - sl * 420.0 + wn.z * -150.0); if (ksn > 0.01) { g.c = mix(g.c, vec3(0.74, 0.76, 0.80), ksn); g.n = normalize(mix(g.n, wn, ksn * 0.8)); fr = mix(fr, 0.55, ksn); }
 	g.c = mix(vec3(dot(g.c, vec3(0.3, 0.6, 0.1))), g.c, mix(1.0, 0.60, night));      // the eye sees little colour after dark
-	g.rough = fr; return g;
+	g.rough = fr; if (winter.x > 0.01) snow_lay(g.c, g.n, g.rough, g.ao, wp, wn, winter.x, dist); else if (track_p.w > 0.5 && dist < 70.0) print_lay(g.c, g.n, g.rough, g.ao, wp, 0.85 * (1.0 - kr), dist, wetness);
+	return g;
 }
 #endif

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define SNOWK 0.0
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 #include "land_ground.gdshaderinc"
 // height field drawn as a quad tree of equal grids; every level melts into the next coarser one before it is swapped

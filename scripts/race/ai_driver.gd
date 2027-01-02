@@ -13,8 +13,8 @@ func _room(gap: float, vo: float, closing: float, over: float) -> float:
 	return vo + sqrt(2.0 * 8.5 * maxf(gap - 0.3, 0.0))
 ## corner speeds and braking points from what this car can really do on this surface
 func plan() -> void:
-	var wet: float = v._wet; var ab: float = v.spec.brake * 9.81 * 0.78 * lerpf(0.60, 0.86, skill) * (1.0 - 0.12 * wet)
-	prof = t.speed_profile(lerpf(8.6, 12.8, skill) * v.spec.mu * (1.0 - 0.20 * wet), ab, v.spec.vmax / 3.6 * lerpf(0.86, 1.0, skill))
+	var wet: float = v._wet; var ab: float = v.spec.brake * 9.81 * 0.78 * lerpf(0.60, 0.86, skill) * (1.0 - 0.12 * wet) * (1.0 - 0.42 * Tyre.cold)
+	prof = t.speed_profile(lerpf(8.6, 12.8, skill) * v.spec.mu * (1.0 - 0.20 * wet) * (1.0 - 0.46 * Tyre.cold), ab, v.spec.vmax / 3.6 * lerpf(0.86, 1.0, skill))
 	for r in ramps:   # no brakes in the air: arrive at the ramp slow enough for the landing
 		var a := int(r[0]) - 4; var lo := 1e9
 		for q in range(44, -1, -1): var j := posmod(a + q, t.n); lo = minf(lo, prof[j]); prof[j] = lo

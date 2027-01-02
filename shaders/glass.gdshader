@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define SNOWK 0.0
 // Window shader: frames, mullions, spandrels and photographic interiors projected into a virtual room behind the pane.
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2DArray rooms : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D groundmap : filter_linear, repeat_disable;

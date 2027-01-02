@@ -9,6 +9,9 @@ void light() {
 #else
 	DIFFUSE_LIGHT += LIGHT_COLOR * (d * s * 0.31830989) * (1.0 - METALLIC);
 #endif
+#ifdef AIRY
+	s *= v_air;      // thick air swallows the glint
+#endif
 	if (d * s > 0.0) {
 		vec3 h = normalize(LIGHT + VIEW); float nv = max(dot(NORMAL, VIEW), 1e-3); float a = max(ROUGHNESS * ROUGHNESS, 0.002);
 		vec3 f0 = mix(vec3(0.04), ALBEDO, METALLIC); float vh = pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);

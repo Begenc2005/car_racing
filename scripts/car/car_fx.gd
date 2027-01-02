@@ -54,7 +54,9 @@ func _v4(a: Vector3) -> Vector4: return Vector4(a.x, a.y, a.z, 0.0)
 func _exit_tree() -> void: if player: RenderingServer.global_shader_parameter_set("head_p", Vector4.ZERO)
 var dns := [0.2, 0.2]; var spr: GPUParticles3D; var sprm: ShaderMaterial; static var _sprd: ShaderMaterial; static var _cam_v := Vector3.ZERO
 ## dust from loose ground, in the colour of what lies there; wet ground throws clods instead of clouds
-const DUST := {"gravel": Vector3(0.62, 0.55, 0.46), "scree": Vector3(0.58, 0.56, 0.52), "dirt": Vector3(0.40, 0.30, 0.21), "grass": Vector3(0.44, 0.40, 0.26), "sand": Vector3(0.80, 0.70, 0.54), "rock": Vector3(0.52, 0.51, 0.49), "snow": Vector3(1.0, 1.0, 1.04)}
+const DUST := {"gravel": Vector3(0.62, 0.55, 0.46), "scree": Vector3(0.58, 0.56, 0.52), "dirt": Vector3(0.40, 0.30, 0.21), "grass": Vector3(0.44, 0.40, 0.26), "sand": Vector3(0.80, 0.70, 0.54), "rock": Vector3(0.52, 0.51, 0.49), "snow": Vector3(1.0, 1.0, 1.04), "pack": Vector3(1.0, 1.0, 1.04)}
+## how deep a tyre sinks in: these leave a rut
+const PRINT := {"snow": 0.95, "pack": 0.52, "sand": 0.80, "dirt": 0.50, "gravel": 0.34, "scree": 0.30, "grass": 0.26}
 var dust: Array[GPUParticles3D] = []; var dmat: Array[ShaderMaterial] = []; var dlv := [0.0, 0.0]; static var _dm: ParticleProcessMaterial
 func _mk_dust() -> void:
 	if _dm == null: _dm = _sm.duplicate(); _dm.initial_velocity_min = 0.6; _dm.initial_velocity_max = 2.6; _dm.gravity = Vector3(0.25, -0.25, 0.1); _dm.damping_min = 1.0; _dm.damping_max = 2.4; _dm.scale_min = 1.0; _dm.scale_max = 2.3; _dm.inherit_velocity_ratio = 0.22; _dm.spread = 55.0
@@ -64,6 +66,7 @@ func _dust(dt: float) -> void:
 	var sv := v.linear_velocity.length(); var ls: String = v.surface[2]
 	if v.contact[2] and DUST.has(ls) and ls != "rock":     # a few kilometres of gravel and the paint has another colour; asphalt in the rain washes it off again
 		var mc: Vector3 = DUST[ls]; if v.vis: v.vis.set_mud(v.vis.mud + dt * clampf(sv / 30.0, 0.0, 1.5) * (0.022 if ls == "gravel" else 0.034) * (1.0 + 1.6 * wet) * (1.0 - 0.6 * v.vis.mud), Color(mc.x, mc.y, mc.z) * 0.82)
+	elif Vehicle.wind.length_squared() > 0.8 and v.vis: v.vis.set_mud(minf(v.vis.mud + dt * 0.010, 0.75), Color(0.66, 0.50, 0.34) * 0.82)      # a sandstorm dusts everything
 	elif wet > 0.5 and v.vis and v.vis.mud > 0.0: v.vis.set_mud(v.vis.mud - dt * 0.006 * clampf(sv / 20.0, 0.2, 1.5))
 	for i in 2:
 		var w := 2 + i; var sf: String = v.surface[w]; var on: bool = v.contact[w] and DUST.has(sf) and sv > 3.5
@@ -103,11 +106,12 @@ func _phys(_dt: float) -> void:
 		if v.contact[w]:
 			s = clampf((v.slip[w] - 1.35) * 0.55, 0.0, 1.0) * clampf(vl / 6.0 + v.slip_long[w] * 0.3, 0.0, 1.0)
 			if v.drift: s = maxf(s, 0.75)
+			if v.surface[w] == "ice": s *= 0.1
 			if DUST.has(v.surface[w]): s *= 0.0 if v.surface[w] != "gravel" else 0.15
 		if wet > 0.5: smoke[i].emitting = s > 0.6; smoke[i].amount_ratio = 0.6; smoke[i].set_instance_shader_parameter("dn", 0.25); s *= 0.25
 		else: smoke[i].emitting = s > 0.12; smoke[i].amount_ratio = 0.7 + 0.3 * clampf(s, 0.0, 1.0); dns[i] = move_toward(dns[i], clampf(s * 1.1, 0.12, 1.0), _dt * 2.5); smoke[i].set_instance_shader_parameter("dn", dns[i])
 		if skids: skids.mark(key + w, v.cpoint[w], v.cnormal[w], 0.27, s * 0.8 if v.contact[w] else 0.0)
-	_dust(_dt)
+	_dust(_dt); _ruts(vl_())
 	if spr:
 		var sv := v.linear_velocity.length(); var gr: bool = v.contact[2] or v.contact[3]; spr.emitting = gr and sv > 6.0 and not in_tun
 		if spr.emitting: spr.amount_ratio = clampf(sv / 45.0, 0.25, 1.0); sprm.set_shader_parameter("pw", smoothstep(6.0, 52.0, sv)); sprm.set_shader_parameter("base_v", v.linear_velocity); sprm.set_shader_parameter("pud", Vector4(v.pud[0], v.pud[1], v.pud[2], v.pud[3]))
@@ -116,6 +120,16 @@ func _phys(_dt: float) -> void:
 		if on: scrape.global_position = v.scr_p; scrape.amount_ratio = clampf(v.scr_v / 45.0, 0.12, 1.0); scm.set_shader_parameter("dir", v.scr_d * 0.9 + v.scr_n * 0.35 + Vector3.UP * 0.25); scm.set_shader_parameter("base_v", v.linear_velocity * 0.35); scm.set_shader_parameter("floor_y", v.global_position.y)
 	for i in 2:
 		if player and skids: skids.mark(key + i, v.cpoint[i], v.cnormal[i], 0.22, clampf((v.slip[i] - 1.5) * 0.5, 0.0, 0.7) if v.contact[i] else 0.0)
+func vl_() -> float: return v.linear_velocity.length()
+func _ruts(vl: float) -> void:
+	var T: Tracks = world_tracks; if T == null or not is_instance_valid(T): return
+	if player: T.follow(v.global_position)
+	elif v.global_position.distance_squared_to(Vector3(T.mid.x, v.global_position.y, T.mid.y)) > 160.0 * 160.0: return
+	for i in 4:
+		var k: float = PRINT.get(v.surface[i], 0.0) if v.contact[i] else 0.0
+		if k <= 0.0 or vl < 0.3: T.lift(key + i); continue
+		k *= 1.0 + (0.35 if wet > 0.5 and v.surface[i] in ["dirt", "grass", "gravel"] else 0.0) + clampf((v.slip[i] - 1.0) * 0.25, 0.0, 0.35); T.mark(key + i, v.cpoint[i], 0.26 if not v.offroad() else 0.31, minf(k, 1.0))
+static var world_tracks: Tracks
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("car_fx.f", t0_)
 func _frame(dt: float) -> void:
 	if v == null: return

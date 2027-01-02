@@ -94,7 +94,7 @@ func set_gi(t: String) -> void:
 ## hand the baked light of the city to all shaders (the garage borrows these slots while the menus are open)
 func bind_gi() -> void:
 	if gi_tex.is_empty(): return
-	var rs := RenderingServer; var t := gi_tod; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", GAIN[t])
+	var rs := RenderingServer; var t := gi_tod; rs.global_shader_parameter_set("gi_vert", gi_tex.v.get_rid()); rs.global_shader_parameter_set("gi_ground", gi_tex.g.get_rid()); rs.global_shader_parameter_set("gi_probe", gi_tex.p.get_rid()); rs.global_shader_parameter_set("gi_refl", gi_tex.r.get_rid()); rs.global_shader_parameter_set("gi_gain", _gain() * _dim())
 ## draw the static sun shadow map for a region (track or menu shot)
 func shadow_region(box: Rect2) -> void:
 	var g := grass.visible; grass.visible = false; await sunmap.capture(self, box, -8.0, 60.0, sun_dir(), 2048 if int(q.get("shadows", 1)) == 0 else (4096 if int(q.get("shadows", 1)) < 3 else 8192)); grass.visible = g
@@ -190,11 +190,18 @@ func lights_env() -> void:
 ## under rain clouds the sun throws no shadow worth a second drawing of all cars (the shade under them is baked)
 func _shadow() -> void: env.sun.shadow_enabled = int(q.get("shadows", 1)) > (1 if env.rain else 0); env.env.ssr_enabled = int(q.get("ssr", 0)) > 0 and not env.rain      # in the rain the cars have their own mirror (road_mirror.gd)
 ## weather between dry and rain, in steps too small to see: water on the road 0..1, rain in the air 0..1, light that the clouds let through 0..1
+var dazzle := 1.0; var storm_sun := 1.0; var veil_a := 1.0; var veil_b := 1.0; var _hr := 0.0      # clouds of the passing day, clouds of a thunderstorm
+func set_veil(a: float, b: float) -> void:
+	if absf(a - veil_a) + absf(b - veil_b) < 0.004 and not (a * b > 0.999 and veil_a * veil_b < 0.999): return
+	veil_a = a; veil_b = b; (env.env.sky.sky_material as ShaderMaterial).set_shader_parameter("veil", a * b); _haze(_hr); RenderingServer.global_shader_parameter_set("gi_gain", _gain() * _dim())
+func _gain() -> float: return GAIN[env.cur]
+func _dim() -> float: return lerpf(lerpf(0.46, 1.0, clampf((veil_b - 0.34) / 0.66, 0.0, 1.0)), 1.0, float(SkyEnv.P[env.cur].night) * 0.7)
 func weather(lvl: float, r: float, sun_k: float) -> void:
-	var was := env.rain; env.lvl = lvl; env.rain = r > 0.35; var p: Dictionary = SkyEnv.P[env.cur]; var R := RenderingServer; env.sun.light_energy = _sun_e() * (lerpf(1.0, 0.35, r) if p.e > 0.3 else 1.0) * sun_k; R.global_shader_parameter_set("sun_color", p.sun * env.sun.light_energy); R.global_shader_parameter_set("wetness", lvl); R.global_shader_parameter_set("rain_amount", r); _haze(r)
+	sun_k *= storm_sun
+	var was := env.rain; env.lvl = lvl; env.rain = r > 0.35; var p: Dictionary = SkyEnv.P[env.cur]; var R := RenderingServer; env.sun.light_energy = _sun_e() * (lerpf(1.0, 0.35, r) if p.e > 0.3 else 1.0) * sun_k; R.global_shader_parameter_set("sun_color", p.sun * env.sun.light_energy); R.global_shader_parameter_set("wetness", lvl); R.global_shader_parameter_set("rain_amount", r); _hr = r; _haze(r)
 	if was != env.rain: _shadow(); _vfog()
 func _sun_e() -> float: return SkyEnv.P[env.cur].e
-func _haze(r: float) -> void: var p: Dictionary = SkyEnv.P[env.cur]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * lerpf(1.0, 1.35, r), p.sky_e, 0.0045 if p.night < 0.5 else 0.007, {"dusk": 0.62, "golden": 1.15}.get(env.cur, 0.0)))
+func _haze(r: float) -> void: var p: Dictionary = SkyEnv.P[env.cur]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(p.fd * lerpf(1.0, 1.35, r), p.sky_e * veil_b, 0.0045 if p.night < 0.5 else 0.007, {"dusk": 0.62, "golden": 1.15}.get(env.cur, 0.0)))
 func set_time(t: String, wet: bool, damp := false) -> void: env.apply(t, wet, damp); _shadow(); set_gi(t); screens.set_time(t, wet); _vfog(); lights_env(); traffic.dark = LampGlow.dark(float(SkyEnv.P[t].night), 1.0 if wet else 0.0)
 ## ---- quality
 func apply_quality(s: Dictionary) -> void:

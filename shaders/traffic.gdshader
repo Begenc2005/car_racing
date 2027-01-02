@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define SNOWK 0.0
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2D a_tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D m_tex : filter_linear_mipmap;
 uniform sampler2D groundmap : filter_linear, repeat_disable;

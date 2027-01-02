@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "lit.gdshaderinc"
 global uniform float sig_time;
 uniform sampler2D groundmap : filter_linear, repeat_disable;

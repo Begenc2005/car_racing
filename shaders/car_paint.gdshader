@@ -1,7 +1,9 @@
 shader_type spatial;
 render_mode specular_schlick_ggx, cull_back;
+#define SNOWK 0.0
 // Automotive paint for the open world: pigment + metallic flake base under a mirror clearcoat, lit by the baked city light.
 #define PAINT
+#define AIRY
 #include "lit.gdshaderinc"
 uniform vec3 base_color : source_color = vec3(0.5, 0.0, 0.0);
 uniform vec3 edge_color : source_color = vec3(0.1, 0.0, 0.0);

@@ -73,5 +73,7 @@ Meridian City, its streets, buildings, tracks and every brand name in this game 
 Relief: airborne laser scan, **U.S. Geological Survey 3D Elevation Program** (public domain) · Colour of the ground: aerial photographs of the **USDA National Agriculture Imagery Program**, via The National Map (public domain) · Old roads: USGS National Transportation Dataset (public domain)  
 Desert shrubs, boulders, dead wood, soil and rock: **Poly Haven** and **ambientCG** (CC0)  
 Arched hangar, airliner (repainted): **ALEX SAMUSENKO** · Saucer: **Dennis Scheucher** · Satellite: **Danil Solomyanko** · Lantern, water tank, rails: **Freepoly.org** (CC0) · Drums: **Mad Lobster Workshop** · Camp fire: **Nobody** · Tent: **Harrison Costa** · Wagon: **Hesoyam 3dart** · Radio mast: **Amirreza Faraji** (BlenderKit, royalty free; airliner CC0)  
-The canyon is modelled on a real landscape; its roads, buildings, names and stories are invented.  
+The canyon is modelled on a real landscape; its roads, buildings, names and stories are invented.
   
+**CONTROLLER APP (Meridian Pad)**  
+Icons: Material Design Icons by Pictogrammers and contributors (Apache License 2.0) · lettering: Rajdhani, Indian Type Foundry (SIL Open Font License)  

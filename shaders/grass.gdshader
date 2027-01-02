@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords, skip_vertex_transform;
+#define SNOWK 0.0
 #define LEAF_LIGHT
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2D hmap : filter_nearest, repeat_disable; uniform sampler2D hcity : filter_nearest, repeat_disable;   // open land (1.25 m cells) and lawns, medians and parks in town (0.5 m cells)
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;

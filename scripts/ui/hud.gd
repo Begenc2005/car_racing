@@ -62,6 +62,7 @@ func _ev(k: String, d: Dictionary) -> void:
 		"hit": if d.s > 1.2: Snd.crash(d.s)
 		"prop": var kn: String = d.get("kind", ""); var gl := kn in ["phone", "citylight", "busstop", "vending", "telbooth"]; Snd.any("glass" if gl else ("hit_soft" if kn in ["bin", "trash", "cone", "parasol", "urn", "keepright", "planter", "cafe", "beach", "tree", "bollard"] else "hit_metal"), -5.0, randf_range(0.92, 1.2)); if randf() < 0.4: Snd.any("debris", -15.0, randf_range(1.0, 1.25))
 		"dmode": dmg = 1.0; note(Loc.up("dm_" + d.k) if d.ok else Loc.t("dm_slow"), Kit.TX if d.ok else Color(1.0, 0.45, 0.25))
+		"wiper": note(Loc.t("wp_%d" % int(d.m)), Kit.TX)
 		"lamps": var pv := race.player; note(Loc.t(("lm_z1" if pv.hazard else "lm_z0") if d.has("haz") else (("lm_h1" if pv.high else "lm_h0") if d.has("beam") else "lm_%d" % pv.lamps)), Kit.TX)
 		"aid": _aid(d)
 		"norewind": note(Loc.t("rw_none") if race.rec.left <= 0 else Loc.t("rw_soon"), Color(1.0, 0.45, 0.25))
@@ -101,12 +102,13 @@ func _draw() -> void:
 	if l_pos.visible:
 		Kit.rrect(self, Rect2(45, 26, 242, 106), gl, 12.0, ed); var pc := Vector2(236, 79); var pr := clampf(race.info[race.player].prog / maxf(float(race.track.n * race.laps), 1.0), 0.0, 1.0) if race.cfg.mode in ["race", "time"] else -1.0
 		if pr >= 0.0: draw_arc(pc, 33, 0, TAU, 64, Color(1, 1, 1, 0.13), 5.0, true); draw_arc(pc, 33, -PI * 0.5, -PI * 0.5 + TAU * pr, 64, Kit.ACC2, 5.0, true); draw_string(Kit.font(700), pc + Vector2(-33, 7), "%d%%" % int(pr * 100.0), HORIZONTAL_ALIGNMENT_CENTER, 66, 20, Kit.TX)
+	var cc := get_viewport().get_camera_3d() as ChaseCam; var seated: bool = cc != null and cc.cab != null and cc.cab.on; if seated: draw_set_transform(Vector2(0, 6000))      # in the cockpit the instruments of the car take over
 	var v := race.player; var c := Vector2(size.x - 210, size.y - 190) + Vector2(randf_range(-4, 4), randf_range(-4, 4)) * hitf; var R := 132.0; var a0 := deg_to_rad(140.0); var a1 := deg_to_rad(400.0); draw_texture_rect(soft, Rect2(c - Vector2.ONE * (R + 62), Vector2.ONE * (R + 62) * 2.0), false); draw_arc(c, R, a0, a1, 96, Color(1, 1, 1, 0.16), 5.0, true); draw_arc(c, R + 9.0, a0, a1, 96, Color(1, 1, 1, 0.10), 1.5, true)
 	var u := clampf(rp, 0.0, 1.02); var col := Kit.TX.lerp(Kit.ACC, smoothstep(0.72, 0.95, u)); draw_arc(c, R, a0, lerpf(a0, a1, u), 96, Color(col, 0.22), 15.0, true); draw_arc(c, R, a0, lerpf(a0, a1, u), 96, col, 7.0, true); draw_arc(c, R + 9.0, lerpf(a0, a1, 0.92), a1, 16, Color(1, 0.16, 0.10, 0.95), 3.0, true); var tip := lerpf(a0, a1, minf(u, 1.0)); draw_circle(c + Vector2(cos(tip), sin(tip)) * R, 6.5, Color.WHITE, true, -1.0, true)
 	if v.spec.idle > 0.0:
 		var n := int(v.spec.red / 1000.0); for i in n + 1: var a := lerpf(a0, a1, i * 1000.0 / v.spec.red); var d := Vector2(cos(a), sin(a)); draw_line(c + d * (R - 15), c + d * (R - 9), Color(1, 1, 1, 0.7), 2.0, true); draw_string(Kit.font(600), c + d * (R - 28) + Vector2(-5, 5), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
 	var s := str(int(round(sp))); draw_string(Kit.num(), c + Vector2(-110, 26), s, HORIZONTAL_ALIGNMENT_CENTER, 210, 78, Color.WHITE); draw_string(Kit.font(600), c + Vector2(-110, 50), Loc.up("km") if int(Game.s.units) == 0 else Loc.up("mph"), HORIZONTAL_ALIGNMENT_CENTER, 220, 18, Kit.DIM); var g := "R" if v.rev else ("N" if race.state == Race.S.COUNT or race.state == Race.S.INTRO else ("D" if v.spec.gears.size() == 1 else str(v.gear))); Kit.rrect(self, Rect2(c.x - 21, c.y + 64, 42, 42), Color(Kit.ACC2, 0.95), 7.0); draw_string(Kit.title(), c + Vector2(-21, 97), g, HORIZONTAL_ALIGNMENT_CENTER, 42, 34, Color(0.08, 0.06, 0.03))
-	_tyres(v, Vector2(c.x - R - 84.0, c.y + 8.0)); _mode(v, c, R); _lamps(v, c, R); _plates(v, Vector2(c.x - R - 84.0, c.y + 8.0)); _extras(v)
+	_tyres(v, Vector2(c.x - R - 84.0, c.y + 8.0)); _mode(v, c, R); _lamps(v, c, R); _plates(v, Vector2(c.x - R - 84.0, c.y + 8.0)); draw_set_transform(Vector2.ZERO); _extras(v)
 	# nitro bar: three charges
 	var bw := 420.0; var bx := size.x * 0.5 - bw * 0.5; var by := size.y - 54.0; Kit.rrect(self, Rect2(bx - 5, by - 5, bw + 10, 20), Color(0.05, 0.05, 0.055, 0.55), 10.0, Color(1, 1, 1, 0.14)); var nc: Color = [Kit.CY, Color(0.35, 0.58, 1.0), Color(0.35, 0.95, 1.0), Color(0.80, 0.35, 1.0)][v.nitro_on]; var full := v.nitro > 0.93
 	if full and v.nitro_on == 0: nc = Color(0.80, 0.35, 1.0).lerp(Kit.CY, 0.5 + 0.5 * sin(pulse * 7.0))

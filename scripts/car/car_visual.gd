@@ -344,6 +344,7 @@ func lean(dt: float, lat: float, lon: float) -> void:
 	var tg := Vector2(clampf(lon, -1.6, 1.4) * 0.024, clampf(lat, -2.2, 2.2) * 0.026); var h := minf(dt, 0.033)
 	_lv += ((tg - _ln) * 150.0 - _lv * 15.0) * h; _ln += _lv * h; body.rotation.x = _ln.x; body.rotation.z = _ln.y
 ## Per frame visual update. omega in rad/s, comp = suspension offset in metres (up positive)
+func paint_now() -> Color: var c = paint_mat.get_shader_parameter("base_color") if paint_mat else null; return c if c is Color else Color.WHITE
 func animate(dt: float, steer: float, omega: Array, comp: Array, camber := 0.0) -> void:
 	for i in 4:
 		var p := pivots[i]

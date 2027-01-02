@@ -24,6 +24,7 @@ func _mode(k: String, ok: bool) -> void:
 	if ok and Game.d.cars.has(v.vis.id): Game.d.cars[v.vis.id]["dm"] = k
 func rumble(a: float, t: float) -> void:
 	for j in Input.get_connected_joypads(): Input.start_joy_vibration(j, a * 0.6, a, t)
+	Phone.rumble(a * 0.6, a, t)
 func _physics_process(dt: float) -> void:
 	if v == null or v.ai or not on: return
 	if race.rec.mode == Recorder.BACK:
@@ -31,9 +32,14 @@ func _physics_process(dt: float) -> void:
 		return
 	if race.rec.mode == Recorder.PLAY: return
 	if Input.is_action_just_pressed("rewind") and not race.rec.back_start(): race.event.emit("norewind", {})
-	cd = maxf(cd - dt, 0.0); v.in_throttle = Binds.strength("acc"); v.in_brake = Binds.strength("brk"); var a := Binds.strength("right") - Binds.strength("left"); var wh := int(Game.s.get("wheel", 0)) == 1; a = signf(a) * (minf(maxf(absf(a) - float(Game.s.get("wh_dead", 0.0)), 0.0) * float(Game.s.get("wh_sens", 1.0)) * 1.06, 1.0) if wh else pow(absf(a), 1.35)); st = a if wh else move_toward(st, a, dt * (7.0 if absf(a) > absf(st) else 9.0)); v.in_steer = st; v.in_hand = Input.is_action_pressed("drift"); v.in_nitro = Input.is_action_pressed("nitro"); cam.look_back = Input.is_action_pressed("look")
+	cd = maxf(cd - dt, 0.0); v.in_throttle = Binds.strength("acc"); v.in_brake = Binds.strength("brk"); var a := Binds.strength("right") - Binds.strength("left"); var wh := int(Game.s.get("wheel", 0)) == 1; a = signf(a) * (minf(maxf(absf(a) - float(Game.s.get("wh_dead", 0.0)), 0.0) * float(Game.s.get("wh_sens", 1.0)) * 1.06, 1.0) if wh else pow(absf(a), 1.35)); st = a if wh else move_toward(st, a, dt * (7.0 if absf(a) > absf(st) else 9.0)); v.in_steer = st; if Phone.on: _phone(dt)
+	v.in_hand = Input.is_action_pressed("drift") or Phone.on and Phone.hand > 0.35; v.in_nitro = Input.is_action_pressed("nitro"); cam.look_back = Input.is_action_pressed("look")
 	if v.drift and Engine.get_physics_frames() % 12 == 0: rumble(0.18, 0.12)
 	if v.nitro_on > 0 and Engine.get_physics_frames() % 12 == 0: rumble(0.12 * v.nitro_on, 0.12)
+## the phone steers directly (its own curve is already applied); whoever moves more, keys or phone, wins
+func _phone(dt: float) -> void:
+	v.in_throttle = maxf(v.in_throttle, Phone.thr); v.in_brake = maxf(v.in_brake, Phone.brk); if absf(Phone.steer) < 0.001 and absf(st) > 0.001 and not Phone.direct: return
+	if absf(Phone.steer) >= absf(st) or absf(st) < 0.02: st = Phone.steer if Phone.direct else move_toward(st, Phone.steer, dt * 7.0); v.in_steer = st
 func _unhandled_input(e: InputEvent) -> void:
 	if v == null or v.ai or not on or get_tree().paused: return
 	if e.is_action_pressed("cam"): cam.cycle(); Snd.ui("tick", -8.0)
@@ -56,6 +62,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: race.event.emit("aid", {"k": "psi_slow"})
 	elif e.is_action_pressed("winch") and v.offroad(): _winch()
 	elif (e.is_action_pressed("height") or e.is_action_pressed("air") or e.is_action_pressed("winch")): race.event.emit("aid", {"k": "only_or"})
+	elif e.is_action_pressed("wiper"):
+		if cam.cab: cam.cab.wmode = (cam.cab.wmode + 1) % 4; Snd.ui("tick", -9.0, 0.9); race.event.emit("wiper", {"m": cam.cab.wmode})
 	elif e.is_action_pressed("hazard"): v.hazard = not v.hazard; race.event.emit("lamps", {"haz": true})
 	elif e.is_action_pressed("horn"): Snd.play("sfx/horn.wav", -4.0); get_tree().call_group("secrets", "horn", race.player.global_position)
 	elif e.is_action_pressed("reset") and cd <= 0.0 and race.state == Race.S.RUN:

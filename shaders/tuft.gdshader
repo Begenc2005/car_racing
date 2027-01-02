@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
+#define SNOWK 0.0
 #define LEAF_LIGHT
+#define AIRY
 #include "lit.gdshaderinc"
 // Dune grass: stiff, sun-bleached blades that lean with the sea breeze.
 varying vec3 wp; varying float hh; varying vec3 tint;

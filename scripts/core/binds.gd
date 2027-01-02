@@ -1,7 +1,7 @@
 class_name Binds
 extends RefCounted
 ## Keys, pad buttons and wheel axes for every function, all of them changeable. A pedal that rests at one end of its axis works too.
-const ACT := [["acc", "k_acc"], ["brk", "k_brk"], ["left", "k_left"], ["right", "k_right"], ["drift", "k_drift"], ["nitro", "k_nitro"], ["cam", "k_cam"], ["look", "k_look"], ["reset", "k_reset"], ["rewind", "k_rewind"], ["gup", "k_gup"], ["gdn", "k_gdn"], ["mode", "k_mode"], ["lamps", "k_lamps"], ["beam", "k_beam"], ["hazard", "k_hazard"], ["sig_l", "k_sig_l"], ["sig_r", "k_sig_r"], ["cruise", "k_cruise"], ["cr_up", "k_cr_up"], ["cr_dn", "k_cr_dn"], ["height", "k_height"], ["air", "k_air"], ["winch", "k_winch"], ["horn", "k_horn"], ["photo", "k_photo"], ["pause", "k_pause"]]
+const ACT := [["acc", "k_acc"], ["brk", "k_brk"], ["left", "k_left"], ["right", "k_right"], ["drift", "k_drift"], ["nitro", "k_nitro"], ["cam", "k_cam"], ["look", "k_look"], ["reset", "k_reset"], ["rewind", "k_rewind"], ["gup", "k_gup"], ["gdn", "k_gdn"], ["mode", "k_mode"], ["lamps", "k_lamps"], ["beam", "k_beam"], ["hazard", "k_hazard"], ["sig_l", "k_sig_l"], ["sig_r", "k_sig_r"], ["cruise", "k_cruise"], ["cr_up", "k_cr_up"], ["cr_dn", "k_cr_dn"], ["height", "k_height"], ["air", "k_air"], ["winch", "k_winch"], ["wiper", "k_wiper"], ["horn", "k_horn"], ["photo", "k_photo"], ["pause", "k_pause"]]
 const PAD := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 5: "Guide", 6: "Start", 7: "LS", 8: "RS", 9: "LB", 10: "RB", 11: "D ↑", 12: "D ↓", 13: "D ←", 14: "D →"}
 const AX := {0: "LS ↔", 1: "LS ↕", 2: "RS ↔", 3: "RS ↕", 4: "LT", 5: "RT"}
 static var def := {}

@@ -30,7 +30,7 @@ func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	if not free: for j in track.raw.junc: ed[int(j[1])] = true; ed[int(j[3])] = true
 	world.traffic.close_lanes(track.raw.ramps.map(func(r): return track.at(float(r[0]), float(r[1]))) if not free and c.mode != "drift" else []); world.traffic.set_route(ed); world.traffic.near = 60.0 if free else 120.0; world.traffic.populate(int(c.get("traffic", 14))); world.traffic.reset()
 	world.life.start(track if not free else null)
-	cam.v = player; cam.others = racers; cam.snap(); state = S.RUN if free else S.INTRO; t_state = 0.0
+	cam.v = player; cam.others = racers; cam.seat(self); cam.snap(); state = S.RUN if free else S.INTRO; t_state = 0.0
 	rec = Recorder.new(); add_child(rec); rec.setup(self)
 	if not free and int(Game.s.get("ghost", 1)) == 1 and c.mode in ["race", "time"] and (c.mode == "time" or no == 0): ghost = Ghost.new(); add_child(ghost); ghost.setup(self); rec.rewound.connect(func(_l): ghost.rewind(float(info[player].lap_t)))
 	if free: player.enabled = true; event.emit("go", {})

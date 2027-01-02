@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "lit.gdshaderinc"
 #include "mirror.gdshaderinc"
 #include "paving.gdshaderinc"

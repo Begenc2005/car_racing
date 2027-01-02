@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx, diffuse_lambert;
+#define SNOWK 0.0
+#define AIRY
 #include "lit.gdshaderinc"
 // Sea and harbour: travelling waves, sky and skyline mirrored with a rough-sea Fresnel term, sun glitter, whitecaps.
 uniform sampler2D wave_tex : filter_linear_mipmap_anisotropic, repeat_enable;

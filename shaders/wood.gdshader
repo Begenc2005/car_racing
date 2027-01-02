@@ -3,6 +3,7 @@ render_mode cull_disabled, depth_prepass_alpha;
 #define LEAF_LIGHT
 #define TREE_LIT
 #define NO_TUNNEL
+#define AIRY
 #include "lit.gdshaderinc"
 #include "wood.gdshaderinc"
 // trees of the highlands: every tuft is a photograph of that very tuft on a fully modelled tree, sunlight through the crown is known in five directions

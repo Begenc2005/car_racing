@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2D a_tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D s_tex : filter_linear_mipmap_anisotropic, hint_default_white;
 uniform float dust = 0.0; uniform vec3 dust_c : source_color = vec3(0.62, 0.38, 0.24); uniform sampler2D dust_n : filter_linear_mipmap, repeat_enable; uniform float bob = 0.0; uniform float glow = 0.0; uniform float soft = 0.0;

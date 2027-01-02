@@ -6,17 +6,39 @@ const SEAT := {"falcone": Vector2(0.255, 0.48), "akhal": Vector2(0.17, 0.42)}   
 var v: Vehicle; var mode := M.CHASE; var look_back := false; var shake := 0.0; var fv := 62.0; var base_fov := 62.0; var d := Vector3(0, 0, -1); var pos := Vector3.ZERO; var ready_pos := false; var t := 0.0; var special := ""; var sp_t := 0.0; var sp_target: Node3D; var shake_mul := 1.0; var noise := FastNoiseLite.new(); var up_s := Vector3.UP; var orbit := Vector2(0.6, 0.18); var orbit_d := 6.0; var lag := 0.0; var y_s := 0.0
 func _ready() -> void: near = 0.08; far = 4200.0; noise.frequency = 1.3; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 10
 func snap() -> void: ready_pos = false
+## the cockpit of the own car; it is built once per race and only drawn while somebody sits in it
+var cab: Cockpit; var night := 0.0; var rain := 0.0; var race: Race; var look := Vector2.ZERO; var hd := Vector3.ZERO; var hv := Vector3.ZERO; var mlook := Vector2.ZERO
+func seat(r: Race) -> void:
+	leave(); race = r
+	if not Cockpit.has(v.vis.id): return
+	cab = Cockpit.new(); v.vis.body.add_child(cab); if not cab.setup(v.vis, float(v.spec.vmax)): cab.queue_free(); cab = null; return
+	var P := PackedVector2Array(); var c: PackedVector3Array = r.track.c; var st := maxi(1, c.size() / 2600); for i in range(0, c.size(), st): P.append(Vector2(c[i].x, c[i].z))
+	if r.cfg.mode == "free": P.clear()
+	cab.sheet.pts = P; var tr: String = r.cfg.get("track", ""); cab.sheet.title = String(r.track.raw.get("name", tr)).to_upper() if r.cfg.mode != "free" else ""; var td: String = r.cfg.get("time", "day"); cab.sheet.clock = {"day": 13.35, "golden": 18.7, "dusk": 20.2, "night": 23.25, "overcast": 10.6}.get(td, 12.0); cab.sheet.tempc = {"day": 31, "golden": 26, "dusk": 21, "night": 14, "overcast": 17}.get(td, 20)
+func leave() -> void:
+	if cab and is_instance_valid(cab): cab.show_cab(false); cab.queue_free()
+	cab = null; race = null
+func _unhandled_input(e: InputEvent) -> void:      # the mouse turns the head while its right button is held
+	if e is InputEventMouseMotion and mode == M.COCKPIT and e.button_mask & MOUSE_BUTTON_MASK_RIGHT: mlook = (mlook + Vector2(e.relative.x, e.relative.y) * 0.0032).clamp(Vector2(-2.2, -0.6), Vector2(2.2, 0.7))
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and not e.pressed: mlook = Vector2.ZERO
+func _dash(dt: float) -> void:
+	if cab == null: return
+	var on := mode == M.COCKPIT and special == "" and v.visible; cab.show_cab(on); if not on: return
+	var s := cab.sheet; var x := v.shown(); s.me = Vector2(x.origin.x, x.origin.z); var f := -x.basis.z; s.yaw = atan2(f.x, -f.z)
+	if race and Engine.get_process_frames() % 10 == 0:
+		s.s.place = "%d/%d" % [race.place_of(v), race.racers.size()] if race.cfg.mode != "free" and race.racers.size() > 1 else ""; s.s.lap = "%d/%d" % [clampi(race.info[v].lap + 1, 1, race.laps), race.laps] if race.cfg.mode in ["race", "time"] else ""; s.s.mode = Loc.t("dm_" + v.dm).to_upper() if v.dm != "" else ""; s.clock = fmod(s.clock + dt * 10.0 / 3600.0, 24.0)
+	cab.tick(dt, v, self, night, rain)
 func cycle() -> void:
 	mode = (mode + 1) % 5 as M
-	if mode == M.COCKPIT and not v.vis.has_interior: mode = M.CHASE
+	if mode == M.COCKPIT and cab == null and not v.vis.has_interior: mode = M.CHASE
 	snap()
 func punch(a: float) -> void: shake = maxf(shake, a)
 func _process(dt_: float) -> void: var t0_ := Time.get_ticks_usec(); _frame(dt_); Prof.add("chase_cam.f", t0_)
 func _frame(dt: float) -> void:
 	if v == null or not v.is_inside_tree(): return
-	t += dt; var x := v.shown(); var vel := v.linear_velocity; var s := vel.length(); shake = move_toward(shake, 0.0, dt * 2.2); var L: float = v.vis.meta.size[1]; var Hh: float = v.vis.meta.size[2]; var fwd := -x.basis.z
+	t += dt; _dash(dt); var x := v.shown(); var vel := v.linear_velocity; var s := vel.length(); shake = move_toward(shake, 0.0, dt * 2.2); var L: float = v.vis.meta.size[1]; var Hh: float = v.vis.meta.size[2]; var fwd := -x.basis.z
 	if special != "": _special(dt, x, L); _clear(); return
-	v.vis.body.get_node("body").visible = true
+	if cab == null or not cab.on: v.vis.body.get_node("body").visible = true
 	var spd := clampf(s / 95.0, 0.0, 1.0); var nit := float(v.nitro_on) * 3.5
 	if mode <= M.FAR:
 		var dir := fwd
@@ -33,12 +55,20 @@ func _frame(dt: float) -> void:
 	else:
 		var p := Vector3(0, Hh * 0.80, -L * 0.16)
 		if mode == M.BUMPER: p = Vector3(0, 0.55, -L * 0.5 - 0.05)
-		if mode == M.COCKPIT:
+		if mode == M.COCKPIT and cab:
+			# the head leans against the forces, looks a little into the bend and wherever the driver wants
+			var want := Vector2(Input.get_axis("lk_l", "lk_r") * 1.9, Input.get_axis("lk_u", "lk_d") * 0.7) + mlook; if Phone.on: want += Vector2(Phone.look.x * 1.9, Phone.look.y * 0.7)
+			var k := 1.0 - exp(-dt * 9.0); look = look.lerp(want + Vector2(v.steer * 0.16 * clampf(s / 12.0, 0.0, 1.0), 0.0), k); var tg := Vector3(clampf(-v.g_lat * 0.016, -0.035, 0.035), -0.004 * absf(v.g_lat), clampf(v.g_long * 0.018, -0.03, 0.03)); hv += ((tg - hd) * 95.0 - hv * 13.0) * minf(dt, 0.03); hd += hv * minf(dt, 0.03)
+			p = cab.eye + hd + Vector3(sin(look.x) * 0.10, 0.0, -(1.0 - cos(look.x)) * 0.04)
+			var up: Node3D = cab; var rel := Transform3D.IDENTITY; while up != null and up != v: rel = up.transform * rel; up = up.get_parent() as Node3D
+			x = x * rel      # the head sits in the body, which leans and dives on its springs
+		elif mode == M.COCKPIT:
 			var st: Array = v.vis.meta.steer.pos; var e: Vector2 = SEAT.get(v.vis.id, Vector2(0.30, 0.55)); p = Vector3(st[0], st[2] + e.x, -st[1] + e.y)
 		var b := x.basis.orthonormalized()
 		if look_back: b = b.rotated(b.y, PI)
+		if mode == M.COCKPIT and cab and not look_back: b = b.rotated(b.y, -look.x); b = b.rotated(b.x, -look.y - 0.045)
 		if mode == M.HOOD: b = b.rotated(b.x, 0.075)   # more road, less bonnet
-		global_transform = Transform3D(b, x * p); fv = lerpf(fv, base_fov + 4.0 + spd * (16.0 if mode != M.COCKPIT else 6.0) + nit * 1.5, 1.0 - exp(-dt * 4.0))
+		global_transform = Transform3D(b, x * p); fv = lerpf(fv, base_fov + (4.0 if mode != M.COCKPIT else 2.0) + spd * (16.0 if mode != M.COCKPIT else 6.0) + nit * 1.5, 1.0 - exp(-dt * 4.0))
 	var a := (shake * 0.05 + pow(spd, 3.0) * 0.007 + (0.008 if v.nitro_on > 0 else 0.0)) * shake_mul
 	if a > 0.0001: rotate_object_local(Vector3.RIGHT, noise.get_noise_2d(t * 26.0, 0.0) * a); rotate_object_local(Vector3.UP, noise.get_noise_2d(0.0, t * 26.0) * a)
 	fov = clampf(fv, 40.0, 105.0); _clear()

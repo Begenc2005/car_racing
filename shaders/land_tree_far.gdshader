@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #define LEAF_LIGHT
 #define TREE_LIT
+#define AIRY
 #include "lit.gdshaderinc"
 #include "wood.gdshaderinc"
 // woods in the distance: every tree is a photograph of the real model, with its normals and its own shade. One mesh of loose quads per 256 m cell, places come from a table.

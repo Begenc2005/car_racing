@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords, skip_vertex_transform, alpha_to_coverage;
 #define LEAF_LIGHT
+#define AIRY
 #include "lit.gdshaderinc"
 // meadow further out: photographs of scanned grass on crossed cards, sharing height, colour and wind with the blades
 uniform sampler2D card : source_color, filter_linear_mipmap, repeat_disable; uniform sampler2D cardn : filter_linear_mipmap, repeat_disable; varying vec2 cuv; varying vec3 crt;
@@ -15,7 +16,7 @@ void vertex() {
 	if (vis < 0.15 || g < 0.27 + 0.16 * h2) { wp = vec3(0.0); hh = 0.0; tint = vec3(0.0); vn = vec3(0.0, 1.0, 0.0); ripe = 0.0; VERTEX = vec3(0.0); NORMAL = vn; POSITION = vec4(2.0, 2.0, 2.0, 1.0); }
 	else {
 		vec3 n = textureLod(noise_tex, p * 0.0085, 0.0).rgb, n2 = textureLod(noise_tex, p * 0.063, 0.0).rgb, n3 = textureLod(noise_tex, p * 0.0013, 0.0).rgb; vec4 k = textureLod(ctrl, uv, 0.0); vec4 v0 = textureLod(veg, uv, 0.0); float kd = floor(v0.r * 5.1 + 0.25); ripe = step(0.35, v0.g) * step(0.5, kd) * step(kd, 1.5);
-		vec4 lf = textureLod(vegl, uv, 0.0); float y = textureLod(land_h, uv, 0.0).r * 1600.0 - 150.0 + (lf.g < 0.02 ? lf.b * 3.0 : 0.0); float s = mix(mix(0.45, 1.45, n.g) * mix(0.65, 1.30, n2.r), 1.9 + 0.3 * h1, ripe) * min(vis * 1.6, 1.0) * mix(0.75, 1.15, h1); s = max(s, mix(0.72, 1.0, h1) * min(vis * 2.2, 1.0));
+		vec4 lf = textureLod(vegl, uv, 0.0); float y = textureLod(land_h, uv, 0.0).r * 1600.0 - 150.0 + (lf.g < 0.02 ? lf.b * 3.0 : 0.0); float s = mix(mix(0.45, 1.45, n.g) * mix(0.65, 1.30, n2.r), 1.9 + 0.3 * h1, ripe) * min(vis * 1.6, 1.0) * mix(0.75, 1.15, h1); s *= 1.0 - 0.55 * winter.x; s = max(s, mix(0.72, 1.0, h1) * min(vis * 2.2, 1.0));
 		vec3 v = (MODEL_MATRIX * vec4(VERTEX, 0.0)).xyz; hh = UV.y; float gust = textureLod(noise_tex, p * 0.012 + TIME * vec2(0.031, 0.023), 0.0).r; float w = sin(TIME * 2.1 + p.x * 0.35 + p.y * 0.27) * 0.35 + sin(TIME * 5.3 + p.x * 1.1) * 0.15 + (gust - 0.35) * 2.2; v.xz *= big * mix(1.0, 0.6, ripe); if (dryland > 0.5) { v.xz *= 0.62; v.y *= 1.25; } v.xz += vec2(0.13, 0.08) * w * hh * hh * (1.0 + rain_amount); 
 		wp = vec3(p.x, y - 0.03, p.y) + v * vec3(s, s, s); wp.y -= dot(v.xz * s, gn.xz) / max(gn.y, 0.4);
 		float moist = clamp(k.a + (n.r - 0.5) * 0.50 + (n2.g - 0.5) * 0.30 + (n3.b - 0.5) * 0.5, 0.0, 1.0); float dry = 1.0 - smoothstep(0.30, 0.58, moist), lush = smoothstep(0.55, 0.85, moist);

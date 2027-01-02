@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "lit.gdshaderinc"
 // real houses: photographed walls, beams, slates and tiles close by; the closed hull with its own photograph far away
 uniform sampler2DArray va : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray vn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;

@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert;
+#define SNOWK 0.0
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 varying vec3 wp; void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }

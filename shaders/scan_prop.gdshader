@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert;
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2D alb : source_color, filter_linear_mipmap; uniform sampler2D nrm : hint_normal, filter_linear_mipmap; uniform sampler2D orm : filter_linear_mipmap, hint_default_white;
 uniform sampler2D groundmap : filter_linear, repeat_disable;

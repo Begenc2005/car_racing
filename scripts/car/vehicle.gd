@@ -33,7 +33,7 @@ var surface := ["road", "road", "road", "road"]
 var grounded := 4; var air_t := 0.0
 var drift := false; var drift_dir := 0.0; var drift_t := 0.0; var beta := 0.0
 var nitro := 0.35; var nitro_on := 0; var nitro_cool := 0.0; var nitro_prev := false; var nitro_t := 0.0
-var spin_t := 0.0; var odo := 0.0
+var spin_t := 0.0; var odo := 0.0; static var wind := Vector3.ZERO
 var g_lat := 0.0; var g_long := 0.0; var _pv := Vector3.ZERO
 var wreck_t := 0.0; var ghost_t := 0.0
 var grip_mul := 1.0; var power_mul := 1.0
@@ -223,6 +223,9 @@ func _phys(dt: float) -> void:
 		comp[i] = x; vcomp[i] = vx; contact[i] = true; cpoint[i] = h.position; cnormal[i] = h.normal; grounded += 1; nx[i] = x
 		surface[i] = h.collider.get_meta("surface", "road") if h.collider else "road"
 		if surface[i] == "ground": surface[i] = Tyre.ground.call(h.position) if Tyre.ground.is_valid() else "grass"
+		if Tyre.cold > 0.5:      # the same ice that the eye sees
+			if surface[i] in ["road", "walk", "gravel"]: puddle(h.position); surface[i] = ("ice" if _pv_n > 0.585 else "pack") if not (h.collider and h.collider.has_meta("dry")) and not _covered(h.position) else surface[i]
+			elif surface[i] != "rock": surface[i] = "snow"
 		pud[i] = lerpf(pud[i], puddle(h.position), minf(1.0, dt * 40.0)) if _wet > 0.05 and (surface[i] == "road" or surface[i] == "gravel") else 0.0
 		wat[i] = Tyre.film(h.position, _wet, pud[i], _pv_n) * (0.55 if i >= 2 and absf(beta) < 0.06 and speed > 5.0 else 1.0) if surface[i] == "road" or surface[i] == "walk" else 0.0      # the rear wheels follow in the track that the front ones have cleared
 	if grounded == 0 and up.y > 0.2:   # safety net: a chassis that got below the road surface is put back on it
@@ -255,6 +258,7 @@ func _phys(dt: float) -> void:
 				var q: Vector3 = o.global_position - xf.origin; var al := q.dot(fwd)
 				if al > 2.0 and al < 32.0 and o.linear_velocity.dot(fwd) > 15.0: dr = maxf(dr, (1.0 - smoothstep(9.0, 32.0, al)) * (1.0 - smoothstep(0.9, 2.3, absf(q.dot(right)))))
 		draft = lerpf(draft, dr, 0.25)
+	if wind != Vector3.ZERO and not freeze: apply_central_force(wind * mass * (1.0 if grounded > 0 else 1.6)); apply_torque(Vector3.UP * wind.dot(global_basis.x) * mass * 0.045)
 	if vabs > 1.0: apply_central_force(-lv / vabs * q2 * spec.cda * (1.0 - 0.42 * draft))
 	if grounded > 0: apply_force(-up * q2 * (spec.df * 1.1 + (0.9 if arcade else 0.0)), com + bs.z * (spec.wd - 0.5) * wheel_base * -0.3 - xf.origin)
 	# --- drivetrain
@@ -410,6 +414,8 @@ func _lid(n: Vector3, m: float) -> void:
 	if u > m: linear_velocity -= n * (u - m)
 func mu_lim() -> float: return 9.81 * spec.mu * grip_mul
 var land_t := 0.0; var _wet := 0.0; var _dh := 1.0; var _flip := false; var _since := 0.0; var _hold := 0.0; var _lim := 0.0; var _hp := Vector3.ZERO; var _hn := Vector3.ZERO; var _hs := 0.0
+static var roofed := Callable()
+func _covered(p: Vector3) -> bool: return roofed.is_valid() and roofed.call(p)
 func set_wet(v: float) -> void: _wet = v
 ## what every tyre can hold right now
 func _grip() -> void:

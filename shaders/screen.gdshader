@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx, shadows_disabled;
+#define SNOWK 0.0
+#define AIRY
 #include "lit.gdshaderinc"
 uniform float gain = 1.0;
 varying vec3 wpos; varying flat vec2 par;   // seed and kind, half width (0: the cabinet)

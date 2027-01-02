@@ -1,0 +1,6 @@
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+// snow flakes; the speed of the eye draws them long
+uniform vec3 vel = vec3(0.0); uniform float lit = 1.0; global uniform vec3 land_up; global uniform vec4 head_p; global uniform vec4 head_d; global uniform float gi_gain; varying float d; varying float a; varying float hb;
+void vertex() { vec3 c = MODEL_MATRIX[3].xyz; d = distance(c, CAMERA_POSITION_WORLD); float s = length(MODEL_MATRIX[0].xyz) * 0.030 * max(1.0, d * 0.055); vec3 o = (VIEW_MATRIX * vec4(c, 1.0)).xyz; vec3 w = mat3(VIEW_MATRIX) * (vec3(0.3, -1.6, 0.1) - vel) * 0.011; vec2 m = w.xy - o.xy / o.z * w.z; float l = length(m); vec2 dr = l > 0.0005 ? m / l : vec2(0.0, 1.0); vec2 sd = vec2(-dr.y, dr.x); vec2 q = UV - 0.5; o.xy += sd * q.x * s + dr * q.y * (s + l); a = s / (s + l * 0.55); vec3 h = c - head_p.xyz; float x = dot(h, head_d.xyz); hb = head_p.w * smoothstep(1.0, 6.0, x) * exp(-pow(length(h - head_d.xyz * x) / (1.0 + x * 0.24), 2.0)) * 26.0 / (20.0 + x * x); POSITION = PROJECTION_MATRIX * vec4(o, 1.0); }
+void fragment() { float r = length(UV - 0.5) * 2.0; ALBEDO = land_up * gi_gain * 0.62 * vec3(0.96, 0.98, 1.0) + vec3(hb); ALPHA = (1.0 - smoothstep(0.35, 1.0, r)) * 0.9 * a * smoothstep(1.2, 2.6, d) * (1.0 - smoothstep(20.0, 30.0, d)); }

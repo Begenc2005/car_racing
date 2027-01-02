@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 // concrete of bridges and tunnels, masonry of walls and portals, steel of barriers, tunnel lamps
 uniform sampler2DArray wa : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray wnr : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D conc : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform int kind = 0;   // 0 concrete 1 stone 2 steel 3 lamp

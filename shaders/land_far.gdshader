@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 // the ranges beyond the map
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; varying vec3 wpos; varying vec3 wn; varying float sh;

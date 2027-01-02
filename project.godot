@@ -60,6 +60,44 @@ occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
+winter={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+track_p={
+"type": "vec4",
+"value": Vector4(0, 0, 128, 0)
+}
+track_tex={
+"type": "sampler2D",
+"value": ""
+}
+
+storm_p={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+storm_q={
+"type": "vec4",
+"value": Vector4(0, 300, 0, 0)
+}
+storm_c={
+"type": "vec4",
+"value": Vector4(0.6, 0.4, 0.25, 0)
+}
+fog_b={
+"type": "vec4",
+"value": Vector4(0, 0.03, 0, 0)
+}
+storm_w={
+"type": "sampler2D",
+"value": "res://assets/tex/haboob.png"
+}
+storm_n={
+"type": "sampler2D",
+"value": "res://assets/tex/noise.png"
+}
+
 land_vis={
 "type": "sampler2D",
 "value": ""

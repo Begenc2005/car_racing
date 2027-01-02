@@ -14,7 +14,7 @@ var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "f
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; _load(); _actions(); Binds.remember(); Binds.apply(); _career(); gpu = RenderingServer.get_video_adapter_name()
+	process_mode = Node.PROCESS_MODE_ALWAYS; _load(); _actions(); Binds.remember(); Binds.apply(); _career(); gpu = RenderingServer.get_video_adapter_name(); add_child(Phone.new())
 	if s.lang == "": var l := OS.get_locale_language(); s.lang = l if l in Loc.LANGS else ("ru" if l in ["be", "uk", "kk"] else "en")
 	Loc.lang = s.lang
 	if int(s.preset) < 0 or s.g.is_empty(): set_preset(detect())
@@ -71,7 +71,7 @@ func _key(a: String, keys: Array, joy := [], ax := []) -> void:
 	for x in ax: var e := InputEventJoypadMotion.new(); e.axis = x[0]; e.axis_value = x[1]; InputMap.action_add_event(a, e)
 func _actions() -> void:
 	_key("acc", [KEY_W, KEY_UP], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]); _key("brk", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]); _key("left", [KEY_A, KEY_LEFT], [], [[JOY_AXIS_LEFT_X, -1.0]]); _key("right", [KEY_D, KEY_RIGHT], [], [[JOY_AXIS_LEFT_X, 1.0]])
-	_key("drift", [KEY_SPACE], [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]); _key("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_A]); _key("cam", [KEY_C], [JOY_BUTTON_Y]); _key("look", [KEY_B], [JOY_BUTTON_RIGHT_STICK]); _key("reset", [KEY_R], [JOY_BUTTON_BACK]); _key("gup", [KEY_E], [JOY_BUTTON_DPAD_UP]); _key("gdn", [KEY_Q], [JOY_BUTTON_DPAD_DOWN]); _key("pause", [KEY_ESCAPE], [JOY_BUTTON_START]); _key("photo", [KEY_P], []); _key("horn", [KEY_H], [JOY_BUTTON_LEFT_STICK]); _key("mode", [KEY_M], [JOY_BUTTON_DPAD_RIGHT]); _key("lamps", [KEY_L], [JOY_BUTTON_DPAD_LEFT]); _key("beam", [KEY_K], []); _key("hazard", [KEY_J], []); _key("sig_l", [KEY_Z], []); _key("sig_r", [KEY_X], []); _key("cruise", [KEY_U], []); _key("cr_up", [KEY_PAGEUP], []); _key("cr_dn", [KEY_PAGEDOWN], []); _key("height", [KEY_Y], []); _key("air", [KEY_I], []); _key("winch", [KEY_V], []); _key("rewind", [KEY_BACKSPACE, KEY_T], [JOY_BUTTON_LEFT_SHOULDER])
+	_key("drift", [KEY_SPACE], [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]); _key("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_A]); _key("cam", [KEY_C], [JOY_BUTTON_Y]); _key("look", [KEY_B], [JOY_BUTTON_RIGHT_STICK]); _key("reset", [KEY_R], [JOY_BUTTON_BACK]); _key("gup", [KEY_E], [JOY_BUTTON_DPAD_UP]); _key("gdn", [KEY_Q], [JOY_BUTTON_DPAD_DOWN]); _key("pause", [KEY_ESCAPE], [JOY_BUTTON_START]); _key("photo", [KEY_P], [JOY_BUTTON_TOUCHPAD]); _key("horn", [KEY_H], [JOY_BUTTON_LEFT_STICK]); _key("mode", [KEY_M], [JOY_BUTTON_DPAD_RIGHT]); _key("lamps", [KEY_L], [JOY_BUTTON_DPAD_LEFT]); _key("beam", [KEY_K], [JOY_BUTTON_PADDLE1]); _key("hazard", [KEY_J], [JOY_BUTTON_PADDLE2]); _key("sig_l", [KEY_Z], [JOY_BUTTON_PADDLE3]); _key("sig_r", [KEY_X], [JOY_BUTTON_PADDLE4]); _key("cruise", [KEY_U], [JOY_BUTTON_MISC1]); _key("cr_up", [KEY_PAGEUP], []); _key("cr_dn", [KEY_PAGEDOWN], []); _key("height", [KEY_Y], []); _key("air", [KEY_I], []); _key("winch", [KEY_V], []); _key("wiper", [KEY_O], []); _key("lk_l", [], [], [[JOY_AXIS_RIGHT_X, -1.0]]); _key("lk_r", [], [], [[JOY_AXIS_RIGHT_X, 1.0]]); _key("lk_u", [], [], [[JOY_AXIS_RIGHT_Y, -1.0]]); _key("lk_d", [], [], [[JOY_AXIS_RIGHT_Y, 1.0]]); _key("rewind", [KEY_BACKSPACE, KEY_T], [JOY_BUTTON_LEFT_SHOULDER])
 const REW := [3500, 6000, 9500, 16000, 26000]
 func _career() -> void:
 	var T := [["marina", "race", "golden", 0, 2], ["downtown", "race", "day", 0, 2], ["marina", "time", "day", 0, 2], ["oldtown", "elim", "golden", 0, 9], ["skybridge", "race", "golden", 0, 1],
@@ -90,7 +90,7 @@ func _career() -> void:
 ## name of the time of day of an event
 static func hour(e: Dictionary) -> String: return "flow" if e.get("flow", false) else String(e.time)
 ## name of the weather of an event
-static func sky(e: Dictionary) -> String: return "change" if e.get("wx", false) else "rain" if e.get("wet", false) else ("damp" if e.get("damp", false) else "dry")
+static func sky(e: Dictionary) -> String: return "winter" if e.get("winter", false) else "storm" if e.get("storm", "") != "" else "change" if e.get("wx", false) else "rain" if e.get("wet", false) else ("damp" if e.get("damp", false) else "dry")
 ## the second half of the career: mountain, coast, forest and gravel.  weather: 0 dry, 1 damp, 2 rain
 const PACE := {"lake": 37.0, "pinewood": 35.0, "coast": 42.0, "cliffs": 31.0, "serpentine": 29.0, "summit": 29.0, "dust": 32.0, "rally": 30.0, "highlands": 36.0, "swan": 38.0, "skyway": 44.0, "spiral": 32.0, "oldtrail": 24.0, "palerim": 27.0, "mine": 24.0}
 func _highlands(pools: Array) -> void:

@@ -1,0 +1,15 @@
+plugins { id 'java' }
+repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral(); google() }
+configurations { tools; fw; r8 }
+dependencies {
+  fw 'org.robolectric:android-all:15-robolectric-13954326'
+  tools 'com.android.tools.build:apksig:9.5.3'
+  r8 'com.android.tools:r8:9.6.3'
+  tools('com.android.tools.build:aapt2:9.5.3-16666295:linux@jar')
+  testImplementation 'org.robolectric:robolectric:4.16'
+  testImplementation 'junit:junit:4.13.2'
+}
+task libs(type: Copy) { from configurations.tools; into 'lib/tools' }
+task libr(type: Copy) { from configurations.r8; into 'lib/r8' }
+task libf(type: Copy) { from configurations.fw; into 'lib/fw' }
+task libt(type: Copy) { from configurations.testRuntimeClasspath; into 'lib/test' }

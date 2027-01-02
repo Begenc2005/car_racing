@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode specular_schlick_ggx, cull_back;
+#define SNOWK 0.0
 // brake disc: turned friction ring, drilled and vented. UV.x = turn, UV.y = 0..1 across the face, 2..3 across the edge
+#define AIRY
 #include "lit.gdshaderinc"
 #include "light.gdshaderinc"
 uniform float ceramic = 0.0;

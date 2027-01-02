@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "front.gdshaderinc"
 // the same houses further away: relief mesh with the whole front baked into two texture layers
 uniform sampler2DArray b0 : source_color, filter_linear_mipmap_anisotropic, repeat_disable;

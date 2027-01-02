@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha;
 #define LEAF_LIGHT
 #define TREE_LIT
+#define AIRY
 #include "lit.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ntex : filter_linear_mipmap, repeat_enable, hint_default_white;

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, diffuse_lambert, depth_draw_never;
+#define AIRY
 #include "lit.gdshaderinc"
 #include "mirror.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;

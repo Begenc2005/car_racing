@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx, diffuse_lambert;
+#define SNOWK 0.0
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 // sea and lake of the highlands: colour follows the real depth, surf runs up the beach, gusts and swell never repeat visibly
 uniform sampler2D wave_tex : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 #define NO_CANOPY
+#define AIRY
 #include "lit.gdshaderinc"
 // the real horizon: 130 km of plateaus and the snowy range behind them, painted with their own photograph
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform sampler2D pa : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D pb : source_color, filter_linear_mipmap_anisotropic, repeat_disable; varying vec3 wpos; varying vec3 wn; varying float sh;

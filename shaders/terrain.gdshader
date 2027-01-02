@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert;
+#define SNOWK 0.0
+#define AIRY
 #include "lit.gdshaderinc"
 #include "paving.gdshaderinc"
 uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;

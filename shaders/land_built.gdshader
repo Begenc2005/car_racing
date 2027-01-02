@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#define AIRY
 #include "lit.gdshaderinc"
 // houses, fences, posts, signs, pylons: one material, fourteen real surfaces
 uniform sampler2DArray ha : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray hn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float seen = 1.0;

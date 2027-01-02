@@ -4,7 +4,7 @@ extends Node
 ## the day runs from noon over the evening into the night. The change of light happens under a passing cloud.
 const DAY := ["day", "golden", "dusk", "night"]
 var main; var world: World; var wx := false; var flow := false; var t := 0.0; var rng := RandomNumberGenerator.new()
-var lvl := 0.0; var rain := 0.0; var lo := 0.0; var want := 0.0; var next := 0.0; var idx := 0; var t_day := 0.0; var phase := 0.0; var stage := 105.0; var th: Thread; var ek := 1.0; var ek0 := 1.0; var sky2: ShaderMaterial; var seen := Vector3(-1, -1, -1); var ai_i := 0; var ai_w := 0.0; var old_pano: Texture2D; var old_e := 1.0; var old_k := 0.0; var swapping := false
+var held := false; var lvl := 0.0; var rain := 0.0; var lo := 0.0; var want := 0.0; var next := 0.0; var idx := 0; var t_day := 0.0; var phase := 0.0; var stage := 105.0; var th: Thread; var ek := 1.0; var ek0 := 1.0; var sky2: ShaderMaterial; var seen := Vector3(-1, -1, -1); var ai_i := 0; var ai_w := 0.0; var old_pano: Texture2D; var old_e := 1.0; var old_k := 0.0; var swapping := false
 func setup(m, c: Dictionary) -> Climate:
 	main = m; world = m.world; wx = bool(c.get("wx", false)); flow = bool(c.get("flow", false)) and DAY.has(world.env.cur); rng.seed = int(c.get("seed", 1)) * 7 + 3; stage = float(c.get("stage", 105.0)); lvl = world.env.lvl; rain = 1.0 if world.env.rain else 0.0; want = rain; lo = lvl; next = rng.randf_range(18.0, 42.0); idx = maxi(DAY.find(world.env.cur), 0); process_mode = Node.PROCESS_MODE_PAUSABLE; return self
 func _exit_tree() -> void:
@@ -13,21 +13,21 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	if main.race == null or main.race.rec and main.race.rec.mode != Recorder.OFF or main.race.state < Race.S.RUN: return
 	t += dt; if dt > 0.3: dt = 0.3
-	if wx: _weather(dt)
+	if wx or held: _weather(dt)
 	var sun := 1.0
 	if flow:
 		sun = _daylight(dt); var vl := lerpf(0.46, 1.0, (sun - 0.10) / 0.90)
-		if absf(vl - veil) > 0.004 or vl > 0.999 and veil < 1.0: veil = vl; (world.env.env.sky.sky_material as ShaderMaterial).set_shader_parameter("veil", vl)
-	var k := Vector3(lvl, rain, sun)
+		world.set_veil(vl, world.veil_b)
+	var k := Vector3(lvl, rain, sun * world.storm_sun)
 	if k.distance_squared_to(seen) > 0.00012: seen = k; world.weather(lvl, rain, sun); _tell()
 	main.rain.emitting = rain > 0.03; main.rain.amount = rain
 func _weather(dt: float) -> void:
 	next -= dt
-	if next <= 0.0: want = 0.0 if want > 0.5 else 1.0; next = rng.randf_range(38.0, 80.0) if want > 0.5 else rng.randf_range(55.0, 120.0); main.race.event.emit("aid", {"k": "wx_rain" if want > 0.5 else "wx_dry"})
+	if next <= 0.0 and not held: want = 0.0 if want > 0.5 else 1.0; next = rng.randf_range(38.0, 80.0) if want > 0.5 else rng.randf_range(55.0, 120.0); main.race.event.emit("aid", {"k": "wx_rain" if want > 0.5 else "wx_dry"})
 	rain = move_toward(rain, want, dt / 14.0)
 	if rain > 0.15: lvl = move_toward(lvl, 1.0, dt / 22.0 * rain)
 	else: lvl = move_toward(lvl, 0.0, dt / (32.0 if lvl > 0.5 else 75.0))      # standing water runs off quickly, the last damp patches stay
-var rate := 1.0; var veil := 1.0
+var rate := 1.0
 func _daylight(dt: float) -> float:
 	dt *= rate; t_day += dt
 	if idx < DAY.size() - 1:
@@ -46,7 +46,7 @@ func _daylight(dt: float) -> float:
 	return lerpf(0.10, 1.0, smoothstep(0.1, 1.0, u))
 func _swap() -> void:
 	swapping = true; var e := world.env; var m: ShaderMaterial = e.env.sky.sky_material; old_pano = m.get_shader_parameter("pano"); old_e = m.get_shader_parameter("energy"); old_k = m.get_shader_parameter("knee"); var x0: float = main.base_exp; was = [DAY[idx], e.env.adjustment_saturation, e.env.tonemap_agx_contrast]; idx += 1; t_day = 0.0; age = 0; main.lstep.start(LightStep.AFTER)
-	world.set_time(DAY[idx], env_wet(), false); sky2 = e.env.sky.sky_material; sky2.set_shader_parameter("pano2", old_pano); sky2.set_shader_parameter("energy2", old_e); sky2.set_shader_parameter("knee2", old_k); sky2.set_shader_parameter("mixk", 1.0); sky2.set_shader_parameter("veil", veil); e.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	world.set_time(DAY[idx], env_wet(), false); sky2 = e.env.sky.sky_material; sky2.set_shader_parameter("pano2", old_pano); sky2.set_shader_parameter("energy2", old_e); sky2.set_shader_parameter("knee2", old_k); sky2.set_shader_parameter("mixk", 1.0); sky2.set_shader_parameter("veil", world.veil_a * world.veil_b); e.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	now = [e.env.adjustment_saturation, e.env.tonemap_agx_contrast]; gk = -1.0; _blend(1.0); ek0 = x0 / maxf(e.exp0, 0.01); ek = ek0; main.base_exp = e.exp0; seen = Vector3(-1, -1, -1); world.weather(lvl, rain, 0.10); _tell(); main.mb.reset = true
 	if world is not Land: await world.shadow_region(main.track_box())
 	phase = 100.0; swapping = false; main.race.event.emit("aid", {"k": "tod_" + DAY[idx]})
