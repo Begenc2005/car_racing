@@ -42,6 +42,12 @@ Rock faces and boulders, spruce: photogrammetry by [b]EB Adventure Photoscans[/b
 Timber-framed house: [b]Mutanzom3D[/b] · Tiled house, white farm and stone barn: [b]Jan Holinka[/b] · Weathered cottage: [b]Rodrigo Marini[/b] · Open barn: [b]Waldemar Dad[/b] · Half-timbered shed: [b]Ibrohim Toxirov[/b]
 All through BlenderKit, royalty free licence (fir: CC0). Simplified, partly recoloured, light inside the crowns and shade baked for this game.
 
+[b]CRIMSON CANYON[/b]
+Relief: airborne laser scan, [b]U.S. Geological Survey 3D Elevation Program[/b] (public domain) · Colour of the ground: aerial photographs of the [b]USDA National Agriculture Imagery Program[/b], via The National Map (public domain) · Old roads: USGS National Transportation Dataset (public domain)
+Desert shrubs, boulders, dead wood, soil and rock: [b]Poly Haven[/b] and [b]ambientCG[/b] (CC0)
+Arched hangar, airliner (repainted): [b]ALEX SAMUSENKO[/b] · Saucer: [b]Dennis Scheucher[/b] · Satellite: [b]Danil Solomyanko[/b] · Lantern, water tank, rails: [b]Freepoly.org[/b] (CC0) · Drums: [b]Mad Lobster Workshop[/b] · Camp fire: [b]Nobody[/b] · Tent: [b]Harrison Costa[/b] · Wagon: [b]Hesoyam 3dart[/b] · Radio mast: [b]Amirreza Faraji[/b] (BlenderKit, royalty free; airliner CC0)
+The canyon is modelled on a real landscape; its roads, buildings, names and stories are invented.
+
 [b]MUSIC[/b]
 Shockwave Drift · Phonk Execution · Racing · Fury · Ultra Lag · Metaphonk · Fight · Bass Technology · Night Drive · Digital World — by [b]Alex-Productions[/b] | onsound.eu (CC BY 3.0)
 Redline · Kinetic · Carbon Fiber · Cyberpunk Renaissance — by [b]Punch Deck[/b] | soundcloud.com/punch-deck (CC BY 3.0)

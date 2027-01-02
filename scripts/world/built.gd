@@ -1,13 +1,12 @@
 class_name Built
 extends Node3D
 ## What people put into the highlands: villages, farms, the bay bridge, fences, signs, power lines, wind turbines, lamps.
-const P := "res://world/land/"
 var mat: ShaderMaterial; var mat2: ShaderMaterial; var D: Dictionary; var rotors: Array[MeshInstance3D] = []; var t := 0.0; var near: Array = []; var beacons: Array = []; var land: Land; var _r := []
 const RNG := {"near": 260.0, "mid": 620.0, "far": 6000.0}
 func setup(l: Land) -> void:
-	land = l; D = JSON.parse_string(FileAccess.get_file_as_string("res://data/land_built.json")); mat = WorldMats.sh("land_built", {"ha": Land.blk("h_a", false), "hn": Land.blk("h_n", true), "noise_tex": load("res://assets/tex/noise.png")})
-	var hq: bool = int(Game.g("detail")) >= 2; mat2 = WorldMats.sh("land_house", {"va": Land.blk("v_a", not hq), "vn": Land.blk("v_n", not hq), "ua": Land.blk("u_a", false), "un": Land.blk("u_n", false), "noise_tex": load("res://assets/tex/noise.png")}) if FileAccess.file_exists(P + "v_a.blk") else mat
-	var s: Node3D = (load(P + "built.scn") as PackedScene).instantiate(); add_child(s)
+	land = l; D = Land.js("_built"); mat = WorldMats.sh("land_built", {"ha": Land.blk("h_a", false, 11), "hn": Land.blk("h_n", true, 11), "noise_tex": load("res://assets/tex/noise.png")})
+	var hq: bool = int(Game.g("detail")) >= 2; mat2 = WorldMats.sh("land_house", {"va": Land.blk("v_a", not hq), "vn": Land.blk("v_n", not hq), "ua": Land.blk("u_a", false), "un": Land.blk("u_n", false), "noise_tex": load("res://assets/tex/noise.png")}) if FileAccess.file_exists(Land.at("v_a.blk")) else mat
+	var s: Node3D = (load(Land.at("built.scn")) as PackedScene).instantiate(); add_child(s)
 	for g in s.get_children(): for m: MeshInstance3D in g.get_children(): m.material_override = mat; m.visibility_range_end = RNG[String(g.name)] + 130.0; m.set_meta("vr", RNG[String(g.name)])
 	var cells := {}
 	for q in D.houses:
@@ -18,15 +17,15 @@ func setup(l: Land) -> void:
 	for k in cells:
 		var arr: Array = cells[k]; var c := Vector3((k.y + 0.5) * 200.0, float(arr[0][2]), (k.z + 0.5) * 200.0)
 		for lod in 2:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load(P + "b_house%d_%d.res" % [k.x, lod]); mm.instance_count = arr.size()
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load(Land.at("b_house%d_%d.res" % [k.x, lod])); mm.instance_count = arr.size()
 			for i in arr.size(): mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(arr[i][4])), Vector3(arr[i][1], arr[i][2], arr[i][3]) - c))
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("lod", lod); mi.set_meta("k", k.x); add_child(mi); near.append(mi)
 	var tri := {}
 	for q in D.houses:
 		if int(q[0]) >= 10:      # the walls themselves are solid, yards stay open
 			var hk := int(q[0])
-			if not ResourceLoader.exists(P + "b_house%d_0.res" % hk): continue
-			if not tri.has(hk): tri[hk] = [(load(P + "b_house%d_1.res" % hk) as Mesh).create_trimesh_shape(), load(P + "b_house%d_0.res" % hk), load(P + "b_house%d_1.res" % hk)]
+			if not ResourceLoader.exists(Land.at("b_house%d_0.res" % hk)): continue
+			if not tri.has(hk): tri[hk] = [(load(Land.at("b_house%d_1.res" % hk)) as Mesh).create_trimesh_shape(), load(Land.at("b_house%d_0.res" % hk)), load(Land.at("b_house%d_1.res" % hk))]
 			var ct := CollisionShape3D.new(); ct.shape = tri[hk][0]; body.add_child(ct); ct.transform = Transform3D(Basis(Vector3.UP, float(q[4])), Vector3(q[1], q[2], q[3]))
 			for lod in 2:
 				var mi := MeshInstance3D.new(); mi.mesh = tri[hk][1 + lod]; mi.transform = ct.transform; mi.material_override = mat2; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("lod", lod); mi.set_meta("k", hk); add_child(mi); near.append(mi)
@@ -34,10 +33,10 @@ func setup(l: Land) -> void:
 		var z: Array = D.size[int(q[0])]; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(z[0] + 0.2, 9.0, z[1] + 0.2); cs.shape = bx; body.add_child(cs); cs.transform = Transform3D(Basis(Vector3.UP, float(q[4])), Vector3(q[1], q[2] + 2.5, q[3]))
 	var cy := CylinderShape3D.new(); cy.radius = 0.11; cy.height = 5.0
 	for L in [D.lamps, D.poles]: for q in L: var cs := CollisionShape3D.new(); cs.shape = cy; body.add_child(cs); cs.position = Vector3(q[0], q[1] + 2.3, q[2])
-	var lm := MultiMesh.new(); lm.transform_format = MultiMesh.TRANSFORM_3D; lm.mesh = load(P + "b_lamp.res"); lm.instance_count = D.lamps.size(); land.props.data.lamps = []
+	var lm := MultiMesh.new(); lm.transform_format = MultiMesh.TRANSFORM_3D; lm.mesh = load(Land.at("b_lamp.res")); lm.instance_count = D.lamps.size(); land.props.data.lamps = []
 	for i in D.lamps.size(): var q: Array = D.lamps[i]; var b := Basis(Vector3.UP, float(q[3])); lm.set_instance_transform(i, Transform3D(b, Vector3(q[0], q[1], q[2]))); var h := Vector3(q[0], q[1] + 5.05, q[2]) + b.z * 1.4; land.props.data.lamps.append([h.x, h.y, h.z])
 	var li := MultiMeshInstance3D.new(); li.multimesh = lm; li.material_override = mat; li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(li)
-	var nm: Mesh = load(P + "b_nacelle.res"); var rm: Mesh = load(P + "b_rotor.res"); var rng := RandomNumberGenerator.new(); rng.seed = 4
+	var nm: Mesh = load(Land.at("b_nacelle.res")); var rm: Mesh = load(Land.at("b_rotor.res")); var rng := RandomNumberGenerator.new(); rng.seed = 4
 	for q in D.turbines:
 		var n := MeshInstance3D.new(); n.mesh = nm; n.material_override = mat; n.position = Vector3(q[0], q[1], q[2]); n.rotation.y = 2.35 + rng.randf_range(-0.15, 0.15); add_child(n); var r := MeshInstance3D.new(); r.mesh = rm; r.material_override = mat; r.position.z = 2.6; n.add_child(r); r.set_meta("w", rng.randf_range(0.95, 1.25)); r.set_meta("a", rng.randf() * TAU); rotors.append(r); beacons.append(Vector3(q[0], q[1] + 2.2, q[2]))
 	for n in rotors: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.get_parent().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

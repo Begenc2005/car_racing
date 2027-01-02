@@ -298,9 +298,10 @@ func set_paint(c: Color, finish := 0) -> void:
 		2: me = 0.25; ro = 0.62; co = 0.0; fl = 0.0; e = c.lightened(0.05)
 		3: me = 0.75; ro = 0.28; fl = 1.0; e = Color.from_hsv(fmod(c.h + 0.16, 1.0), min(c.s * 1.1, 1.0), c.v * 0.7)
 		4: me = 1.0; ro = 0.18; co = 0.4; fl = 0.0; e = c.lightened(0.2)
+		5: me = 0.60; ro = 0.22; fl = 0.4; e = c.darkened(0.35)
 	paint_mat.set_shader_parameter("base_color", c); paint_mat.set_shader_parameter("edge_color", e)
 	paint_mat.set_shader_parameter("metallic", me); paint_mat.set_shader_parameter("roughness", ro)
-	paint_mat.set_shader_parameter("coat", co); paint_mat.set_shader_parameter("flakes", fl)
+	paint_mat.set_shader_parameter("coat", co); paint_mat.set_shader_parameter("flakes", fl); paint_mat.set_shader_parameter("crystal", 1.0 if finish == 5 else 0.0)
 
 func set_rims(c: Color) -> void:
 	for m in rim_mats: m.set_shader_parameter("col", c)

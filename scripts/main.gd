@@ -17,8 +17,9 @@ func _ready() -> void:
 ## two worlds: the city and the highlands. Only one of them is in memory.
 var region := "city"
 func _load_region(top: float) -> void:
-	world = Land.new() if region == "land" else World.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world); world.loading.connect(func(p): if ui.bar: ui.bar.v = p * top); await world.load_all()
-static func region_of(tid: String) -> String: return "land" if Track.all().get(tid, {}).get("land", false) else "city"
+	if region != "city": Land.KEY = region; Land.DIR = "res://world/%s/" % region
+	world = Canyon.new() if region == "canyon" else (Land.new() if region == "land" else World.new()); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world); world.loading.connect(func(p): if ui.bar: ui.bar.v = p * top); await world.load_all(); var sc := Secrets.new(); world.add_child(sc); sc.setup(world); world.extra_ways = sc._ways(); var gt := Gates.new(); world.add_child(gt); gt.setup(world, region)
+static func region_of(tid: String) -> String: var t: Dictionary = Track.all().get(tid, {}); return String(t.get("region", "land" if t.get("land", false) else "city"))
 func to_region(r: String) -> void:
 	if r == region: return
 	region = r; Game.d.region = r; var o := world; if o is Land: (o as Land).unbind()
@@ -84,13 +85,13 @@ func _clear_race() -> void:
 	_rp.clear()
 	for n in [hud, pin, race]: if n and is_instance_valid(n): n.queue_free()
 	_perf_save(); world.env.env.background_energy_multiplier = 1.0; bolt_t = 9.0; hud = null; pin = null; race = null; paud = null; cam.v = null; cam.special = ""; Engine.time_scale = 1.0; cam.process_mode = Node.PROCESS_MODE_PAUSABLE
-func free_drive(r := "") -> void: start_race({"mode": "free", "track": "coast" if (r if r != "" else region) == "land" else "marina", "time": ["day", "golden", "dusk", "night"][randi() % 4], "wet": randf() < 0.25, "opponents": 0, "traffic": 26, "laps": 1, "reward": 0})
+func free_drive(r := "") -> void: start_race({"mode": "free", "track": {"land": "coast", "canyon": "skyway"}.get(r if r != "" else region, "marina"), "time": ["day", "golden", "dusk", "night"][randi() % 4], "wet": randf() < 0.25, "opponents": 0, "traffic": 26, "laps": 1, "reward": 0})
 func restart() -> void: start_race(last_e)
 func start_race(e: Dictionary) -> void:
 	if busy: return
 	busy = true; last_e = e; fin = false; await ui.fade.to(1.0, 0.22); get_tree().paused = false; if race: _clear_race()
 	if stage: stage.queue_free(); stage = null; mcar = null
-	_studio(false); mode = "load"; var tid := String(e.track).trim_suffix("_r"); var free: bool = e.mode == "free"; ui.close(); ui.open("loading", [Game.pic(tid, e.time) if not free else "res://assets/ui/%s.jpg" % ("poster1" if String(e.get("region", region)) == "land" else "poster0"), Loc.t("t_" + tid) if not free else Loc.t("r_land" if String(e.get("region", region)) == "land" else "r_city"), "%s   ·   %s   ·   %s" % [Loc.t("m_" + e.mode) if not free else Loc.t("free"), Loc.t(Game.hour(e)), Loc.t(Game.sky(e))]], false); ui.fade.to(0.0, 0.25); var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.35).timeout; if ui.bar: ui.bar.v = 0.5
+	_studio(false); mode = "load"; var tid := String(e.track).trim_suffix("_r"); var free: bool = e.mode == "free"; ui.close(); ui.open("loading", [Game.pic(tid, e.time) if not free else "res://assets/ui/%s.jpg" % {"land": "poster1", "canyon": "poster2"}.get(String(e.get("region", region)), "poster0"), Loc.t("t_" + tid) if not free else Loc.t("r_" + String(e.get("region", region))), "%s   ·   %s   ·   %s" % [Loc.t("m_" + e.mode) if not free else Loc.t("free"), Loc.t(Game.hour(e)), Loc.t(Game.sky(e))]], false); ui.fade.to(0.0, 0.25); var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.35).timeout; if ui.bar: ui.bar.v = 0.5
 	await get_tree().process_frame; await to_region(String(e.get("region", region_of(String(e.track)))))
 	var c := e.duplicate(); c.car = Game.car_opts(Game.d.car); c.arcade = bool(Game.s.arcade); c.cinematic = bool(Game.s.kocam); c.intro = 5.2
 	race = Race.new(); race.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(race); hud = Hud.new(); ui.hudbox.add_child(hud); race.setup(world, c, cam); base_exp = world.env.exp0; hud.setup(race); hud.modulate.a = 1.0 if free else 0.0; pin = PlayerInput.new(); pin.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(pin); pin.setup(race, cam); paud = CarAudio.new(); paud.setup(race.player, true); paud.pop.connect(race.fxs[race.racers.find(race.player)].pop_now); paud.wet = world.env.lvl

@@ -4,7 +4,7 @@ render_mode cull_back, specular_schlick_ggx, diffuse_lambert;
 #include "lit.gdshaderinc"
 // sea and lake of the highlands: colour follows the real depth, surf runs up the beach, gusts and swell never repeat visibly
 uniform sampler2D wave_tex : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform float calm = 1.0; uniform float level = 0.0; uniform vec3 deep = vec3(0.0040, 0.0235, 0.0330); uniform vec3 mid = vec3(0.012, 0.085, 0.090); uniform vec3 sand = vec3(0.30, 0.265, 0.20);
+uniform float calm = 1.0; uniform float silt = 0.0; uniform float level = 0.0; uniform vec3 deep = vec3(0.0040, 0.0235, 0.0330); uniform vec3 mid = vec3(0.012, 0.085, 0.090); uniform vec3 sand = vec3(0.30, 0.265, 0.20);
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec3 oct(vec2 p, float a, float s, vec2 v, float t) { float c = cos(a), d = sin(a); vec2 q = vec2(c * p.x - d * p.y, d * p.x + c * p.y) / s + v * t; vec3 w = texture(wave_tex, q).rgb; vec2 n = w.xy * 2.0 - 1.0; return vec3(c * n.x + d * n.y, -d * n.x + c * n.y, w.z * 2.0 - 1.0); }
@@ -18,7 +18,7 @@ void fragment() {
 	float lost = (0.010 * (1.0 - k.x) + 0.018 * (1.0 - k.y) + 0.026 * (1.0 - k.z) + 0.020 * (1.0 - k.w)) * amp * amp; vec3 n = normalize(vec3(-g.x, 1.0, -g.y)); float ct = max(dot(V, n), 0.0); float sig = sqrt(0.0018 * calm + lost);
 	float F = 0.02 + 0.98 * pow(1.0 - ct, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5)); vec3 R = reflect(-V, n); R.y = abs(R.y) + sig * 1.2 * (1.0 - V.y); R = normalize(R); vec3 sky = gi_reflect(R, clamp(0.06 + sig * 1.4, 0.0, 0.5));
 	vec3 amb = land_up * gi_gain; float sv = sun_static(wpos, vec3(0.0)); vec3 lit = amb * 0.85 + sun_color.rgb * max(sun_dir.y, 0.0) * sv * 0.32;
-	float path = dep * (1.0 + 0.6 / max(V.y, 0.25)); vec3 tr = exp(-path * vec3(0.42, 0.075, 0.060)); vec3 body = mix(deep, mid, exp(-dep * 0.10) * 0.85 + 0.15 * clamp(h + 0.5, 0.0, 1.0)); body = mix(body, sand * mix(0.75, 1.1, g1.b), tr); body *= lit;
+	float path = dep * (1.0 + 0.6 / max(V.y, 0.25)); vec3 tr = exp(-path * mix(vec3(0.42, 0.075, 0.060), vec3(1.15, 1.35, 1.9), silt)); vec3 body = mix(deep, mid, exp(-dep * 0.10) * 0.85 + 0.15 * clamp(h + 0.5, 0.0, 1.0)); body = mix(body, sand * mix(0.75, 1.1, g1.b), tr); body *= lit;
 	float thru = pow(clamp(dot(-V, sun_dir), 0.0, 1.0), 3.0) * smoothstep(0.1, 0.7, h) * k.y; body += mid * sun_color.rgb * thru * sv * 0.30;
 	// surf: lines that come in with the swell and dissolve on the sand, whitecaps outside
 	float nz = texture(noise_tex, p * 0.09 + vec2(0.01, 0.02) * t).r * 0.6 + texture(noise_tex, p * 0.37 - vec2(0.02, 0.01) * t).g * 0.4; float ph = dep * mix(3.2, 7.0, 1.0 - calm) + t * 0.55 + g1.r * 4.0; float ln = smoothstep(0.70, 0.98, sin(ph) * 0.5 + 0.5) * (1.0 - smoothstep(0.3, 1.9 * calm + 0.15, dep)); float edge = 1.0 - smoothstep(0.02, 0.26 + 0.18 * sin(t * 0.55 + g1.r * 9.0), dep); float foam = clamp((ln * 1.1 + edge * 0.9) * smoothstep(0.34, 0.62, nz + 0.10 * ln) * in_, 0.0, 1.0) * mix(0.0, 1.0, smoothstep(0.5, 1.0, calm));

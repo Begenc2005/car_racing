@@ -1,3 +1,6 @@
+#ifdef CANYON
+#include "canyon_ground.gdshaderinc"
+#else
 // what the open ground is made of: scanned layers, laid by slope, soil, water flow and height
 uniform sampler2DArray ga : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // colour + relief: 0 meadow 1 lush 2 forest 3 scree 4 stone 5 rock wall 6 sand 7 stony path 8 snow 9 straw 10 mountain side
 uniform sampler2DArray gn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;   // normal xy, roughness, cavity
@@ -75,3 +78,4 @@ Ground ground(vec3 wp, vec3 wn, float dist) {
 	g.c = mix(vec3(dot(g.c, vec3(0.3, 0.6, 0.1))), g.c, mix(1.0, 0.60, night));      // the eye sees little colour after dark
 	g.rough = fr; return g;
 }
+#endif

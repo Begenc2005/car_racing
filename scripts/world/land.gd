@@ -6,10 +6,15 @@ const SIZE := 8192.0; const Y0 := -150.0; const YR := 1600.0; const LAKE := 26.4
 const AIR := {"day": [0.000040, 0.0011, 3.7, 0.0, 0.62], "golden": [0.000075, 0.0014, 2.6, 0.00022, 0.40], "overcast": [0.00030, 0.0009, 1.2, 0.0004, 0.0], "dusk": [0.000085, 0.0016, 1.5, 0.0005, 0.0], "night": [0.00010, 0.0016, 0.7, 0.0003, 0.30]}
 const MOON := 1.8
 const LGAIN := {"day": 1.35, "golden": 1.45, "overcast": 1.15, "dusk": 1.35, "night": 4.0}
+## which open country is loaded: folder of the baked files, name of the data files
+static var DIR := "res://world/land/"; static var KEY := "land"
+static func at(n: String) -> String: return DIR + n if DIR == "res://world/land/" or ResourceLoader.exists(DIR + n) or FileAccess.file_exists(DIR + n) else "res://world/land/" + n
+static func js(n: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string("res://data/" + KEY + n + ".json"))
+var airp: Dictionary = AIR; var lgain: Dictionary = LGAIN; var vfp: Dictionary = VFOG; var pre := "land"; var life_h := 27.0
 var info: Dictionary; var light: Dictionary; var hb: PackedByteArray; var hn := 4096; var ter: MultiMeshInstance3D; var tmat: ShaderMaterial; var rmat: ShaderMaterial; var mm_min: PackedFloat32Array; var sel_p := Vector3(1e9, 0, 0); var base_r := 150.0; var tex := {}; var vis_im: Image; var flora: Flora; var cliffs: Cliffs; var built: Built; var ga: Texture2DArray; var gn: Texture2DArray; var roads: Node3D
 func load_all() -> void:
-	var P := "res://world/land/"; for r in ["roads.scn", "far.scn", "height.res", "lampm.res", "nrm.res", "ctrl.res", "veg.res", "vis.res", "tun.res"]: ResourceLoader.load_threaded_request(P + r)
-	info = JSON.parse_string(FileAccess.get_file_as_string("res://data/land.json")); light = JSON.parse_string(FileAccess.get_file_as_string("res://data/land_light.json")); WorldMats.build(); var pr := []
+	var P := DIR; for r in ["roads.scn", "far.scn", "height.res", "lampm.res", "nrm.res", "ctrl.res", "veg.res", "vis.res", "tun.res"]: ResourceLoader.load_threaded_request(P + r)
+	info = js(""); light = js("_light"); WorldMats.build(); var pr := []
 	while ResourceLoader.load_threaded_get_status(P + "roads.scn", pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: loading.emit(pr[0] * 0.3 if pr.size() else 0.0); await get_tree().process_frame
 	var him: Image = ResourceLoader.load_threaded_get(P + "height.res"); hb = him.get_data(); var RS := RenderingServer
 	tex.h = ImageTexture.create_from_image(him); RS.global_shader_parameter_set("land_h", tex.h.get_rid()); loading.emit(0.35); await get_tree().process_frame
@@ -18,37 +23,49 @@ func load_all() -> void:
 		if q[0] == "vis": vis_im = im
 	loading.emit(0.5); mm_min = FileAccess.get_file_as_bytes(P + "mm.bin").to_float32_array(); var sf := FileAccess.open_compressed(P + "surf.zst", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); surf = sf.get_buffer(sf.get_length()); Tyre.ground = _kind
 	var low := int(Game.g("detail")) == 0; ga = blk("t_a", low); gn = blk("t_n", low); await get_tree().process_frame; var ra := blk("r_a", low); var rn := blk("r_n", low); loading.emit(0.62); await get_tree().process_frame
-	var noise: Texture2D = load("res://assets/tex/noise.png"); var G := {"ga": ga, "gn": gn, "ctrl": tex.ctrl, "veg": tex.veg, "vegl": tex.veg, "nrm_t": tex.nrm, "noise_tex": noise}
-	tmat = WorldMats.sh("land_ter", G); var pp := []; var pd := []
-	for t in info.tun: pp.append(Vector4(t[0], t[1], t[2], 0)); pd.append(Vector4(t[3], t[4], t[5], t[6]))
-	tmat.set_shader_parameter("portal", pp); tmat.set_shader_parameter("portal_d", pd); tmat.set_shader_parameter("portals", pp.size())
-	rmat = WorldMats.sh("land_road", G); rmat.set_shader_parameter("ra", ra); rmat.set_shader_parameter("rn", rn); rmat.set_shader_parameter("seal_tex", load("res://assets/tex/seal.png"))
+	var noise: Texture2D = load("res://assets/tex/noise.png"); var G := {"ga": ga, "gn": gn, "ctrl": tex.ctrl, "veg": tex.veg, "vegl": tex.veg, "nrm_t": tex.nrm, "noise_tex": noise}; _extra(G)
+	tmat = WorldMats.sh(pre + "_ter", G); _portals(Vector3.ZERO)
+	rmat = WorldMats.sh(pre + "_road", G); rmat.set_shader_parameter("ra", ra); rmat.set_shader_parameter("rn", rn); rmat.set_shader_parameter("seal_tex", load("res://assets/tex/seal.png"))
 	var wa := blk("w_a", true); var wn := blk("w_n", true); var conc: Texture2D = load("res://assets/hall/conc_a.jpg"); var cm := []
 	for k in 4: cm.append(WorldMats.sh("land_conc", {"wa": wa, "wnr": wn, "conc": conc, "noise_tex": noise, "kind": k}))
 	roads = ResourceLoader.load_threaded_get(P + "roads.scn").instantiate(); city = Node3D.new(); add_child(city)
 	for g in [["road", rmat, 2600.0], ["conc", cm[0], 5000.0], ["stone", cm[1], 1100.0], ["rail", cm[2], 620.0], ["lamp", cm[3], 700.0]]:
 		for m: MeshInstance3D in roads.get_node(g[0]).get_children(): m.material_override = g[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = g[2]; m.set_meta("vr", g[2])
-	add_child(roads); loading.emit(0.72); await get_tree().process_frame
-	var far: Node3D = ResourceLoader.load_threaded_get(P + "far.scn").instantiate(); var fm := WorldMats.sh("land_far", {"noise_tex": noise}); for m: MeshInstance3D in far.get_children(): m.material_override = fm
+	add_child(roads); _structures(G); loading.emit(0.72); await get_tree().process_frame
+	var far: Node3D = ResourceLoader.load_threaded_get(P + "far.scn").instantiate(); var fm := WorldMats.sh(pre + "_far", {"noise_tex": noise}); _far(fm); for m: MeshInstance3D in far.get_children(): m.material_override = fm
 	add_child(far); _terrain(); _water(); loading.emit(0.8); await get_tree().process_frame
 	props = Props.new(); add_child(props); props.setup_mat()
 	built = Built.new(); add_child(built); built.setup(self); loading.emit(0.86); await get_tree().process_frame
 	flora = Flora.new(); add_child(flora); await flora.setup(self); loading.emit(0.90); await get_tree().process_frame; cliffs = Cliffs.new(); add_child(cliffs); cliffs.setup(self); loading.emit(0.93); await get_tree().process_frame
-	env = SkyEnv.new(); add_child(env); traffic = Traffic.new(); traffic.file = "res://data/land_lanes.json"; traffic.narrow = true; add_child(traffic)
+	env = SkyEnv.new(); add_child(env); traffic = Traffic.new(); traffic.file = "res://data/" + KEY + "_lanes.json"; traffic.narrow = true; add_child(traffic)
 	probe = ReflectionProbe.new(); add_child(probe); probe.visible = false; lamps = LampLights.new(); add_child(lamps); grass = Grass.new(); add_child(grass); grass.visible = false
-	life = Life.new(); add_child(life); life.setup_land(self); refl = PackedVector3Array([Vector3.ZERO])
+	life = Life.new(); add_child(life); _life(); refl = PackedVector3Array([Vector3.ZERO])
 	ready_ok = true; loading.emit(1.0)
+## what another country does differently
+func _extra(_g: Dictionary) -> void: pass
+func _far(_m: ShaderMaterial) -> void: pass
+func _structures(_g: Dictionary) -> void: pass
+func _life() -> void: life.setup_land(self)
+## the ground is open at the mouths of the tunnels: only the nearest ones are passed on
+func _portals(c: Vector3) -> void:
+	var L: Array = info.tun
+	if L.size() > 14: L = L.duplicate(); L.sort_custom(func(a, b): return c.distance_squared_to(Vector3(a[0], a[1], a[2])) < c.distance_squared_to(Vector3(b[0], b[1], b[2]))); L = L.slice(0, 10)
+	var pp := []; var pd := []; for t in L: pp.append(Vector4(t[0], t[1], t[2], 0)); pd.append(Vector4(t[3], t[4], t[5], t[6]))
+	tmat.set_shader_parameter("portal", pp); tmat.set_shader_parameter("portal_d", pd); tmat.set_shader_parameter("portals", pp.size())
 ## block compressed layers; the low setting leaves the finest level on the disk
-static func blk(n: String, half: bool) -> Texture2DArray:
-	if not FileAccess.file_exists("res://world/land/%s.blk" % n):      # public source: licensed scans are left out, plain surfaces stand in
+static func blk(n: String, half: bool, own := -1) -> Texture2DArray:
+	var fp := at(n + ".blk")
+	if not FileAccess.file_exists(fp):      # public source: licensed scans are left out, plain surfaces stand in
 		var G: Array[Image] = []
 		for i in 16: var im := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(0.42, 0.40, 0.34, 0.5) if n.ends_with("_a") else Color(0.5, 0.5, 0.85, 1.0)); G.append(im)
 		var e := Texture2DArray.new(); e.create_from_images(G); return e
-	var f := FileAccess.open_compressed("res://world/land/%s.blk" % n, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var c := f.get_32(); var w := f.get_32(); var fmt := f.get_32(); var L: Array[Image] = []; var top := w * w / (2 if fmt == Image.FORMAT_DXT1 else 1)
+	var f := FileAccess.open_compressed(fp, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var c := f.get_32(); var w := f.get_32(); var fmt := f.get_32(); var L: Array[Image] = []; var top := w * w / (2 if fmt == Image.FORMAT_DXT1 else 1)
 	for i in c:
 		var sz := f.get_32(); var b := f.get_buffer(sz)
 		if half: L.append(Image.create_from_data(w / 2, w / 2, true, fmt, b.slice(top)))
 		else: L.append(Image.create_from_data(w, w, true, fmt, b))
+	if own >= 0 and DIR != "res://world/land/" and FileAccess.file_exists(DIR + "%s_%d.blk" % [n, own]):      # its own sheet of signs
+		var g := FileAccess.open_compressed(DIR + "%s_%d.blk" % [n, own], FileAccess.READ, FileAccess.COMPRESSION_ZSTD); g.get_32(); g.get_32(); g.get_32(); var b := g.get_buffer(g.get_32()); L[own] = Image.create_from_data(w / 2, w / 2, true, fmt, b.slice(top)) if half else Image.create_from_data(w, w, true, fmt, b)
 	var t := Texture2DArray.new(); t.create_from_images(L); return t
 # ---------------------------------------------------------------- ground
 func hraw(i: int, j: int) -> float: i = clampi(i, 0, hn - 1); j = clampi(j, 0, hn - 1); return hb.decode_u16((j * hn + i) * 2) / 65535.0 * YR + Y0
@@ -86,10 +103,12 @@ func _sel(xi: int, zi: int, l: int, c: Vector3) -> bool:
 		if not _sel(xi + (q & 1) * (s >> 1), zi + (q >> 1) * (s >> 1), l - 1, c): _put(x + (q & 1) * h, z + (q >> 1) * h, cell, l)
 	return true
 func _select(c: Vector3) -> void:
-	sel_p = c; if _buf.size() != 1400 * 16: _buf.resize(1400 * 16)
+	sel_p = c; if info.tun.size() > 14: _portals(c)
+	if _buf.size() != 1400 * 16: _buf.resize(1400 * 16)
 	_buf.fill(0.0); _n = 0; _sel(0, 0, 7, c); ter.multimesh.buffer = _buf; ter.multimesh.visible_instance_count = _n
 func _water() -> void:
 	water = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60000, 60000); pm.subdivide_width = 24; pm.subdivide_depth = 24; water.mesh = pm; var W := {"wave_tex": load("res://assets/tex/water_n.png"), "noise_tex": load("res://assets/tex/noise.png")}; water.material_override = WorldMats.sh("land_water", W); water.position.y = 0.0; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(water)
+	if not info.has("lake"): return
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array(); var v: Array = info.lake.v
 	for i in range(0, v.size(), 2): P.append(Vector3(v[i], 0, v[i + 1])); N.append(Vector3.UP)
 	for i in info.lake.i: I.append(int(i))
@@ -128,7 +147,7 @@ func _phys(_dt: float) -> void:
 	if _tt % 60 == 0:
 		for k in tiles.keys(): if _tt - int(tiles[k][2]) > 420: tiles[k][0].queue_free(); PhysicsServer3D.free_rid(tiles[k][1]); tiles.erase(k)
 # ---------------------------------------------------------------- light
-func gi_images(t: String) -> Dictionary: return {"sun": load("res://world/land/sun_%s.res" % t), "refl": load("res://world/land/refl_%s.res" % t), "shade": load("res://world/land/shade_%s.res" % t) if t != "overcast" else null}
+func gi_images(t: String) -> Dictionary: return {"sun": load(DIR + "sun_%s.res" % t), "refl": load(DIR + "refl_%s.res" % t), "shade": load(DIR + "shade_%s.res" % t) if t != "overcast" else null}
 func _sun_e() -> float: return SkyEnv.P[env.cur].e * (2.6 if env.cur == "night" else 1.0)
 func _haze(r: float) -> void: _air(r)
 func set_gi(t: String) -> void:
@@ -142,13 +161,13 @@ func bind_gi() -> void:
 	if gi_tod == "": return
 	var R := RenderingServer; var l: Dictionary = light[gi_tod]; R.global_shader_parameter_set("land_on", 1.0); R.global_shader_parameter_set("land_lampm", tex.lampm.get_rid()); R.global_shader_parameter_set("land_vis", tex.vis.get_rid()); R.global_shader_parameter_set("land_sun", tex.sun.get_rid()); R.global_shader_parameter_set("land_tun", tex.tun.get_rid()); R.global_shader_parameter_set("gi_refl", tex.refl.get_rid()); R.global_shader_parameter_set("land_ix", tex.ix.get_rid()); R.global_shader_parameter_set("land_rows", tex.rows)
 	if tex.tiles: R.global_shader_parameter_set("land_tiles", tex.tiles.get_rid())
-	R.global_shader_parameter_set("gi_gain", LGAIN[gi_tod])
+	R.global_shader_parameter_set("gi_gain", lgain[gi_tod])
 	if gi_tod == "night": var np: Dictionary = SkyEnv.P.night; env.sun.light_energy = np.e * 2.6; R.global_shader_parameter_set("sun_color", np.sun * env.sun.light_energy); (env.env.sky.sky_material as ShaderMaterial).set_shader_parameter("energy", np.sky_e * MOON)      # no street lamps out here: the moon has to do the work
-	R.global_shader_parameter_set("land_up", Vector3(l.up[0], l.up[1], l.up[2])); R.global_shader_parameter_set("land_gnd", Vector3(l.gnd[0], l.gnd[1], l.gnd[2])); R.global_shader_parameter_set("land_dir", Vector4(l.dir[0], l.dir[1], l.dir[2], l.dir[3])); R.global_shader_parameter_set("land_lamp", Vector3(1.0, 0.80, 0.55) * 0.42 / LGAIN[gi_tod] / maxf(env.exp0, 0.5))
+	R.global_shader_parameter_set("land_up", Vector3(l.up[0], l.up[1], l.up[2])); R.global_shader_parameter_set("land_gnd", Vector3(l.gnd[0], l.gnd[1], l.gnd[2])); R.global_shader_parameter_set("land_dir", Vector4(l.dir[0], l.dir[1], l.dir[2], l.dir[3])); R.global_shader_parameter_set("land_lamp", Vector3(1.0, 0.80, 0.55) * 0.42 / lgain[gi_tod] / maxf(env.exp0, 0.5))
 	R.global_shader_parameter_set("gi_rp", Vector4(0, 1, 0, 1)); _air()
 func unbind() -> void: Tyre.ground = Callable(); RenderingServer.global_shader_parameter_set("land_on", 0.0); RenderingServer.global_shader_parameter_set("cloud_p", Vector4(0, 0, 0.0002, 0)); RenderingServer.global_shader_parameter_set("air_r", Vector4.ZERO)
 func _air(wet := -1.0) -> void:
-	var a: Array = AIR[gi_tod]; if wet < 0.0: wet = 1.0 if env.rain else 0.0
+	var a: Array = airp[gi_tod]; if wet < 0.0: wet = 1.0 if env.rain else 0.0
 	var p: Dictionary = SkyEnv.P[gi_tod]; RenderingServer.global_shader_parameter_set("haze_p", Vector4(a[0] * (1.0 + 4.0 * wet), p.sky_e * (MOON if gi_tod == "night" else 1.0), a[1], {"dusk": 0.62, "golden": 1.15}.get(gi_tod, 0.0))); RenderingServer.global_shader_parameter_set("air_r", Vector4(0.0000058 * a[2], 0.0000135 * a[2], 0.0000331 * a[2], a[3] * (1.0 + 2.0 * wet)))
 ## mist with light shafts: the sun reaches the air only where it reaches the ground behind it
 var fogv: FogVolume; var _fk := 1.0
@@ -157,7 +176,7 @@ func _vfog() -> void:
 	var e := env.env; if not e.volumetric_fog_enabled or gi_tod == "":
 		if fogv: fogv.visible = false
 		return
-	var d: Array = VFOG[gi_tod]; var r := 1.8 if env.rain else 1.0
+	var d: Array = vfp[gi_tod]; var r := 1.8 if env.rain else 1.0
 	if fogv == null: fogv = FogVolume.new(); fogv.shape = RenderingServer.FOG_VOLUME_SHAPE_WORLD; var m := ShaderMaterial.new(); m.shader = load("res://shaders/land_fog.gdshader"); fogv.material = m; add_child(fogv)
 	fogv.visible = true; e.volumetric_fog_density = 0.0; e.volumetric_fog_anisotropy = d[2]; e.volumetric_fog_length = 170.0; e.volumetric_fog_detail_spread = 1.7; e.volumetric_fog_ambient_inject = 0.05; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_gi_inject = 0.0; e.volumetric_fog_temporal_reprojection_enabled = true; env.sun.light_volumetric_fog_energy = 0.0
 	var fm: ShaderMaterial = fogv.material; fm.set_shader_parameter("dens", d[0] * r); fm.set_shader_parameter("alb", d[1]); fm.set_shader_parameter("aniso", d[2]); fm.set_shader_parameter("tiles_on", 1.0 if gi_tod != "overcast" else 0.0); var sc := env.sun.light_color.srgb_to_linear(); fm.set_shader_parameter("sun_col", Vector3(sc.r, sc.g, sc.b) * env.sun.light_energy * d[3] * float(OS.get_environment("FOGK") if OS.get_environment("FOGK") != "" else "3.0"))
@@ -169,7 +188,7 @@ func _frame(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var c := cam.global_position; if c.distance_squared_to(sel_p) > 64.0: _select(c)
 	if fogv and fogv.visible: (fogv.material as ShaderMaterial).set_shader_parameter("cam", c)
-	built.tick(dt, float(SkyEnv.P[env.cur].night) if env.cur != "" else 0.0); flora.tick(c, dt); cliffs.tick(c); _ct += clampf(dt, 0.0, 0.1); RenderingServer.global_shader_parameter_set("cloud_p", Vector4(_ct * 0.0011, _ct * 0.0006, 1.0 / 5200.0, 0.0 if env.rain or gi_tod == "" else AIR[gi_tod][4]))
+	built.tick(dt, float(SkyEnv.P[env.cur].night) if env.cur != "" else 0.0); flora.tick(c, dt); cliffs.tick(c); _ct += clampf(dt, 0.0, 0.1); RenderingServer.global_shader_parameter_set("cloud_p", Vector4(_ct * 0.0011, _ct * 0.0006, 1.0 / 5200.0, 0.0 if env.rain or gi_tod == "" else airp[gi_tod][4]))
 	var p: Vector3 = follow.global_position if is_instance_valid(follow) else c; var u := Vector2((p.x + 4096.0) / SIZE, (p.z + 4096.0) / SIZE); var px := vis_im.get_pixel(clampi(int(u.x * 2048.0), 0, 2047), clampi(int(u.y * 2048.0), 0, 2047)); var wood := smoothstep(0.25, 0.85, px.a); var deep := smoothstep(0.80, 0.50, px.b); _wd = lerpf(_wd, wood, 1.0 - exp(-dt * 2.0)); _dp = lerpf(_dp, deep, 1.0 - exp(-dt * 1.5))
 	RenderingServer.global_shader_parameter_set("gi_rp", Vector4(0, 1 if _wd * 0.8 >= _dp * 0.7 else 2, maxf(_wd * 0.8, _dp * 0.7), 1)); RenderingServer.global_shader_parameter_set("gi_pa", Vector4(p.x, p.y, p.z, 0)); RenderingServer.global_shader_parameter_set("gi_pb", Vector4(p.x, p.y, p.z, 0)); var tg := lerpf(1.0, 1.55, _wd * 0.55 + _dp * 0.45) if env.cur != "night" else 1.0; eye = tg if dt <= 0.0 or absf(dt) > 0.5 else lerpf(eye, tg, 1.0 - exp(-dt * 1.2))
 var _ct := 0.0; var _wd := 0.0; var _dp := 0.0

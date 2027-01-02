@@ -22,7 +22,7 @@ func setup(w: World, c: Dictionary, camera: ChaseCam) -> void:
 	info[player].slot = slot; info[player].name = c.get("player_name", "YOU")
 	for r in racers:
 		var s: int = info[r].slot; var f := float(track.n) - (6.0 + s * 8.0) / track.step; var hw := track.w[int(f) % track.n]; var lat := (hw * 0.42) * (1.0 if s % 2 == 0 else -1.0); var x := track.xf(f, lat, 0.04)
-		if free: x = track.xf(8.0, 0.0, 0.04)
+		if free: x = c.spawn if c.has("spawn") else track.xf(8.0, 0.0, 0.04)
 		r.place(x); r.enabled = free; info[r].f = f; info[r].lap = -1 if not free else 0
 	for r in racers: fxs[racers.find(r)].set_env(night, wet)
 	if not free: _features()
@@ -181,6 +181,8 @@ func respawn_free(r: Vehicle) -> void:
 		if int(world.traffic.lanes[li].t) != 0: continue
 		var a := world.traffic.L[li]
 		for j in range(0, a.size() - 1, 2): var q := a[j].distance_squared_to(p); if q < b: b = q; bx = Transform3D(Basis.looking_at((a[j + 1] - a[j]).normalized(), Vector3.UP), a[j] + Vector3.UP * 0.08)
+	for a: PackedVector3Array in world.extra_ways:      # hidden roads that were found
+		for j in range(1, a.size() - 2): var q := a[j].distance_squared_to(p); if q < b: b = q; bx = Transform3D(Basis.looking_at((a[j + 1] - a[j]).normalized(), Vector3.UP), a[j] + Vector3.UP * 0.12)
 	r.vis.repair(); r.fix(); r.winch_off(); r.place(bx); cam.end_special(); event.emit("respawn", {})
 func _free(dt: float) -> void:
 	_knockables(); _score(dt); var u := player.global_transform.basis.y.y

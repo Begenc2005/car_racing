@@ -29,7 +29,7 @@ vec3 headbeam(vec3 wp) {
 	return vec3(2.62, 2.50, 2.30) * (head_p.w * cut * smoothstep(0.9, 15.0, x) * a * hot * (1.0 - smoothstep(58.0 + 90.0 * hi, 75.0 + 105.0 * hi, x)) / (1.0 + x * x * mix(0.0026, 0.0009, hi)));
 }
 vec2 map_uv(vec3 p) { return p.xz * (land_on > 0.5 ? 0.0001220703125 : 0.000454545454) + 0.5; }
-float land_tunnel(vec3 p) { vec2 t = textureLod(land_tun, p.xz * 0.0001220703125 + 0.5, 0.0).rg; return step(0.5, t.r) * step(abs(p.y - (t.g * 1600.0 - 150.0) - 3.0), 9.0); }
+float land_tunnel(vec3 p) { vec3 t = textureLod(land_tun, p.xz * 0.0001220703125 + 0.5, 0.0).rgb; return step(0.5, t.r) * step(t.g * 1600.0 - 156.0, p.y) * step(p.y, max(t.g, t.b) * 1600.0 - 138.0); }
 float in_tunnel(vec3 p) { if (land_on > 0.5) return land_tunnel(p); return step(p.z, -903.0) * step(p.y, 53.0) * smoothstep(-240.0, -230.0, p.x) * (1.0 - smoothstep(248.0, 258.0, p.x)); }   // no sky to mirror in there
 global uniform sampler2D haze_tex : filter_linear_mipmap, repeat_enable; global uniform vec4 haze_p;   // the sky once more; density, brightness, height falloff
 // air between the eye and the surface. Clear air takes blue light out first and gives it back as blue veil, mist is colourless and lies low;

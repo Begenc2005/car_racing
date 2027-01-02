@@ -1,15 +1,15 @@
 extends SceneTree
 # Highlands: texture arrays, height field, control maps and road meshes -> engine resources
-const S := "res://build_src/land/"
-const O := "res://world/land/"
-func arr(pref: String, n: int, suf: String, nrm: bool, small := false) -> void:
+var R := OS.get_environment("REGION") if OS.get_environment("REGION") != "" else "land"; var S := "res://build_src/%s/" % R
+var O := "res://world/%s/" % R
+func arr(pref: String, n: int, suf: String, nrm: bool, small := false, from := 0) -> void:
 	var L: Array[Image] = []; var t0 := Time.get_ticks_msec()
-	for i in n:
+	for i in range(from, n):
 		var im := Image.load_from_file(ProjectSettings.globalize_path(S + "tex/%s%02d_%s.png" % [pref, i, suf])); im.convert(Image.FORMAT_RGBA8); im.generate_mipmaps(false); 
 		if small: im.convert(Image.FORMAT_RGB8); im.compress_from_channels(Image.COMPRESS_S3TC, Image.USED_CHANNELS_RGB)
 		else: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA)
 		L.append(im)
-	var f := FileAccess.open_compressed(O + "%s_%s.blk" % [pref, suf], FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); f.store_32(n); f.store_32(L[0].get_width()); f.store_32(L[0].get_format())
+	var f := FileAccess.open_compressed(O + ("%s_%s.blk" % [pref, suf] if from == 0 else "%s_%s_%d.blk" % [pref, suf, from]), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); f.store_32(n - from); f.store_32(L[0].get_width()); f.store_32(L[0].get_format())
 	for im in L: f.store_32(im.get_data().size()); f.store_buffer(im.get_data())
 	f.close(); print(pref, suf, " ", L[0].get_format(), " ", (Time.get_ticks_msec() - t0) / 1000.0, " s")
 func map(src: String, n: int, fmt: int, mode: int, ch: int, out: String, mips := true) -> void:
@@ -20,7 +20,7 @@ func own(n: Node, r: Node) -> void:
 	for c in n.get_children(): c.owner = r; own(c, r)
 func meshes() -> void:
 	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(S + "mesh.json")); var f := FileAccess.open(S + "mesh.bin", FileAccess.READ); var root := Node3D.new(); root.name = "LandRoads"; var gr := {}
-	for k in ["road", "conc", "rail", "stone", "lamp"]: var g := Node3D.new(); g.name = k; root.add_child(g); gr[k] = g
+	for k in ["road", "conc", "rail", "stone", "lamp", "rock", "wood"]: var g := Node3D.new(); g.name = k; root.add_child(g); gr[k] = g
 	for e in J.mesh:
 		f.seek(int(e.off)); var nv := int(e.nv); var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = f.get_buffer(nv * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(nv * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(nv * 8).to_vector2_array(); a[Mesh.ARRAY_TEX_UV2] = f.get_buffer(nv * 8).to_vector2_array(); a[Mesh.ARRAY_COLOR] = f.get_buffer(nv * 16).to_color_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(int(e.ni) * 4).to_int32_array()
@@ -31,7 +31,7 @@ func meshes() -> void:
 			var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; b.set_meta("surface", "gravel" if int(e.grav) else "road"); var cs := CollisionShape3D.new(); var sh := ConcavePolygonShape3D.new(); sh.set_faces(fc); sh.backface_collision = true; cs.shape = sh; b.add_child(cs); mi.add_child(b)
 	var wb := Node3D.new(); wb.name = "walls"; root.add_child(wb)
 	for e in J.coll:
-		f.seek(int(e.off)); var b := StaticBody3D.new(); b.collision_layer = 2; b.collision_mask = 0; b.set_meta("surface", e.s); var cs := CollisionShape3D.new(); var sh := ConcavePolygonShape3D.new(); sh.set_faces(f.get_buffer(int(e.n) * 12).to_vector3_array()); sh.backface_collision = true; cs.shape = sh; b.add_child(cs); wb.add_child(b)
+		f.seek(int(e.off)); var b := StaticBody3D.new(); b.collision_layer = 1 if e.s == "ground" else 2; b.collision_mask = 0; b.set_meta("surface", e.s); var cs := CollisionShape3D.new(); var sh := ConcavePolygonShape3D.new(); sh.set_faces(f.get_buffer(int(e.n) * 12).to_vector3_array()); sh.backface_collision = true; cs.shape = sh; b.add_child(cs); wb.add_child(b)
 	own(root, root); var ps := PackedScene.new(); ps.pack(root); ResourceSaver.save(ps, O + "roads.scn", ResourceSaver.FLAG_COMPRESS); print("roads.scn")
 func far() -> void:
 	var J: Array = JSON.parse_string(FileAccess.get_file_as_string(S + "far.json")); var f := FileAccess.open(S + "far.bin", FileAccess.READ); var root := Node3D.new(); root.name = "Ranges"
@@ -48,7 +48,7 @@ func refl() -> void:
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(O)); var w := OS.get_cmdline_user_args(); var all := w.is_empty()
 	if all or "mesh" in w: meshes()
-	if all or "far" in w: far(); refl(); map("tun.bin", 2048, Image.FORMAT_RG8, -1, 0, "tun.res", false); var mm := FileAccess.open(O + "mm.bin", FileAccess.WRITE); mm.store_buffer(FileAccess.get_file_as_bytes(S + "mm.bin")); mm.close()
+	if all or "far" in w: far(); refl(); map("tun.bin", 2048, Image.FORMAT_RG8 if R == "land" else Image.FORMAT_RGBA8, -1, 0, "tun.res", false); var mm := FileAccess.open(O + "mm.bin", FileAccess.WRITE); mm.store_buffer(FileAccess.get_file_as_bytes(S + "mm.bin")); mm.close()
 	if all or "flora" in w: flora("flora_mesh")
 	if all or "scan" in w: flora("scan_mesh"); arr("s", int(JSON.parse_string(FileAccess.get_file_as_string(S + "scan_mesh.json")).layers), "a", false); arr("s", int(JSON.parse_string(FileAccess.get_file_as_string(S + "scan_mesh.json")).layers), "n", true)
 	if all or "cliff" in w:
@@ -60,12 +60,15 @@ func _init() -> void:
 	if all or "place" in w: place()
 	if "sil" in w: sil()
 	if all or "maps" in w:
-		map("height.bin", 4096, Image.FORMAT_R16, -1, 0, "height.res", false); map("nrm.bin", 4096, Image.FORMAT_RG8, Image.COMPRESS_S3TC, Image.USED_CHANNELS_RG, "nrm.res"); map("ctrl.bin", 4096, Image.FORMAT_RGBA8, Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA, "ctrl.res"); map("veg.bin", 4096, Image.FORMAT_RGBA8, -1, 0, "veg.res", false)
+		map("height.bin", 4096, Image.FORMAT_R16, -1, 0, "height.res", false); map("nrm.bin", 4096 if R == "land" else 8192, Image.FORMAT_RG8, Image.COMPRESS_S3TC, Image.USED_CHANNELS_RG, "nrm.res"); map("ctrl.bin", 4096, Image.FORMAT_RGBA8, Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA, "ctrl.res"); map("veg.bin", 4096, Image.FORMAT_RGBA8, -1, 0, "veg.res", false)
 	if all or "maps" in w or "vis" in w:
 		map("vis.bin", 2048, Image.FORMAT_RGBA8, -1, 0, "vis.res")
+	if "alb" in w: map("alb.bin", 8192, Image.FORMAT_RGB8, Image.COMPRESS_S3TC, Image.USED_CHANNELS_RGB, "alb.res")
+	if "photo" in w: for q in ["farp", "widep"]: var im := Image.load_from_file(S + q + ".png"); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC); ResourceSaver.save(im, O + q + ".res", ResourceSaver.FLAG_COMPRESS)
+	if "h11" in w: arr("h", 12, "a", false, false, 11); arr("h", 12, "n", true, false, 11)
 	if all or "shade" in w: shade()
 	if all or "tex" in w:
-		for q in [["t", 11], ["r", 7], ["w", 2]]: arr(q[0], q[1], "a", false); arr(q[0], q[1], "n", true)
+		for q in ([["t", 11], ["r", 7], ["w", 2]] if R == "land" else [["t", 11]]): arr(q[0], q[1], "a", false); arr(q[0], q[1], "n", true)
 	quit()
 func flora(nm: String) -> void:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(S + nm + ".json")); var J: Array = j.mesh if j is Dictionary else j; var f := FileAccess.open(S + nm + ".bin", FileAccess.READ)

@@ -1,41 +1,49 @@
 class_name Flora
 extends Node3D
 ## Woods, rocks and undergrowth of the highlands: near models stream in 64 m cells, everything further away is a photograph per tree.
-const P := "res://world/land/"
 ## the two models behind each kind of tree in the table
 const KIND := [["spruce", "fir"], ["fir", "spruce"], ["oak", "silver"], ["birch", "maple"], ["silver", "maple"], ["cypress", "cypress"], ["palm", "palm"], ["pine", "pine"]]
 const NAME := ["fir", "spruce", "oak", "silver", "birch", "maple", "pine", "cypress", "palm"]
 ## leaf tint and saturation, bark tint, bark scale, how thin the leaves are
-const TONE := {"fir": [Color(1.0, 1.0, 1.0, 0.85), Color(1, 1, 1), 0.5, 0.18], "spruce": [Color(1.0, 1.0, 1.0, 1.0), Color(1, 1, 1), 0.5, 0.18], "oak": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.6, 0.55], "silver": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.7, 0.55], "birch": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.7, 0.55], "maple": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.6, 0.55], "pine": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.5, 0.2], "cypress": [Color(1.3, 1.25, 1.4, 0.85), Color(1, 1, 1), 0.5, 0.2], "palm": [Color(1, 1, 1, 0.8), Color(1, 1, 1), 0.5, 0.3]}
+const TONE := {"juniper": [Color(1.0, 1.0, 1.0, 0.92), Color(1, 1, 1), 0.9, 0.25], "pinyon": [Color(1.0, 1.0, 1.0, 0.90), Color(1, 1, 1), 0.9, 0.45], "fir": [Color(1.0, 1.0, 1.0, 0.85), Color(1, 1, 1), 0.5, 0.18], "spruce": [Color(1.0, 1.0, 1.0, 1.0), Color(1, 1, 1), 0.5, 0.18], "oak": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.6, 0.55], "silver": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.7, 0.55], "birch": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.7, 0.55], "maple": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.6, 0.55], "pine": [Color(1.0, 1.0, 1.0, 0.95), Color(1, 1, 1), 0.5, 0.2], "cypress": [Color(1.3, 1.25, 1.4, 0.85), Color(1, 1, 1), 0.5, 0.2], "palm": [Color(1, 1, 1, 0.8), Color(1, 1, 1), 0.5, 0.3]}
 const OLD := {"cypress": ["land/cypress", "tS", Vector3(5.8, 0.8, 5.6)], "palm": ["props/palm", "palm", Vector3(9.5, 3.2, 2.5)]}
 const SCAN := ["boulder", "nboulder02", "nboulder04", "nboulder05", "rockmossseta", "rockmosssetb", "rockmosssetc", "rock07", "deadtreetrunk", "treestump", "shrub02a", "shrub02b", "shrub04", "fern02a", "fern02b", "flowerheliophilaa", "flowerursiniaa", "weedplant02a"]
+## the desert: junipers and pinyons, brush, sandstone blocks. Broad-leaved trees only on the river bank
+const SCAN_C := ["nboulder02", "nboulder03", "nboulder04", "nboulder05", "nboulder06", "nrocks", "boulder", "rock07", "deadtreetrunk", "deadtreetrunk02", "searsiaburchelliia", "searsiaburchelliib", "searsialucida", "wildrooibosbusha", "wildrooibosbushb", "dideltaspinosa", "othonnacerarioidesa", "drybranchesmedium"]
+const ROCK_C := [0.62, 1.05, 1.10, 0.40, 0.42, 0.09, 0.72, 0.10, 0.0, 0.45]
+const KIND_C := [["juniper", "juniper"], ["pinyon", "juniper"], ["oak", "silver"], ["silver", "maple"], ["silver", "maple"], ["juniper", "juniper"], ["juniper", "juniper"], ["juniper", "juniper"]]; const NAME_C := ["juniper", "pinyon", "oak", "silver", "birch", "maple", "pine", "cypress", "palm"]
+var kd: Array = KIND; var wnm: Array = NAME; var names: Array = SCAN; var radii: Array = ROCK; var dry := false
 const REACH := [[95.0, 70.0, 1500.0, 150.0], [150.0, 95.0, 2300.0, 260.0], [240.0, 135.0, 3400.0, 420.0], [360.0, 190.0, 4800.0, 600.0]]   # trees, plants, pictures, rocks
 const R0 := [36.0, 52.0, 78.0, 115.0]
 var size_: Array = []; var bush: Array = []; var land: Land; var b: PackedByteArray; var body := 0; var kinds: Array = []; var cells := {}; var sel := Vector2(1e9, 1e9); var want: Array = []; var lod := 1; var far: Array = []; var fmat: ShaderMaterial; var scan: ShaderMaterial; var fm: Array = []; var gm: Array[ShaderMaterial] = []; var gi: Array[MultiMeshInstance3D] = []; var tl := [40.0, 100.0, 300.0]; var _scn: RID
 class Cell:
 	var g: Array = []; var c := Vector2.ZERO; var on := false; var used := 0
 func setup(l: Land) -> void:
-	land = l; var f := FileAccess.open_compressed(P + "flora.zst", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); b = f.get_buffer(f.get_length()); f.close(); body = 4 + 16384 * 8; _scn = get_world_3d().scenario; var noise: Texture2D = load("res://assets/tex/noise.png"); var gm_: Texture2D = load("res://assets/tex/groundmap.png"); var sh: Shader = load("res://shaders/foliage.gdshader")
-	var wsh: Shader = load("res://shaders/wood.gdshader"); var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wood.json")); var md := {}
-	for nm: String in NAME:
+	land = l; dry = Land.KEY == "canyon"; if dry: names = SCAN_C; radii = ROCK_C; kd = KIND_C; wnm = NAME_C
+	var f := FileAccess.open_compressed(Land.at("flora.zst"), FileAccess.READ, FileAccess.COMPRESSION_ZSTD); b = f.get_buffer(f.get_length()); f.close(); body = 4 + 16384 * 8; _scn = get_world_3d().scenario; var noise: Texture2D = load("res://assets/tex/noise.png"); var gm_: Texture2D = load("res://assets/tex/groundmap.png"); var sh: Shader = load("res://shaders/foliage.gdshader")
+	var wsh: Shader = load("res://shaders/wood.gdshader"); var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wood_c.json" if dry else "res://data/wood.json")); var md := {}
+	for nm: String in (NAME if not dry else ["juniper", "pinyon", "oak", "silver", "maple"]):
 		var m := ShaderMaterial.new()
 		if OLD.has(nm): var t: Array = OLD[nm]; m.shader = sh; m.set_shader_parameter("tex", load("res://assets/tex/%s.png" % t[1])); m.set_shader_parameter("ntex", load("res://assets/tex/%s_d.png" % t[1])); m.set_shader_parameter("bark", load("res://assets/tex/%s_bark.jpg" % t[1])); m.set_shader_parameter("groundmap", gm_); m.set_shader_parameter("crown", t[2]); m.set_shader_parameter("mip_bias", -0.5); m.set_shader_parameter("vary", 0.5); m.set_shader_parameter("bark_tri", 1.0 if nm == "cypress" else 0.0); m.set_shader_parameter("sat", 0.92); md[nm] = [load("res://world/%s_0.res" % t[0]), load("res://world/%s_1.res" % t[0]), m]
 		else:
-			if not ResourceLoader.exists(P + "w_%s_0.res" % nm): md[nm] = md["fir"]; continue
-			var tn: Array = TONE[nm]; var c: Color = tn[0]; var tx := nm; var bt: Color = tn[1]; m.shader = wsh; m.set_shader_parameter("tex", load("res://assets/tex/w_%s.png" % tx)); m.set_shader_parameter("ntex", load("res://assets/tex/w_%s_d.png" % tx)); m.set_shader_parameter("bark", load("res://assets/tex/w_%s_bark.jpg" % tx)); m.set_shader_parameter("noise_tex", noise); m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b)); m.set_shader_parameter("sat", c.a); m.set_shader_parameter("btint", Vector3(bt.r, bt.g, bt.b)); m.set_shader_parameter("bscale", tn[2]); m.set_shader_parameter("thin", tn[3]); m.set_shader_parameter("top", float(wj.crown[nm][0]) + float(wj.crown[nm][2])); md[nm] = [load(P + "w_%s_0.res" % nm), load(P + "w_%s_1.res" % nm), m]
-	for i in 8: kinds.append([[md[KIND[i][0]][0], md[KIND[i][1]][0]], [md[KIND[i][0]][1], md[KIND[i][1]][1]], [md[KIND[i][0]][2], md[KIND[i][1]][2]], 0])
+			if not ResourceLoader.exists(Land.at("w_%s_0.res" % nm)): md[nm] = md["juniper" if dry else "fir"]; continue
+			var tn: Array = TONE[nm]; var c: Color = tn[0]; var tx := nm; var bt: Color = tn[1]; m.shader = wsh; m.set_shader_parameter("tex", load("res://assets/tex/w_%s.png" % tx)); m.set_shader_parameter("ntex", load("res://assets/tex/w_%s_d.png" % tx)); m.set_shader_parameter("bark", load("res://assets/tex/w_%s_bark.jpg" % tx)); m.set_shader_parameter("noise_tex", noise); m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b)); m.set_shader_parameter("sat", c.a); m.set_shader_parameter("btint", Vector3(bt.r, bt.g, bt.b)); m.set_shader_parameter("bscale", tn[2]); m.set_shader_parameter("thin", tn[3]); m.set_shader_parameter("top", float(wj.crown[nm][0]) + float(wj.crown[nm][2])); md[nm] = [load(Land.at("w_%s_0.res" % nm)), load(Land.at("w_%s_1.res" % nm)), m]
+	if dry: for nm: String in NAME_C + NAME: if not md.has(nm): md[nm] = md.juniper
+	for i in 8: kinds.append([[md[kd[i][0]][0], md[kd[i][1]][0]], [md[kd[i][0]][1], md[kd[i][1]][1]], [md[kd[i][0]][2], md[kd[i][1]][2]], 0])
 	size_ = wj.size
 	bush = [[[md.oak[1], md.birch[1]], [md.oak[1], md.birch[1]], [md.oak[2], md.birch[2]], 2], [[md.silver[1], md.maple[1]], [md.silver[1], md.maple[1]], [md.silver[2], md.maple[2]], 2]]
 	scan = WorldMats.sh("land_scan", {"sa": Land.blk("s_a", true), "sn": Land.blk("s_n", true), "noise_tex": noise})
-	for i in SCAN.size(): var q0: Mesh = load(P + SCAN[i] + "_0.res"); var q1: Mesh = load(P + SCAN[i] + "_1.res"); kinds.append([[q0, q0], [q1, q1], [scan, scan], 1 if i < 10 else 2])
-	if ResourceLoader.exists(P + "w_oak_0.res"): kinds[18] = bush[0]; kinds[19] = bush[1]      # young trees and suckers instead of modelled shrubs
+	if dry: scan.set_shader_parameter("alb", land.tex.alb); scan.set_shader_parameter("dry", 1.0)
+	for i in names.size(): var q0: Mesh = load(Land.at(names[i] + "_0.res")); var q1: Mesh = load(Land.at(names[i] + "_1.res")); kinds.append([[q0, q0], [q1, q1], [scan, scan], 1 if i < 10 or (dry and i < 13) else 2])
+	if not dry and ResourceLoader.exists(Land.at("w_oak_0.res")): kinds[18] = bush[0]; kinds[19] = bush[1]      # young trees and suckers instead of modelled shrubs
 	await get_tree().process_frame; _far(); _grass(noise)
 # ---- pictures
 func _far() -> void:
-	if not ResourceLoader.exists("res://assets/tex/wood_far.png"): return      # not part of the public source
-	var ix: Image = load(P + "ftree_ix.res"); fmat = WorldMats.sh("land_tree_far", {"trees": ImageTexture.create_from_image(load(P + "ftree.res")), "index": ImageTexture.create_from_image(ix), "tex": load("res://assets/tex/wood_far.png"), "ntex": load("res://assets/tex/wood_far_n.png"), "vtex": load("res://assets/tex/wood_far_v.png"), "size": PackedFloat32Array(size_)}); var mo := PackedInt32Array(); var to: Array = []
-	for i in 16: mo.append(NAME.find(KIND[i >> 1][i & 1]))
-	for n: String in NAME: var c: Color = TONE[n][0]; to.append(Vector4(c.r, c.g, c.b, c.a))
+	var wf := "res://assets/tex/wood_far_c" if dry else "res://assets/tex/wood_far"
+	if not ResourceLoader.exists(wf + ".png"): return      # not part of the public source
+	var ix: Image = load(Land.at("ftree_ix.res")); fmat = WorldMats.sh("land_tree_far", {"trees": ImageTexture.create_from_image(load(Land.at("ftree.res"))), "index": ImageTexture.create_from_image(ix), "tex": load(wf + ".png"), "ntex": load(wf + "_n.png"), "vtex": load(wf + "_v.png"), "size": PackedFloat32Array(size_)}); var mo := PackedInt32Array(); var to: Array = []
+	for i in 16: mo.append(wnm.find(kd[i >> 1][i & 1]))
+	for n: String in wnm: var c: Color = TONE[n][0]; to.append(Vector4(c.r, c.g, c.b, c.a))
 	fmat.set_shader_parameter("model", mo); fmat.set_shader_parameter("tone", to); fmat.set_shader_parameter("sel", Vector4(1e9, 1e9, 0, 1000))
 	for n: int in [128, 512, 1024, 1900]:
 		var V := PackedVector3Array(); var I := PackedInt32Array(); V.resize(n * 4); I.resize(n * 6)
@@ -51,7 +59,7 @@ func _far() -> void:
 			var mi := MeshInstance3D.new(); mi.mesh = fm.filter(func(q): return q[0] >= n)[0][1]; mi.material_override = fmat; mi.position = Vector3(x * 256.0 - 4096.0, 0, z * 256.0 - 4096.0); mi.custom_aabb = AABB(Vector3(-12, lo - 4.0, -12), Vector3(280, hi - lo + 34.0, 280)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("c", Vector2(x * 256.0 - 3968.0, z * 256.0 - 3968.0)); add_child(mi); far.append(mi)
 # ---- grass
 func _grass(noise: Texture2D) -> void:
-	for k in 3: var m := WorldMats.sh("land_grass" if k == 0 else "land_card", {"card": load("res://assets/tex/meadow.png"), "cardn": load("res://assets/tex/meadow_n.png"), "veg": land.tex.veg, "vegl": land.tex.veg, "ctrl": land.tex.ctrl, "nrm_t": land.tex.nrm, "noise_tex": noise}); gm.append(m); var mi := MultiMeshInstance3D.new(); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mi.layers = 4; add_child(mi); gi.append(mi)
+	for k in 3: var m := WorldMats.sh("land_grass" if k == 0 else "land_card", {"card": load("res://assets/tex/meadow.png"), "cardn": load("res://assets/tex/meadow_n.png"), "veg": land.tex.veg, "vegl": land.tex.veg, "ctrl": land.tex.ctrl, "nrm_t": land.tex.nrm, "noise_tex": noise, "dryland": 1.0 if dry else 0.0}); gm.append(m); var mi := MultiMeshInstance3D.new(); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mi.layers = 4; add_child(mi); gi.append(mi)
 func _tufts(k: int, count: int, tile: float, me: Mesh, fade: Vector2, inner: Vector2, big: float) -> void:
 	tl[k] = tile; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me; mm.instance_count = count; var n := int(ceil(sqrt(count))); var st := tile / n; var r := RandomNumberGenerator.new(); r.seed = 9 + k; var B := PackedFloat32Array(); B.resize(count * 12)
 	for i in count: var a := r.randf() * TAU; var s := r.randf_range(0.8, 1.3); var c := cos(a) * s; var d := sin(a) * s; var o := i * 12; B[o] = c; B[o + 2] = d; B[o + 3] = (i % n + r.randf()) * st - tile * 0.5; B[o + 5] = s; B[o + 8] = -d; B[o + 10] = c; B[o + 11] = (i / n + r.randf()) * st - tile * 0.5
@@ -84,7 +92,7 @@ func _build(key: int) -> Cell:
 		for e in range(i, j):
 			p = body + (o + e) * 10; var x := x0 + b.decode_u16(p) / 1024.0; var z := z0 + b.decode_u16(p + 2) / 1024.0; var y := b.decode_u16(p + 4) * (1600.0 / 65535.0) - 150.0; var s := b[p + 7] / 64.0; var a := b[p + 8] * 0.02454369; lo = minf(lo, y); hi = maxf(hi, y)
 			if rock:
-				var gx := (land.height(x + 1.5, z) - land.height(x - 1.5, z)) / 3.0; var gz := (land.height(x, z + 1.5) - land.height(x, z - 1.5)) / 3.0; var t := b[p + 9]; var up := Vector3(-gx * 0.8 + ((t & 15) - 7.5) * 0.02, 1.0, -gz * 0.8 + ((t >> 4) - 7.5) * 0.02).normalized(); var fw := Vector3(sin(a), 0, cos(a)); var rt := up.cross(fw).normalized(); fw = rt.cross(up); y -= (0.13 if k != 16 else 0.05) * s
+				var gx := (land.height(x + 1.5, z) - land.height(x - 1.5, z)) / 3.0; var gz := (land.height(x, z + 1.5) - land.height(x, z - 1.5)) / 3.0; var t := b[p + 9]; var up := Vector3(-gx * 0.8 + ((t & 15) - 7.5) * 0.02, 1.0, -gz * 0.8 + ((t >> 4) - 7.5) * 0.02).normalized(); var fw := Vector3(sin(a), 0, cos(a)); var rt := up.cross(fw).normalized(); fw = rt.cross(up); y -= ((0.13 if k != 16 else 0.05) if not dry else (0.24 if k < 13 else 0.05)) * s
 				B[q] = rt.x * s; B[q + 1] = up.x * s; B[q + 2] = fw.x * s; B[q + 3] = x; B[q + 4] = rt.y * s; B[q + 5] = up.y * s; B[q + 6] = fw.y * s; B[q + 7] = y; B[q + 8] = rt.z * s; B[q + 9] = up.z * s; B[q + 10] = fw.z * s; B[q + 11] = z
 			else:
 				var cs := cos(a) * s; var sn := sin(a) * s; B[q] = cs; B[q + 2] = sn; B[q + 3] = x; B[q + 5] = s; B[q + 7] = y - 0.12 * minf(s, 1.0) if k < 8 else y - 0.03; B[q + 8] = -sn; B[q + 10] = cs; B[q + 11] = z
@@ -122,7 +130,7 @@ func _solid(key: int) -> void:
 		var p := body + (o + e) * 10; var k := b[p + 6]; if k > 17: break
 		var s := b[p + 7] / 64.0; var y := b.decode_u16(p + 4) * (1600.0 / 65535.0) - 150.0; var x := x0 + b.decode_u16(p) / 1024.0; var z := z0 + b.decode_u16(p + 2) / 1024.0
 		if k < 8: ps.body_add_shape(bd, _shape(TRUNK[k] * s, false), Transform3D(Basis(), Vector3(x, y + 2.6, z)))
-		elif ROCK[k - 8] * s > 0.42: var r: float = ROCK[k - 8] * s; ps.body_add_shape(bd, _shape(r, true), Transform3D(Basis(), Vector3(x, y + r * 0.35, z)))
+		elif radii[k - 8] * s > 0.42: var r: float = radii[k - 8] * s; ps.body_add_shape(bd, _shape(r, true), Transform3D(Basis(), Vector3(x, y + r * 0.35, z)))
 	ps.body_set_space(bd, get_world_3d().space); sol[key] = [bd, _st]
 func solids(racers: Array, f: Node3D, v: Vector3) -> void:
 	_st += 1; if _st % 6 != 0: return

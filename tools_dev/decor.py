@@ -38,6 +38,19 @@ J={
 'lighthouse':dict(f='props/5733d2',s=('x',150.0),t=14000,r=1024),
 'pier':dict(blend='/tmp/pier.blend',f='',s=('y',44.0),t=9999,r=1024,noshift=1),
 'balloon':dict(f='props/ab7a88',s=('z',24.0),t=8000,r=512),
+'hangar':dict(f='bkc/5af059df',s=('z',9.3),t=11000,r=2048),
+'airliner':dict(f='bkc/90155e42',s=('z',17.2),t=19000,r=2048),
+'ufo':dict(f='bkc/571fd166',s=('x',17.0),t=5200,r=1024),
+'satcrash':dict(f='bkc/6aac9fa5',s=('z',7.4),t=8500,r=1024),
+'minelamp':dict(f='bkc/ca09c256',s=('z',.48),t=900,r=512),
+'oldtank':dict(f='bkc/8784ff2a',s=('z',10.5),t=9000,r=1024),
+'drums':dict(f='bkc/49bba046',s=('z',1.6),t=3600,r=1024),
+'rail':dict(f='bkc/4b8f45e9',s=('x',1.6),t=1500,r=1024),
+'fire':dict(f='bkc/86e5031a',s=('x',1.6),t=1800,r=1024),
+'tent':dict(f='bkc/6c7c45bb',s=('x',3.4),t=3200,r=1024),
+'cart':dict(f='bkc/5548d4ed',s=('z',2.2),t=7000,r=1024),
+'crate':dict(f='bkc/bc3c8bf5',s=('z',.55),t=500,r=512),
+'mast':dict(f='bkc/f8825a59',s=('z',46.0),t=9000,r=1024),
 }
 which=sys.argv[sys.argv.index('--')+1:] or list(J)
 def bb(obs):

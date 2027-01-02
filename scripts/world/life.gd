@@ -23,6 +23,11 @@ func setup_land(l: Land) -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.position = p; mi.rotation.y = rng.randf() * TAU; ball.append([mi, p, rng.randf() * TAU])
 	for q in [["yacht", Vector3(1150, 0.0, 2750), 320.0, 95.0, 5.2], ["sail1", Vector3(1400, 0.0, 2500), 190.0, 90.0, 2.6], ["speedboat", Vector3(900, 0.0, 2600), 300.0, 90.0, 13.0], ["fish1", Vector3(-900, 0.0, 3150), 220.0, 90.0, 3.6], ["sail2", Vector3(-900, Land.LAKE, -150), 260.0, 110.0, 2.4]]:
 		var mi := MeshInstance3D.new(); mi.mesh = Props.decor_mesh(q[0], 1.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 2600.0; add_child(mi); fleet.append([mi, q[1] + Vector3(0, Props.DRAFT[q[0]], 0), q[2], q[3], q[4], rng.randf() * TAU, PI * 0.5 if q[0] in ["speedboat", "fish1"] else 0.0])
+## the canyon: balloons over the plateau, tumbleweeds in the wind
+func setup_canyon(l: Land) -> void:
+	world = l; land = l; rng.seed = 7; var tw := Tumble.new(); add_child(tw); tw.setup(l); var bm := Props.decor_mesh("balloon")
+	for p in [Vector3(-1900, 830, -500), Vector3(-2500, 900, 900), Vector3(-900, 760, 1700), Vector3(1600, 720, -1500), Vector3(700, 640, 900), Vector3(2700, 800, 1900)]:
+		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.position = p; mi.rotation.y = rng.randf() * TAU; ball.append([mi, p, rng.randf() * TAU])
 ## yachts under way in the bay and balloons over the hills
 var fleet := []; var ball := []
 func _sail() -> void:
@@ -73,8 +78,8 @@ func _frame(dt: float) -> void:
 	var a := t * 0.012
 	if ship: ship.visible = not wet; ship.position = Vector3(cos(a) * 420.0, 190.0 + sin(t * 0.1) * 4.0, sin(a) * 330.0 - 40.0); ship.rotation.y = -a + PI
 	for bl in ball: bl[0].visible = nt < 0.4 and not wet
-	leaves.emitting = not wet and track != null
-	if leaves.emitting: var fw := -cam.global_transform.basis.z; fw.y = 0.0; leaves.global_position = cam.global_position + fw.normalized() * 13.0 + Vector3.UP * 1.6
+	if leaves: leaves.emitting = not wet and track != null
+	if leaves and leaves.emitting: var fw := -cam.global_transform.basis.z; fw.y = 0.0; leaves.global_position = cam.global_position + fw.normalized() * 13.0 + Vector3.UP * 1.6
 	if track == null: return
 	if land: return
 	hint = track.locate(p, hint); var pi := int(hint) % track.n

@@ -19,6 +19,7 @@ func setup(r: Race) -> void:
 			var a := PackedVector2Array(); var pl: PackedVector3Array = r.world.traffic.L[l]
 			for i in range(0, pl.size(), 3): a.append(Vector2(pl[i].x, pl[i].z))
 			if pl.size() > 1: a.append(Vector2(pl[pl.size() - 1].x, pl[pl.size() - 1].z)); roads.append(a)
+		more_roads(r.world.extra_ways)
 	else:
 		var mn := Vector2(1e9, 1e9); var mx := -mn
 		for i in range(0, r.track.n, 3): var p := Vector2(r.track.c[i].x, r.track.c[i].z); map_pts.append(p); mn = mn.min(p); mx = mx.max(p)
@@ -187,6 +188,17 @@ func _map() -> void:
 	for c2 in race.world.traffic.cars: if c2.active and c2.dead <= 0.0: var q: Vector2 = T.call(Vector2(c2.body.global_position.x, c2.body.global_position.z)); if q.distance_to(c) < 112: draw_circle(q, 2.5, Color(1, 1, 1, 0.45), true, -1.0, true)
 	for r in race.racers: if r != v and not race.info[r].out: var q: Vector2 = T.call(Vector2(r.global_position.x, r.global_position.z)); var d := q - c; if d.length() > 110: q = c + d.normalized() * 110; draw_circle(q, 5.0, Color(1.0, 0.36, 0.26), true, -1.0, true)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -12), c + Vector2(8, 9), c + Vector2(0, 5), c + Vector2(-8, 9)]), Kit.ACC2)
+## something was found that is on no map
+func riddle(k: String) -> void:
+	var w := 760.0; var g := Kit.glass(0.0, 0.74, 4.6, 14.0); add_child(g); Kit.place(g, (size.x - w) * 0.5, 150, w, 148); var a := Kit.shadow(Kit.label("%s   %d / %d     +%d" % [Loc.up("r_found"), Secrets.count(), Secrets.ALL.size(), Secrets.MONEY], 19, Kit.ACC2, Kit.font(700, true), HORIZONTAL_ALIGNMENT_CENTER)); var b := Kit.shadow(Kit.label(Loc.t("sx_" + k), 42, Kit.TX, Kit.title(), HORIZONTAL_ALIGNMENT_CENTER)); var c := Kit.label(Loc.t("sd_" + k), 19, Kit.DIM, Kit.font(500), HORIZONTAL_ALIGNMENT_CENTER); var y := 14.0
+	for l in [a, b, c]: g.add_child(l); Kit.place(l, 20, y, w - 40, 30); y += {19: 26.0, 42: 60.0}.get(l.get_theme_font_size("font_size"), 30.0)
+	g.modulate.a = 0.0; var tw := g.create_tween(); tw.tween_property(g, "modulate:a", 1.0, 0.5); tw.tween_interval(5.5); tw.tween_property(g, "modulate:a", 0.0, 0.9); tw.tween_callback(g.queue_free)
+	if Secrets.count() == Secrets.ALL.size(): get_tree().create_timer(7.4).timeout.connect(func(): note(Loc.t("r_prize_on"), Kit.ACC2))
+	if k == "hall": get_tree().create_timer(7.4).timeout.connect(func(): note("%s: %s" % [Loc.t("r_newtrack"), Loc.t("t_mine")], Kit.ACC2))
+## hidden roads appear on the small map as soon as they are known
+func more_roads(L: Array) -> void:
+	for w in L: var a := PackedVector2Array(); for q: Vector3 in w: a.append(Vector2(q.x, q.z)); if a not in roads: roads.append(a)
+	_pc.clear(); _pq.clear()
 ## the roads are cut into short pieces once; only those around the car are looked at
 var _pc := []; var _pq := []
 func _near(src: Array, p: Vector2) -> Array:

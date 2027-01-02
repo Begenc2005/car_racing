@@ -6,13 +6,15 @@ const PK := [1.72, 1.60, 1.37]; const PKW := [2.10, 3.94, 4.92]      # moment of
 var B := {}; var world: World; var under := 0.0; var wet := false; var menu := true; var mute := false; var cockpit := false; var th := 12.0; var fl := []; var done := {}; signal flash(a: float)
 func setup(w: World) -> void:
 	world = w; process_mode = Node.PROCESS_MODE_ALWAYS
-	for n in ["city", "far", "night", "sea", "harbour", "hill", "tunnel", "rain", "rain_in"]:
+	for n in ["city", "far", "night", "sea", "harbour", "hill", "tunnel", "rain", "rain_in", "wind"]:
 		var p := AudioStreamPlayer.new(); p.bus = "SFX"; p.volume_db = -80.0; var s: AudioStream
 		if Snd.has("pro/amb/%s.ogg" % n): s = load("res://assets/audio/pro/amb/%s.ogg" % n); s.loop = true
 		elif n in ["city", "rain"]: s = Snd.loop("sfx/%s.wav" % n)
+		elif n == "wind": s = Snd.loop("desert/wind.wav")
 		if s == null: continue
 		p.stream = s; add_child(p); p.play(randf() * 20.0 if s is AudioStreamOggVorbis else 0.0); B[n] = p
 	for i in 4: var q := AudioStreamPlayer3D.new(); q.unit_size = 11.0; q.max_distance = 120.0; q.bus = "SFX"; q.attenuation_filter_cutoff_hz = 20000.0; q.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(q); fl.append([q, null])
+var _lt := 0.0; var _lw := 0.0
 func _v(n: String, t: float, dt: float) -> void:
 	if not B.has(n): return
 	var p: AudioStreamPlayer = B[n]; var c := db_to_linear(p.volume_db); c = lerpf(c, 0.0 if mute else t, 1.0 - exp(-dt * 2.5)); p.volume_db = linear_to_db(maxf(c, 0.0001)); var on := c > 0.0012
@@ -22,9 +24,15 @@ func _frame(dt: float) -> void:
 	if world == null or not world.ready_ok: return
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var p := cam.global_position; var nt: float = SkyEnv.P[world.env.cur].night if world.env.cur != "" else 0.0; var open := 1.0 - under; var k := 1.0 if menu else 0.72
-	var edge := smoothstep(470.0, 760.0, maxf(absf(p.x), -p.z)); var sea := smoothstep(215.0, 400.0, p.z); var city := (1.0 - edge) * (1.0 - 0.65 * sea); var rn := 0.55 if wet else 1.0
-	_v("city", city * (1.0 - 0.75 * nt) * 0.55 * k * lerpf(0.35, 1.0, open) * rn, dt); _v("far", (0.35 + 0.35 * city) * k * open * (1.0 - 0.3 * nt), dt); _v("night", nt * 0.75 * k * open * rn, dt)
-	_v("sea", sea * 0.60 * k * open, dt); _v("harbour", sea * 0.45 * k * open, dt); _v("hill", edge * (1.0 - sea) * 0.7 * k * open, dt); _v("tunnel", under * 0.8 * k, dt)
+	var edge := smoothstep(470.0, 760.0, maxf(absf(p.x), -p.z)); var sea := smoothstep(215.0, 400.0, p.z); var city := (1.0 - edge) * (1.0 - 0.65 * sea); var rn := 0.55 if wet else 1.0; var wind := 0.0
+	if world is Land:      # open country: surf only where water is near, wind on the heights, in the desert hardly anything else
+		_lt -= dt
+		if _lt <= 0.0:
+			_lt = 0.4; var n := 0.0; for i in 8: var a := TAU * i / 8.0; n += (1.0 if (world as Land).height(p.x + cos(a) * 60.0, p.z + sin(a) * 60.0) < 0.0 else 0.0) + (0.6 if (world as Land).height(p.x + cos(a) * 190.0, p.z + sin(a) * 190.0) < 0.0 else 0.0)
+			_lw = n / 12.8
+		var dry := world is Canyon; sea = 0.0 if dry else _lw; city = 0.0; edge = 0.25 if dry else 1.0; wind = (0.35 + 0.65 * smoothstep(150.0, 620.0, p.y)) if dry else 0.0
+	_v("city", city * (1.0 - 0.75 * nt) * 0.55 * k * lerpf(0.35, 1.0, open) * rn, dt); _v("far", (0.06 if world is Land else 0.35 + 0.35 * city) * k * open * (1.0 - 0.3 * nt), dt); _v("night", nt * 0.75 * k * open * rn, dt)
+	_v("sea", sea * 0.60 * k * open, dt); _v("harbour", sea * (0.0 if world is Land else 0.45) * k * open, dt); _v("wind", wind * 0.75 * k * open, dt); _v("hill", edge * (1.0 - sea) * 0.7 * k * open, dt); _v("tunnel", under * 0.8 * k, dt)
 	_v("rain", (0.85 * open if wet and not cockpit else (0.30 * open if wet else 0.0)), dt); _v("rain_in", 0.75 * open if wet and cockpit else 0.0, dt)
 	if wet and not mute and not get_tree().paused:
 		th -= dt

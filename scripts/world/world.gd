@@ -2,7 +2,7 @@ class_name World
 extends Node3D
 ## Owns the city, sky, props, static colliders and the player-following reflection probe.
 signal loading(p: float)
-var city: Node3D; var props: Props; var env: SkyEnv; var water: MeshInstance3D; var traffic: Traffic; var probe: ReflectionProbe; var follow: Node3D; var ready_ok := false
+var city: Node3D; var props: Props; var env: SkyEnv; var water: MeshInstance3D; var traffic: Traffic; var probe: ReflectionProbe; var follow: Node3D; var ready_ok := false; var extra_ways: Array = []
 var fronts: Fronts; var life: Life; var screens: Screens; var lamps: LampLights; var grass: Grass; var kn := {}; var _pp := Vector3(1e9, 0, 0); var q := {}; var rain_fx: GPUParticles3D; var parked_body := {}
 func load_all() -> void:
 	ResourceLoader.load_threaded_request("res://world/city.scn")

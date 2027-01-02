@@ -9,7 +9,7 @@ const Q := [
 	{"scale": 1.0, "up": 2, "aa": 3, "shadows": 3, "ssao": 3, "ssr": 3, "gi": 1, "probe": 2, "glow": 1, "vfog": 2, "detail": 3, "lod": 800.0, "lodpx": 0.5, "mblur": 1, "dof": 1, "aniso": 4, "lights": 3, "grass": 3, "phys": 120},
 ]
 const QN := ["low", "medium", "high", "ultra"]
-const VER := "5.1.1"
+const VER := "5.2.0"
 var s := {"ver": "", "lang": "", "preset": -1, "g": {}, "vsync": 1, "fps": 0, "full": 1, "showfps": 0, "v_master": 0.9, "v_music": 0.55, "v_engine": 0.85, "v_sfx": 0.9, "arcade": 1, "autogear": 1, "abs": 1, "tcs": 1, "esc": 1, "units": 0, "shake": 0.8, "fov": 62.0, "kocam": 1, "mb_amt": 0.7, "dyn": 1, "ghost": 1, "mdmg": 1, "keys": {}, "pads": {}, "wh_sens": 1.0, "wh_dead": 0.06}
 var d := {"money": 6000, "xp": 0, "car": "kestrel", "cars": {"kestrel": {"up": [0, 0, 0, 0]}}, "stars": {}, "best": {}, "seen": false, "races": 0}
 var career: Array = []; var gpu := ""; var dirty := false
@@ -86,13 +86,13 @@ func _career() -> void:
 		if t[1] == "drift": e.limit = 90.0; e.target = 9000 + c * 3500
 		if t[1] == "takedown": e.limit = 110.0; e.target = 3 + c
 		career.append(e)
-	_highlands(pools)
+	_highlands(pools); _canyon(pools)
 ## name of the time of day of an event
 static func hour(e: Dictionary) -> String: return "flow" if e.get("flow", false) else String(e.time)
 ## name of the weather of an event
 static func sky(e: Dictionary) -> String: return "change" if e.get("wx", false) else "rain" if e.get("wet", false) else ("damp" if e.get("damp", false) else "dry")
 ## the second half of the career: mountain, coast, forest and gravel.  weather: 0 dry, 1 damp, 2 rain
-const PACE := {"lake": 37.0, "pinewood": 35.0, "coast": 42.0, "cliffs": 31.0, "serpentine": 29.0, "summit": 29.0, "dust": 32.0, "rally": 30.0, "highlands": 36.0}
+const PACE := {"lake": 37.0, "pinewood": 35.0, "coast": 42.0, "cliffs": 31.0, "serpentine": 29.0, "summit": 29.0, "dust": 32.0, "rally": 30.0, "highlands": 36.0, "swan": 38.0, "skyway": 44.0, "spiral": 32.0, "oldtrail": 24.0, "palerim": 27.0, "mine": 24.0}
 func _highlands(pools: Array) -> void:
 	var T := [["lake", "race", "day", 0], ["dust", "race", "golden", 0], ["pinewood", "race", "golden", 1], ["lake_r", "time", "day", 0], ["coast", "race", "day", 0],
 		["serpentine", "race", "golden", 0], ["rally", "elim", "golden", 0], ["cliffs", "time", "golden", 0], ["lake", "race", "overcast", 2], ["pinewood_r", "takedown", "dusk", 0],
@@ -106,6 +106,22 @@ func _highlands(pools: Array) -> void:
 		if t[1] == "takedown": e.limit = 130.0; e.target = 2 + c; e.laps = 9
 		if t[1] == "elim": e.laps = 9; e.elim_every = 28.0
 		if String(t[0]).begins_with("highlands"): e.flow = true; e.stage = len / float(PACE.highlands) / 2.5; e.wx = i == 24      # the longest road: evening falls on the way, and once the weather turns as well
+		career.append(e)
+## the third part: the canyon
+func _canyon(pools: Array) -> void:
+	var T := [["swan", "race", "day", 0], ["skyway", "race", "golden", 0], ["oldtrail", "race", "golden", 0], ["swan_r", "time", "day", 0], ["skyway_r", "elim", "day", 0],
+		["palerim", "race", "golden", 0], ["swan", "drift", "golden", 0], ["skyway", "race", "dusk", 0], ["oldtrail", "time", "day", 0], ["spiral", "race", "day", 0],
+		["skyway_r", "race", "overcast", 2], ["spiral_r", "time", "golden", 0], ["swan", "race", "night", 0], ["oldtrail_r", "race", "golden", 1], ["palerim", "elim", "day", 0],
+		["spiral", "race", "dusk", 0], ["skyway", "takedown", "night", 0], ["swan_r", "race", "overcast", 1], ["palerim_r", "time", "golden", 0], ["skyway", "drift", "golden", 0],
+		["spiral_r", "race", "night", 0], ["oldtrail", "race", "dusk", 0], ["palerim", "race", "overcast", 2], ["skyway", "race", "night", 1], ["spiral", "race", "golden", 0]]
+	for i in T.size():
+		var c := i / 5; var t: Array = T[i]; var len: float = Track.all()[t[0]].length; var solo: bool = t[1] in ["time", "drift"]; var e := {"id": "k%d" % i, "chapter": c, "track": t[0], "mode": t[1], "time": t[2], "wet": t[3] == 2, "damp": t[3] == 1, "laps": 1, "opponents": 0 if solo else (5 if String(t[0]).begins_with("oldtrail") else 7), "pool": pools[c], "skill": 0.24 + 0.03 * i, "ai_up": [c, c, 0, c], "traffic": 0 if t[1] == "drift" else [3, 3, 4, 4, 5][c], "reward": int(REW[c] * (1.35 if len < 14000.0 else 1.75)), "need": [0, 9, 22, 38, 56][c], "seed": i * 19 + 7}
+		var pc: float = PACE[String(t[0]).trim_suffix("_r")]
+		if t[1] == "time": e.limit = len / (pc * (0.80 + 0.045 * c))
+		if t[1] == "drift": e.limit = 120.0; e.target = 11000 + c * 3500; e.laps = 9
+		if t[1] == "takedown": e.limit = 130.0; e.target = 2 + c; e.laps = 9
+		if t[1] == "elim": e.laps = 9; e.elim_every = 28.0
+		if i == 24: e.flow = true; e.stage = len / pc / 2.5
 		career.append(e)
 ## 0-3 stars for a finished event
 func grade(e: Dictionary, r: Dictionary) -> int:

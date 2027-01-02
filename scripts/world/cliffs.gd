@@ -1,16 +1,15 @@
 class_name Cliffs
 extends Node3D
 ## Scanned rock faces on the slopes. One multimesh per kind and cell; the level of detail follows the nearest edge of the cell.
-const P := "res://world/land/"
 const NEAR := [0.0, 10.0, 20.0, 38.0]; const MID := [45.0, 80.0, 120.0, 220.0]; const FAR := [350.0, 520.0, 800.0, 1300.0]
 class G:
 	var it: RID; var mm: RID; var k := 0; var lo := Vector3.ZERO; var hi := Vector3.ZERO; var l := -2; var m := 1.0
 var gs: Array = []; var me: Array = []; var mat: ShaderMaterial; var lod := 1; var _i := 0; var buf: PackedByteArray; var cells: Array = []; var shp: Array = []; var sol := {}; var _s := 0
 func setup(land: Land) -> void:
-	if not FileAccess.file_exists(P + "cliffs.bin") or not ResourceLoader.exists(P + "cliff00_0.res"): return      # the scans are not part of the public source
-	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/land_cliffs.json")); buf = FileAccess.get_file_as_bytes(P + "cliffs.bin"); cells = J.cells; var roles: String = J.roles; var low := int(Game.g("detail")) < 2
+	if not FileAccess.file_exists(Land.DIR + "cliffs.bin") or not ResourceLoader.exists(Land.at("cliff00_0.res")): return      # the scans are not part of the public source
+	var J: Dictionary = Land.js("_cliffs"); buf = FileAccess.get_file_as_bytes(Land.at("cliffs.bin")); cells = J.cells; var roles: String = J.roles; var low := int(Game.g("detail")) < 2
 	mat = WorldMats.sh("land_cliff", {"ca": Land.blk("c_a", low), "cn": Land.blk("c_n", low), "ga": land.ga, "gn": land.gn, "noise_tex": load("res://assets/tex/noise.png")})
-	for k in roles.length(): me.append([load(P + "cliff%02d_0.res" % k), load(P + "cliff%02d_1.res" % k), load(P + "cliff%02d_2.res" % k)]); shp.append(RID())
+	for k in roles.length(): me.append([load(Land.at("cliff%02d_0.res" % k)), load(Land.at("cliff%02d_1.res" % k)), load(Land.at("cliff%02d_2.res" % k))]); shp.append(RID())
 	var RS := RenderingServer; var sc := get_world_3d().scenario
 	for c in cells:
 		var g := G.new(); g.k = int(c.k); var n := int(c.n); g.mm = RS.multimesh_create(); RS.multimesh_allocate_data(g.mm, n, RS.MULTIMESH_TRANSFORM_3D); RS.multimesh_set_mesh(g.mm, me[g.k][2].get_rid()); RS.multimesh_set_buffer(g.mm, buf.slice(int(c.off), int(c.off) + n * 48).to_float32_array())

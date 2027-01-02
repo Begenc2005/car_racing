@@ -2,7 +2,7 @@ class_name UIRoot
 extends CanvasLayer
 ## All menu screens. Screens are rebuilt on demand so language and size changes apply at once.
 var main; var root: Control; var scr: Control; var name_ := ""; var fade: Wid.Fade; var args := []; var top: Control; var hudbox: Control; var toast: Label; var hist: Array = []; var ch := 0; var qk := {"track": 0, "dir": 0, "mode": 0, "laps": 2, "time": 1, "wet": 0, "opp": 7, "lvl": 1, "traffic": 2}; var rg := 0; var fr := {"region": 1, "time": 1, "wet": 0, "traffic": 2}; var gtab := "cars"; var stab := "g"; var gsel := ""; var gscroll := -1.0; var stats: Array = []; var ginfo := {}; var confirm := 0.0; var busy := false; var tips: Label; var bar: Wid.Bar; var binding := false
-const TR := ["marina", "downtown", "skybridge", "oldtown", "tunnel", "grand", "lake", "coast", "pinewood", "serpentine", "cliffs", "summit", "dust", "rally", "highlands"]; const MD := ["race", "elim", "time", "drift", "takedown"]; const TM := ["day", "golden", "overcast", "dusk", "night"]
+static var TR: Array = ["marina", "downtown", "skybridge", "oldtown", "tunnel", "grand", "lake", "coast", "pinewood", "serpentine", "cliffs", "summit", "dust", "rally", "highlands", "swan", "skyway", "oldtrail", "spiral", "palerim"]; const RG := ["city", "land", "canyon"]; const MD := ["race", "elim", "time", "drift", "takedown"]; const TM := ["day", "golden", "overcast", "dusk", "night"]
 const PAL := ["8c0a0a", "d01515", "ff3b00", "ff7a00", "ffb400", "e8e337", "6fbf1f", "0d6b3a", "0b8f8a", "12b5e5", "1766d6", "0a2f8f", "3a1d8f", "8a2bd0", "d62c8a", "f4f4f2", "a9adb3", "5c6168", "24272c", "070708"]; const RPAL := ["9ea1a6", "d8dade", "2a2b2e", "08080a", "b08a3a", "7a4a2a", "8c0a0a", "12457a"]
 func setup(m) -> UIRoot:
 	main = m; layer = 10; process_mode = Node.PROCESS_MODE_ALWAYS; root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); hudbox = Control.new(); hudbox.set_anchors_preset(Control.PRESET_FULL_RECT); hudbox.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hudbox); hudbox.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -45,7 +45,7 @@ func _input(e: InputEvent) -> void:
 	if name_ == "splash" and ((e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed) or (e is InputEventJoypadButton and e.pressed)): get_viewport().set_input_as_handled(); Snd.ui("whoosh"); main.after_splash(); return
 	if busy: return
 	if e.is_action_pressed("ui_cancel"):
-		if name_ in ["career", "quick", "garage", "settings", "credits", "event", "free"]: get_viewport().set_input_as_handled(); back()
+		if name_ in ["career", "quick", "garage", "settings", "credits", "event", "free", "riddles"]: get_viewport().set_input_as_handled(); back()
 		elif name_ == "pause": get_viewport().set_input_as_handled(); main.resume()
 		elif name_ == "photo": get_viewport().set_input_as_handled(); main.photo_end()
 	if name_ == "garage" and e is InputEventKey and e.pressed and not e.echo and Game.hidden(gsel):      # a word for those who know it
@@ -142,7 +142,7 @@ static func drive(id: String) -> String: var x := float(CarLibrary.CARS[id].fron
 # ------------------------------------------------------------------ career
 func _region_tabs(cur: int, cb: Callable) -> void:
 	var s := S()
-	for i in 2: var b := btn(Loc.up(["r_city", "r_land"][i]), 62 + i * 330, 134, 322, 52, 22, cb.bind(i), i); b.on = i == cur; b.align = 1
+	for i in 3: var b := btn(Loc.up("r_" + RG[i]), 62 + i * 330, 134, 322, 52, 22, cb.bind(i), i); b.on = i == cur; b.align = 1
 func _s_career() -> void:
 	var s := S(); _shade(0.82, 0.55); _head(Loc.t("career")); var tot := Game.stars_total(); var x := 62.0; _region_tabs(rg, func(i): rg = i; ch = 0; rebuild(true))
 	for c in 5:
@@ -154,12 +154,21 @@ func _s_career() -> void:
 	_backbtn(); _keys([["Enter", Loc.t("select")], ["Esc", Loc.t("back")]])
 # ------------------------------------------------------------------ free drive
 func _s_free() -> void:
-	var s := S(); _shade(0.82, 0.55); _head(Loc.t("free")); var w := (s.x - 120.0 - 24.0) * 0.5; var h := s.y * 0.40
-	for i in 2:
-		var c := Place.new("res://assets/ui/%s.jpg" % ["poster0", "poster1"][i], Loc.t(["r_city", "r_land"][i]), Loc.t(["r_city_d", "r_land_d"][i]), i == int(fr.region)); add(c, 60 + i * (w + 24), 134, w, h); _in(c, -60 if i == 0 else 60, 0.05 * i); c.pressed.connect(func(): fr.region = i; rebuild(true))
+	var s := S(); _shade(0.82, 0.55); _head(Loc.t("free")); var w := (s.x - 120.0 - 48.0) / 3.0; var h := s.y * 0.40
+	for i in 3:
+		var c := Place.new("res://assets/ui/%s.jpg" % ["poster0", "poster1", "poster2"][i], Loc.t("r_" + RG[i]), Loc.t("r_" + RG[i] + "_d"), i == int(fr.region)); add(c, 60 + i * (w + 24), 134, w, h); _in(c, [-60, 0, 60][i], 0.05 * i); c.pressed.connect(func(): fr.region = i; rebuild(true))
 	var g := Kit.glass(0.0, 0.62); add(g, 60, 134 + h + 22, 780, 224); _in(g, -60); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); add(v, 70, 134 + h + 34, 760, 200); _in(v, -60)
 	v.add_child(Row.option(Loc.t("time"), (TM + ["flow"]).map(func(z): return Loc.t(z)), int(fr.time), func(i): fr.time = i)); v.add_child(Row.option(Loc.t("weather"), ["dry", "damp", "rain", "change"].map(func(z): return Loc.t(z)), int(fr.wet), func(i): fr.wet = i)); v.add_child(Row.option(Loc.t("traffic"), ["none", "low", "medium", "high"].map(func(z): return Loc.t(z)), int(fr.traffic), func(i): fr.traffic = i))
-	_carbox(870, 134 + h + 22, s.x - 930); var b := btn(Loc.up("start"), s.x - 402, s.y - 130, 360, 72, 32, func(): main.start_race({"mode": "free", "track": "lake" if int(fr.region) == 1 else "marina", "region": "land" if int(fr.region) == 1 else "city", "time": _tm(fr.time), "flow": int(fr.time) >= TM.size(), "wx": int(fr.wet) == 3, "seed": randi() % 9999, "wet": int(fr.wet) == 2, "damp": int(fr.wet) == 1, "opponents": 0, "traffic": [0, 10, 22, 34][int(fr.traffic)], "laps": 1, "reward": 0}), 3); b.on = true; b.align = 1; b.set_meta("def", 1); _backbtn()
+	_carbox(870, 134 + h + 22, s.x - 930); var b := btn(Loc.up("start"), s.x - 402, s.y - 130, 360, 72, 32, func(): main.start_race({"mode": "free", "track": ["marina", "lake", "skyway"][int(fr.region)], "region": RG[int(fr.region)], "time": _tm(fr.time), "flow": int(fr.time) >= TM.size(), "wx": int(fr.wet) == 3, "seed": randi() % 9999, "wet": int(fr.wet) == 2, "damp": int(fr.wet) == 1, "opponents": 0, "traffic": [0, 10, 22, 34][int(fr.traffic)], "laps": 1, "reward": 0}), 3); b.on = true; b.align = 1; b.set_meta("def", 1); _backbtn()
+	var rb := btn("%s   %d / %d" % [Loc.up("riddles"), Secrets.count(), Secrets.ALL.size()], s.x - 402 - 380, s.y - 130, 360, 72, 24, func(): open("riddles")); rb.align = 1
+# ------------------------------------------------------------------ what has been found, and where to look for the rest
+func _s_riddles() -> void:
+	var s := S(); _shade(0.90, 0.62); _head("%s   %d / %d" % [Loc.t("riddles"), Secrets.count(), Secrets.ALL.size()]); var w := (s.x - 120.0 - 3 * 18.0) / 4.0; var h := (s.y - 134.0 - 120.0 - 2 * 18.0) / 3.0
+	for i in Secrets.ALL.size():
+		var k: String = Secrets.ALL[i]; var on := Secrets.has(k); var x := 60.0 + (i % 4) * (w + 18.0); var y := 134.0 + (i / 4) * (h + 18.0); var g := Kit.glass(0.0, 0.66 if on else 0.50, 4.2, 13.0); add(g, x, y, w, h); _in(g, 40, 0.03 * i)
+		var a := Kit.shadow(Kit.label(Loc.t("sx_" + k) if on else "? ? ?", 27, Kit.ACC2 if on else Color(1, 1, 1, 0.42), Kit.title())); var b := Kit.label(Loc.t(("sd_" if on else "sh_") + k), 19, Kit.TX if on else Kit.DIM, Kit.font(500)); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; add(a, x + 22, y + 16, w - 44, 36); add(b, x + 22, y + 60, w - 44, h - 76); _in(a, 40, 0.03 * i); _in(b, 40, 0.03 * i)
+	var pz := Kit.label(Loc.t("r_prize_on" if Secrets.count() == Secrets.ALL.size() else "r_prize"), 20, Kit.ACC2 if Secrets.count() == Secrets.ALL.size() else Kit.DIM, Kit.font(600), HORIZONTAL_ALIGNMENT_RIGHT); add(pz, s.x - 60 - 900, s.y - 78, 900, 34)
+	_backbtn(); _keys([["Esc", Loc.t("back")]])
 class Place extends Button:
 	var tex: Texture2D; var t := ""; var d := ""; var on := false; var k := 0.0
 	func _init(p: String, a: String, b: String, o: bool) -> void:
@@ -189,7 +198,8 @@ func _carbox(x: float, y: float, w: float) -> void:
 	add(Kit.label(c.name, 28, Kit.TX, Kit.title()), x + 280, y + 18); add(Kit.label("%s  %d" % [Loc.t("rating"), CarLibrary.rating(Game.d.car, Game.car_opts(Game.d.car).up)], 21, Kit.ACC2, Kit.num()), x + 282, y + 56); btn(Loc.t("garage"), x + 278, y + 86, 210, 38, 17, func(): gsel = Game.d.car; open("garage"); main.on_screen("garage"), 2)
 # ------------------------------------------------------------------ quick race
 func _s_quick() -> void:
-	var s := S(); _shade(0.85, 0.5); _head(Loc.t("quick")); var m := Wid.TrackMap.new("", 7.0); var km := Kit.label("", 24, Kit.TX, Kit.font(700)); var ds := Kit.label("", 21, Kit.DIM); var tid := func() -> String: return TR[qk.track] + ("_r" if qk.dir else "")
+	var s := S(); _shade(0.85, 0.5); _head(Loc.t("quick")); var m := Wid.TrackMap.new("", 7.0); var km := Kit.label("", 24, Kit.TX, Kit.font(700)); var ds := Kit.label("", 21, Kit.DIM); if Secrets.has("hall") and not TR.has("mine"): TR.append("mine")
+	var tid := func() -> String: return TR[qk.track] + ("_r" if qk.dir else "")
 	var upd := func(): m.set_track(tid.call()); km.text = "%s   %.1f km" % [Loc.t("t_" + TR[qk.track]), Track.all()[tid.call()].length / 1000.0]; ds.text = Loc.t("d_" + MD[qk.mode])
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); var g := Kit.glass(0.0, 0.62); add(g, 60, 134, 780, 508); _in(g, -60); add(v, 70, 146, 760, 480); _in(v, -60)
 	var o := func(l: String, a: Array, k: String, tr := true): v.add_child(Row.option(Loc.t(l), a.map(func(z): return Loc.t(z)) if tr else a, int(qk[k]), func(i): qk[k] = i; upd.call()))
@@ -239,7 +249,7 @@ func _s_garage() -> void:
 		"paint":
 			var gp := Kit.glass(0.0, 0.5); add(gp, tx - 40, 190, 412, 374); add(Kit.label(Loc.t("paint"), 19, Kit.DIM), tx - 20, 200); var gr := GridContainer.new(); gr.columns = 7; add(gr, tx - 26, 228)
 			for h in PAL: var w := Wid.Swatch.new(Color(h), 50); w.sel = Color(h).is_equal_approx(o.paint); w.pressed.connect(func(): _cos("paint", h, gr, w)); gr.add_child(w)
-			var fr := Row.option(Loc.t("finish"), range(5).map(func(z): return Loc.t("f%d" % z)), int(o.finish), func(i): _cos("finish", i), 380.0); add(fr, tx - 24, 398, 380, 46); add(Kit.label(Loc.t("rims"), 19, Kit.DIM), tx - 20, 456); var g3 := GridContainer.new(); g3.columns = 8; add(g3, tx - 26, 484)
+			var fr := Row.option(Loc.t("finish"), range(6 if Secrets.count() == Secrets.ALL.size() else 5).map(func(z): return Loc.t("f%d" % z)), int(o.finish), func(i): _cos("finish", i), 380.0); add(fr, tx - 24, 398, 380, 46); add(Kit.label(Loc.t("rims"), 19, Kit.DIM), tx - 20, 456); var g3 := GridContainer.new(); g3.columns = 8; add(g3, tx - 26, 484)
 			for h in RPAL: var w := Wid.Swatch.new(Color(h), 46); w.sel = Color(h).is_equal_approx(o.rims); w.pressed.connect(func(): _cos("rims", h, g3, w); main.show_room.view("wheel")); g3.add_child(w)
 	# carousel
 	var sp := CarStrip.new(); add(sp, 44, s.y - 280, s.x - 88, 172); sp.build(gsel, gscroll); sp.moved.connect(func(v): gscroll = v); _in(sp, 60)

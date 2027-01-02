@@ -57,7 +57,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("winch") and v.offroad(): _winch()
 	elif (e.is_action_pressed("height") or e.is_action_pressed("air") or e.is_action_pressed("winch")): race.event.emit("aid", {"k": "only_or"})
 	elif e.is_action_pressed("hazard"): v.hazard = not v.hazard; race.event.emit("lamps", {"haz": true})
-	elif e.is_action_pressed("horn"): Snd.play("sfx/horn.wav", -4.0)
+	elif e.is_action_pressed("horn"): Snd.play("sfx/horn.wav", -4.0); get_tree().call_group("secrets", "horn", race.player.global_position)
 	elif e.is_action_pressed("reset") and cd <= 0.0 and race.state == Race.S.RUN:
 		cd = 2.0
 		if race.cfg.mode == "free": race.respawn_free(v)
