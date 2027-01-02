@@ -3,12 +3,20 @@ import numpy as np,json,pickle,cv2,meshoptimizer as mo
 O='/home/claude/game/build_src/canyon/'; LV=1194.4
 d=pickle.load(open('out/roads.pkl','rb')); X=d['X']; M=2048; T=np.zeros((M,M,4),np.uint8)
 for n,x in X.items():
-    for a in np.where(x['st']==1)[0]:
+    st_=(x['st']==1); ix_=np.where(st_)[0]; cut={}      # the mask ends with the tunnel: nothing in front of a portal counts as inside
+    for a in ix_:
+        if (a==0 or not st_[a-1]) and a+1<len(st_):
+            o=x['p'][a]-x['p'][min(a+2,len(st_)-1)]; o=o/max(np.hypot(*o),1e-6)
+            for b in range(a,min(a+7,len(st_))): cut.setdefault(b,[]).append((x['p'][a],o))
+        if (a==len(st_)-1 or not st_[a+1]) and a>0:
+            o=x['p'][a]-x['p'][max(a-2,0)]; o=o/max(np.hypot(*o),1e-6)
+            for b in range(max(a-6,0),a+1): cut.setdefault(b,[]).append((x['p'][a],o))
+    for a in ix_:
         p=x['p'][a]; w=x['hw']+(24 if n=='x1a' and 585<a*3<825 else 1.6); y=int(round((x['z'][a]+150)/1600*255)); c=((p+4096)/4).astype(int); r=int(np.ceil(w/4))+1
         for j in range(-r,r+1):
             for k in range(-r,r+1):
                 q=(c+[k,j]+.5)*4-4096
-                if np.hypot(*(q-p))<=w+1.5 and 0<=c[1]+j<M and 0<=c[0]+k<M: t=T[c[1]+j,c[0]+k]; T[c[1]+j,c[0]+k]=(255,min(t[1],y) if t[0] else y,max(t[2],y),255)
+                if np.hypot(*(q-p))<=w+1.5 and not any((q-e_)@o_>-1.0 for e_,o_ in cut.get(a,())) and 0<=c[1]+j<M and 0<=c[0]+k<M: t=T[c[1]+j,c[0]+k]; T[c[1]+j,c[0]+k]=(255,min(t[1],y) if t[0] else y,max(t[2],y),255)
 T.tofile(O+'tun.bin'); print('tunnel texels',int((T[...,0]>0).sum()))
 h=np.fromfile('out/land.bin',np.float32).reshape(4096,4096); q=h.reshape(128,32,128,32); np.stack([q.min((1,3)),q.max((1,3))],-1).astype(np.float32).tofile(O+'mm.bin')
 B=np.load('src/farh.npy')-LV; W=np.load('src/wideh.npy')-LV; c4=h.reshape(1024,4,1024,4).mean((1,3)); B[1536:2560,1536:2560]=c4; B.astype(np.float32).tofile('out/h4096.bin')

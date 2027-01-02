@@ -6,7 +6,7 @@ uniform sampler2DArray ha : source_color, filter_linear_mipmap_anisotropic, repe
 const float SC[14] = float[](0.40, 0.40, 0.46, 0.42, 0.38, 0.45, 0.50, 0.75, 0.40, 0.33, 1.0, 1.0, 0.60, 0.17);
 varying vec3 wp; varying vec3 org;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; org = MODEL_MATRIX[3].xyz;
-	if (UV2.y > 3.9) { float d = distance(wp, CAMERA_POSITION_WORLD); float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(px * 0.62 - fract(UV2.y), 0.0); }   // wires never get thinner than a pixel
+	if (UV2.y > 3.9) { float d = distance(wp, CAMERA_POSITION_WORLD); float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(px * mix(0.62, 0.40, smoothstep(500.0, 2200.0, d)) - fract(UV2.y), 0.0); }   // wires never get thinner than a pixel
 }
 void fragment() {
 	int lay = int(UV2.x + 0.5); int kd = int(UV2.y + 0.5); vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz); float ao = COLOR.a; vec3 em = vec3(0.0); vec3 c; float r, m = 0.0; vec3 rad; float sp = 0.4;
@@ -24,6 +24,7 @@ void fragment() {
 		if (lay == 9) { r = 0.45; c = COLOR.rgb * mix(0.86, 1.04, n1.r) * mix(0.9, 1.05, a.r); }
 		c *= 1.0 - 0.38 * wetness * (lay == 9 ? 0.3 : 1.0); r = mix(r, r * 0.55, wetness); rad = lay == 9 ? gi_reflect(reflect(vd, wn), r) * 0.8 : land_amb(wp, wn) * gi_gain * 0.45;
 	}
+	if (UV2.y > 3.9) c = mix(c, vec3(0.30, 0.26, 0.23), 0.80 * smoothstep(220.0, 1300.0, dist));   // a far wire is mostly what stands behind it
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = m; SPECULAR = sp; NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); vec3 e = land_amb(wp, wn) * gi_gain; IRRADIANCE = vec4(e * ao, 1.0); RADIANCE = vec4(rad * ao, 0.9); v_sun = sun_static(wp + wn * 0.35, wn) * mix(0.55, 1.0, ao); EMISSION = em + (kd == 0 ? c * headbeam(wp) : vec3(0.0));
 	HAZE
 }

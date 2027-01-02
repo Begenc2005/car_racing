@@ -81,7 +81,7 @@ func _terrain() -> void:
 			if (x + z) % 2 == 0: I.append_array([a, a + 1, a + 18, a, a + 18, a + 17])
 			else: I.append_array([a, a + 1, a + 17, a + 1, a + 18, a + 17])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = P; A[Mesh.ARRAY_NORMAL] = N; A[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = 1400; mm.visible_instance_count = 0; ter = MultiMeshInstance3D.new(); ter.multimesh = mm; ter.material_override = tmat; ter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ter.custom_aabb = AABB(Vector3(-4200, -200, -4200), Vector3(8400, 1800, 8400)); ter.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ter.name = "ground"; add_child(ter)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = 3000; mm.visible_instance_count = 0; ter = MultiMeshInstance3D.new(); ter.multimesh = mm; ter.material_override = tmat; ter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ter.custom_aabb = AABB(Vector3(-4200, -200, -4200), Vector3(8400, 1800, 8400)); ter.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ter.name = "ground"; add_child(ter)
 var _buf := PackedFloat32Array(); var _n := 0
 func _mmx(x: int, z: int, s: int) -> Vector2:   # lowest and highest point of a node, 64 m units
 	var lo := 1e9; var hi := -1e9
@@ -90,7 +90,7 @@ func _mmx(x: int, z: int, s: int) -> Vector2:   # lowest and highest point of a 
 func _hit(x: float, z: float, s: float, mm: Vector2, c: Vector3, r: float) -> bool:
 	var dx := maxf(maxf(x - c.x, c.x - x - s), 0.0); var dz := maxf(maxf(z - c.z, c.z - z - s), 0.0); var dy := maxf(maxf(mm.x - c.y, c.y - mm.y), 0.0); return dx * dx + dy * dy + dz * dz < r * r
 func _put(x: float, z: float, cell: float, l: int) -> void:
-	if _n >= 1400: return
+	if _n >= 3000: return
 	var r1 := base_r * (1 << l); var o := _n * 16; _buf[o] = 1.0; _buf[o + 3] = x; _buf[o + 5] = 1.0; _buf[o + 10] = 1.0; _buf[o + 11] = z; _buf[o + 12] = cell; _buf[o + 13] = r1 * 0.72 if l < 7 else 1e9; _buf[o + 14] = r1 * 0.96 if l < 7 else 2e9; _n += 1
 func _sel(xi: int, zi: int, l: int, c: Vector3) -> bool:
 	var s := 1 << l; var x := xi * 64.0 - 4096.0; var z := zi * 64.0 - 4096.0; var w := s * 64.0; var mm := _mmx(xi, zi, s)
@@ -104,7 +104,7 @@ func _sel(xi: int, zi: int, l: int, c: Vector3) -> bool:
 	return true
 func _select(c: Vector3) -> void:
 	sel_p = c; if info.tun.size() > 14: _portals(c)
-	if _buf.size() != 1400 * 16: _buf.resize(1400 * 16)
+	if _buf.size() != 3000 * 16: _buf.resize(3000 * 16)
 	_buf.fill(0.0); _n = 0; _sel(0, 0, 7, c); ter.multimesh.buffer = _buf; ter.multimesh.visible_instance_count = _n
 func _water() -> void:
 	water = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60000, 60000); pm.subdivide_width = 24; pm.subdivide_depth = 24; water.mesh = pm; var W := {"wave_tex": load("res://assets/tex/water_n.png"), "noise_tex": load("res://assets/tex/noise.png")}; water.material_override = WorldMats.sh("land_water", W); water.position.y = 0.0; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(water)
@@ -195,7 +195,7 @@ var _ct := 0.0; var _wd := 0.0; var _dp := 0.0
 func knock(_v: Vehicle) -> Array: return []
 func tidy() -> void: pass
 func apply_quality(s: Dictionary) -> void:
-	q = s; var e := env.env; var sun := env.sun; var d := int(s.detail); base_r = [130.0, 170.0, 240.0, 340.0][d]; sel_p = Vector3(1e9, 0, 0); _shadow()
+	q = s; var e := env.env; var sun := env.sun; var d := int(s.detail); base_r = [130.0, 170.0, 240.0, 340.0][d] * (1.45 if KEY == "canyon" else 1.0); if KEY == "canyon" and flora and flora.fmat: flora.fmat.set_shader_parameter("lod_r", base_r); sel_p = Vector3(1e9, 0, 0); _shadow()
 	var k: float = [0.75, 1.0, 1.4, 2.0][d]; for g in roads.get_children(): for m in g.get_children(): if m.has_meta("vr"): m.visibility_range_end = float(m.get_meta("vr")) * k
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if int(s.shadows) <= 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = [50.0, 60.0, 110.0, 160.0][s.shadows]
 	sun.light_angular_distance = 0.4 if s.shadows > 1 else 0.0; sun.shadow_blur = 1.0 if s.shadows > 1 else 0.9      # the few samples of the lower settings leave dots in a shadow that softens with distance

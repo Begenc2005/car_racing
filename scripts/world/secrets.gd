@@ -182,7 +182,7 @@ func _fly(dt: float, p: Vector3, me: Vehicle) -> void:
 		2: uf.position += uv * (40.0 + ut * ut * 2600.0) * dt; uf.rotation.y += dt * 9.0; if ut > 1.6: us = 0; ut = -45.0; uf.visible = false
 	for i in 9: ug[i].set_instance_shader_parameter("tint", Color(1.0, 0.55, 0.20, 0.35 + 0.9 * pow(maxf(cos(ut * 4.0 - i * TAU / 9.0), 0.0), 3.0)))
 # ---------------------------------------------------------------- two lamps on the old trail
-var trail := PackedVector3Array(); var gl := []; var gi := -1.0; var ga := 0.0; var gw := 0.0; var gd := 1.0; var gs := 0.0; var glast := -1
+var trail := PackedVector3Array(); var gl := []; var gi := -1.0; var ga := 0.0; var gw := 0.0; var gd := 1.0; var gs := 0.0; var gsee := 0.0; var glast := -1
 func _ghost() -> void: trail = _line(land.info.trail); for i in 2: gl.append(glint(Vector3.ZERO, Color(1.0, 0.90, 0.70, 0.0), 1.5)); gl[i].visible = false
 func _haunt(dt: float, p: Vector3, me: Vehicle) -> void:
 	var bi := -1; var b := 900.0
@@ -195,7 +195,9 @@ func _haunt(dt: float, p: Vector3, me: Vehicle) -> void:
 	if gi < 0.0: return
 	var i := clampi(int(gi), 1, trail.size() - 3); var c := trail[i].lerp(trail[i + 1], gi - i) + Vector3.UP * 0.75; var f := (trail[i + 1] - trail[i]).normalized() * gd; var s := Vector3(-f.z, 0, f.x)
 	for k in 2: gl[k].visible = gw > 0.01; gl[k].global_position = c + s * (0.62 if k == 0 else -0.62); gl[k].set_instance_shader_parameter("tint", Color(1.0, 0.90, 0.70, gw * (0.9 + 0.1 * sin(t * 23.0 + k))))
-	if gw > 0.5 and c.distance_to(p) < 260.0 and _seen(c): gs += dt * 0.6; if gs > 1.2: found("ghost")
+	# noticed: a look over the shoulder is enough, the mirror takes a little longer
+	if gw > 0.5 and c.distance_to(p) < 260.0: gsee += dt if _seen(c) else (dt * 0.22 if me.global_basis.z.normalized().dot((c - p).normalized()) > 0.94 else 0.0)
+	if gsee > 1.0: found("ghost")
 	if gw <= 0.0 and bi < 0: gi = -1.0
 # ---------------------------------------------------------------- camp on the beach
 var fire: MeshInstance3D; var fl: OmniLight3D; var fsnd: AudioStreamPlayer3D

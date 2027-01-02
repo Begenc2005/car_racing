@@ -29,11 +29,11 @@ func _shot(l: String) -> void:
 		if cv: cv.queue_free()
 		cv = Vehicle.new(); add_child(cv); cv.setup(p[1], {"id": p[1], "up": [1, 1, 1, 1], "paint": Color(p[6]) if p.size() > 6 else CarLibrary.CARS[p[1]].paint, "finish": (int(OS.get_environment("FIN")) if OS.has_environment("FIN") else CarLibrary.CARS[p[1]].finish)}); cv.ai = false; cv.vis.set_lod(2.5); var q := Vector3(float(p[2]), float(p[3]), float(p[4])); if p.size() > 7: q.y += w.height(q.x, q.z)
 		cv.place(Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p[5]))), q)); cv.enabled = false; w.follow = cv; w.traffic.racers = [cv]; return
-	if p[7] != tod: tod = p[7]; w.set_time(tod, false)
+	if p[7] != tod: tod = p[7]; w.set_time(tod.trim_suffix("+w"), tod.ends_with("+w"))
 	var v := Vector3(float(p[1]), float(p[2]), float(p[3])); if p.size() > 8 and p[8] == "rel": v.y += w.height(v.x, v.z)
 	_lp = cam.global_position; cam.fov = float(p[6]); cam.global_position = v; cam.rotation = Vector3(deg_to_rad(float(p[5])), -deg_to_rad(float(p[4])), 0)      # yaw 0 = north, 90 = east
-	cam.attributes = null; RenderingServer.global_shader_parameter_set("night", float(SkyEnv.P[tod].night))
-	if cv: cv.vis.set_lights(float(SkyEnv.P[tod].night) > 0.3, 0.0, false, 0)
+	cam.attributes = null; RenderingServer.global_shader_parameter_set("night", float(SkyEnv.P[w.env.cur].night))
+	if cv: cv.vis.set_lights(float(SkyEnv.P[w.env.cur].night) > 0.3, 0.0, false, 0)
 	for i in (12 if cam.global_position.distance_to(_lp) > 150.0 else 4): await get_tree().process_frame
 	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_jpg("/tmp/l_%s.jpg" % p[0], 0.92); print("SHOT ", p[0])
+	get_viewport().get_texture().get_image().save_jpg("/tmp/l_%s.jpg" % p[0], 0.92); print("SHOT ", p[0], " tiles ", w.ter.multimesh.visible_instance_count, " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))

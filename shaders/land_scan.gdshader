@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #define LEAF_LIGHT
+#define NO_TUNNEL
 #include "lit.gdshaderinc"
 // scanned rocks, logs, ferns, bushes and flowers: one material, the layer sits in the mesh
 uniform sampler2DArray sa : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray sn : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
